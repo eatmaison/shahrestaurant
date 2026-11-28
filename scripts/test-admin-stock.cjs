@@ -873,6 +873,7 @@ test("Taurus Stock UI asks before changing counts and reports the confirmed resu
       if(name==="read-excel-file")return {__esModule:true,default:async()=>parsed};
       if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_o,key)=>String(key)})};
       if(name.endsWith("/taurusStock"))return snapshot;
+      if(name==="../../lib/stock")return load("app/lib/stock.ts");
       return require(name);
     },
     fetch:(url,init)=>{
@@ -1009,4 +1010,36 @@ test("Taurus draught servings use exact millilitres, keep history and never debi
   const updated=await call(route,"PATCH",auth,{action:"edit",id:item.id,revision:item.revision,values:{...newItem,keg:{capacityMl:20000,sealed:0,openMl:18200}}});
   assert.equal(updated.status,200);
   assert.equal((await updated.json()).item.keg.openMl,18200);
+});
+
+
+test("Shah tap beer never deducts whole kegs or nonstandard pours, and two glasses use 0.60 L once", async t=>{
+  const {db,load,route,auth}=await fixture(t);
+  for(const file of ["20261126_shah_taurus_stock.sql","20261127_shah_taurus_sales.sql","20261127_shah_stock_kegs.sql","20261128_shah_tap_beer_guard.sql","20261128_shah_tap_beer_guard.sql"])
+    await db.exec(fs.readFileSync(path.join(root,"db/migrations",file),"utf8"));
+  const {stockAmsterdamDate}=load("app/lib/stock.ts");
+  const api=load("app/api/admin/stock/taurus/route.ts"), tpath="/api/admin/stock/taurus";
+  const values={name:"Tap beer Heineken",category:"beer",cases:1,caseSize:1,loose:1};
+  const added=await call(route,"POST",auth,values);
+  assert.equal(added.status,201);
+  let item=(await added.json()).item;
+  const line={day:stockAmsterdamDate(),receipt:"777779002",line:1,name:"Heineken Bier tab",qty:2};
+  const map=(pourMl)=>({...line,id:item.id,rev:item.revision,...(pourMl?{pourMl}:{})});
+  const send=(mode,rows)=>api.POST(new NextRequest(origin+tpath,{method:"POST",headers:{
+    Cookie:"etg_session="+auth,"Content-Type":"application/json",Origin:origin
+  },body:JSON.stringify({mode,rows,sales:{lines:[{...line,group:"Draught",cents:800,adjustment:false}],footerCents:800},...(mode==="apply"?{confirmed:true}:{})})}));
+  assert.equal((await (await send("preview",[map()])).json()).error,"tap_setup");
+  assert.equal((await (await send("apply",[map()])).json()).error,"tap_setup");
+  assert.equal((await db.query("SELECT total_units FROM shah_stock_items WHERE id=$1",[item.id])).rows[0].total_units,2);
+  assert.equal((await db.query("SELECT count(*)::int n FROM shah_taurus_sale_lines")).rows[0].n,0);
+  const updated=await call(route,"PATCH",auth,{action:"edit",id:item.id,revision:item.revision,values:{...values,cases:0,caseSize:null,loose:0,keg:{capacityMl:20000,sealed:1,openMl:20000}}});
+  assert.equal(updated.status,200);
+  item=(await updated.json()).item;
+  assert.equal((await (await send("apply",[map(250)])).json()).error,"tap_setup");
+  const mapped=[map(300)];
+  assert.deepEqual((await (await send("preview",mapped)).json()).changes,[{id:item.id,name:item.name,units:600,before:40000,after:39400,volume:true}]);
+  assert.deepEqual(await (await send("apply",mapped)).json(),{imported:1,salesImported:1});
+  assert.deepEqual(await (await send("apply",mapped)).json(),{imported:0,salesImported:0});
+  const fresh=(await (await call(route,"GET",auth)).json()).items.find(i=>i.id===item.id);
+  assert.deepEqual(fresh.keg,{capacityMl:20000,sealed:1,openMl:19400});
 });

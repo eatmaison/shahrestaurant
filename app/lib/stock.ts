@@ -21,6 +21,8 @@ export function stockCategoryLabel(category: StockCategoryOption, defaults: Reco
 }
 export const STOCK_MAX_COUNT = 1_000_000;
 export const STOCK_MAX_CASE_SIZE = 1_000;
+export const TAP_BEER_POUR_ML = 300;
+export const stockIsTapBeer = (name: string) => /^tap[ ]+beer(?:[ ]|$)/i.test(name);
 
 const stockOfferDate = z.iso.date().refine(date => date >= "0001-01-01");
 

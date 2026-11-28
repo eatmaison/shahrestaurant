@@ -4,7 +4,7 @@ import { sql } from "../../../../lib/db";
 import { loadStock } from "../../../../lib/stockStore";
 import { canManageStock, readStockPayload, sameOriginJson, stockDatabaseCode, stockJson as json } from "../../../../lib/stockRequest";
 import { TAURUS_END_LIMIT, stockEligible, taurusKey, taurusLine, taurusName, taurusSaleBatch } from "../../../../lib/taurusStock";
-import { kegMl, stockAmsterdamDate } from "../../../../lib/stock";
+import { kegMl, stockAmsterdamDate, stockIsTapBeer, TAP_BEER_POUR_ML } from "../../../../lib/stock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ type Existing = { day: string; receipt: string; line: number; id: string; qty: n
 function errorResponse(error: unknown) {
   const code = stockDatabaseCode(error);
   if (code === "42P01" || code === "42883" || code === "42703") return json({error:"migration_required"},503);
+  if (code === "PZ300") return json({error:"tap_setup"},409);
   if (code === "40001" || code === "40P01" || code === "23505") return json({error:"conflict"},409);
   return json({error:"unavailable"},503);
 }
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       (to_jsonb(m)->>'pour_ml')::integer AS "pourMl"
       FROM shah_taurus_stock_mappings m JOIN shah_stock_items i ON i.id=m.item_id
       WHERE i.archived_at IS NULL AND
-        ((to_jsonb(i)->>'keg' IS NULL AND to_jsonb(m)->>'pour_ml' IS NULL)
+        (i.name ~* '^tap[ ]+beer([ ]|$)' OR (to_jsonb(i)->>'keg' IS NULL AND to_jsonb(m)->>'pour_ml' IS NULL)
         OR (to_jsonb(m)->>'pour_ml')::integer BETWEEN 1 AND (to_jsonb(i)->'keg'->>'capacityMl')::integer)`);
     return json({stats,mappings});
   } catch (error) { return errorResponse(error); }
@@ -114,6 +115,8 @@ export async function POST(req: NextRequest) {
       }
       const item = stock.get(row.id);
       if (!item || item.revision !== row.rev) return json({error:"conflict"},409);
+      if(stockIsTapBeer(item.name) && (!item.keg || row.pourMl !== TAP_BEER_POUR_ML))
+        return json({error:"tap_setup"},400);
       if(item.keg ? (!row.pourMl||row.pourMl>item.keg.capacityMl) : row.pourMl!==undefined)
         return json({error:"pour_required"},400);
       grouped.set(row.id, (grouped.get(row.id) ?? 0) + row.qty*(row.pourMl??1));

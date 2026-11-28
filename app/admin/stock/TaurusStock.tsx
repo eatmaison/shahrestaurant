@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { StockItem } from "../../lib/stock";
+import { stockIsTapBeer, TAP_BEER_POUR_ML, type StockItem } from "../../lib/stock";
 import { parseTaurusSales, stockEligible, taurusName, type TaurusLine, type TaurusSaleLine } from "../../lib/taurusStock";
 import styles from "../admin.module.css";
 import own from "./taurus.module.css";
@@ -65,12 +65,14 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
   const soldItems=useMemo(()=>new Set(batch?.lines.filter(l=>!l.adjustment).map(l=>taurusName(l.name))),[batch]);
   const matching=(key:string)=>{
     const item=record.get(map[key]??saved[key]?.id);
-    const portion=pours[key]??(item?.id===saved[key]?.id&&saved[key]?.pourMl?String(saved[key].pourMl):"");
+    const tap=Boolean(item && stockIsTapBeer(item.name));
+    const blocked=tap&&!item?.keg;
+    const portion=tap?String(TAP_BEER_POUR_ML):pours[key]??(item?.id===saved[key]?.id&&saved[key]?.pourMl?String(saved[key].pourMl):"");
     const ml=/^\d{1,6}$/.test(portion)?Number(portion):0;
-    return {item,portion,pourMl:item?.keg&&ml>=1&&ml<=item.keg.capacityMl?ml:undefined};
+    return {item,tap,blocked,portion,pourMl:item?.keg&&ml>=1&&ml<=item.keg.capacityMl?ml:undefined};
   };
   const needsSize=!salesOnly&&groups.some(([key])=>{const x=matching(key);return x.item?.keg&&!x.pourMl;});
-  const mappedCount=salesOnly?0:groups.filter(([key])=>{const x=matching(key);return x.item&&(!x.item.keg||x.pourMl);}).length;
+  const mappedCount=salesOnly?0:groups.filter(([key])=>{const x=matching(key);return x.item&&!x.blocked&&(!x.item.keg||x.pourMl);}).length;
   const stockAmount=(value:number,volume?:boolean)=>volume?new Intl.NumberFormat(nl?"nl-NL":"en-GB",{maximumFractionDigits:3}).format(value/1000)+" L":String(value);
   const agg=(key:"day"|"name")=>{
     const m=new Map<string,number>();
@@ -94,8 +96,8 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
   async function request(mode:"preview"|"apply"){
     if(busy||disabled||!batch||needsSize)return;
     const rows=mode==="apply"?plan?.rows:salesOnly?[]:lines.flatMap(l=>{
-      const {item,pourMl}=matching(taurusName(l.name));
-      return item?[{day:l.day,receipt:l.receipt,line:l.line,name:l.name,qty:l.qty,id:item.id,rev:item.revision,...(pourMl?{pourMl}:{})}]:[];
+      const {item,pourMl,blocked}=matching(taurusName(l.name));
+      return item&&!blocked?[{day:l.day,receipt:l.receipt,line:l.line,name:l.name,qty:l.qty,id:item.id,rev:item.revision,...(pourMl?{pourMl}:{})}]:[];
     });
     if(!rows)return;
     if(mode==="apply"&&!approved){setMsg(c.check);return;}
@@ -103,7 +105,7 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
     try{
       const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode,rows,sales:batch,...(mode==="apply"?{confirmed:true}:{})})});
       const x=await r.json();
-      if(!r.ok){setPlan(null);setApproved(false);setMsg(x.error==="sales_conflict"?(nl?"Een eerder geïmporteerde bonregel heeft andere verkoopgegevens. Er is niets gewijzigd.":"An imported receipt line has different sales data. Nothing changed."):x.error==="conflict"?c.conflict:x.error==="migration_required"?c.missing:c.failed);return;}
+      if(!r.ok){setPlan(null);setApproved(false);setMsg(x.error==="sales_conflict"?(nl?"Een eerder geïmporteerde bonregel heeft andere verkoopgegevens. Er is niets gewijzigd.":"An imported receipt line has different sales data. Nothing changed."):x.error==="tap_setup"?(nl?"Stel tapbier eerst in als fust, met 300 ml per glas. Er is niets gewijzigd.":"Set up draught beer as kegs with 300 ml per glass. Nothing changed."):x.error==="conflict"?c.conflict:x.error==="migration_required"?c.missing:c.failed);return;}
       if(mode==="preview"){setPlan({summary:x,rows});setApproved(false);}
       else {setPlan(null);setApproved(false);setBatch(null);setMap({});setMsg((nl?"Verkoopregels opgeslagen: ":"Sales lines saved: ")+x.salesImported+(nl?" · voorraadregels: ":" · stock lines: ")+x.imported);setRefresh(n=>n+1);onSaved();}
     }catch{setMsg(c.failed);}finally{setBusy(false);}
@@ -131,20 +133,21 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
       {!salesOnly&&<>
         <p>{nl?"Controleer de kassanaam en het gekoppelde voorraadproduct eronder. Niet-gekoppelde artikelen behouden hun kassanaam in Statistieken.":"Check the till name against the stock product shown below it. Unlinked items keep their till name in Stats."}</p>
         <div className={own.mapping}>{groups.map(([key,g])=>{
-          const {item,portion,pourMl}=matching(key);
-          const linked=item&&(!item.keg||pourMl);
+          const {item,tap,blocked,portion,pourMl}=matching(key);
+          const linked=item&&!blocked&&(!item.keg||pourMl);
           return <div key={key} className={own.mappingEntry+" "+(linked?own.linkedCard:own.salesCard)}>
             <span className={own.rowTitle}><strong>{g.name}</strong><span>×{g.qty}</span></span>
-            <span className={linked?own.linkedBadge:own.salesBadge}>{item?(nl?"Gekoppeld: ":"Linked: ")+item.name+(pourMl?" · "+pourMl+" ml":""):nl?"Alleen verkoopstatistiek":"Sales statistics only"}</span>
+            <span className={linked?own.linkedBadge:own.salesBadge}>{linked?(nl?"Gekoppeld: ":"Linked: ")+item!.name+(pourMl?" · "+pourMl+" ml":""):nl?"Alleen verkoopstatistiek":"Sales statistics only"}</span>
             <select aria-label={`${c.match}: ${g.name}`} disabled={busy||disabled}
               value={item?.id??""}
               onChange={e=>{setMap(m=>({...m,[key]:e.target.value}));setPours(m=>{const next={...m};delete next[key];return next;});setPlan(null);setApproved(false);}}>
               <option value="">{c.skip}</option>
               {products.map(i=><option key={i.id} value={i.id}>{i.name} · {i.category}</option>)}
             </select>
+            {blocked&&<p role="status">{nl?"Alleen verkoop. Stel dit product in als Tapbier / fusten om voorraad af te boeken.":"Sales only. Set this product to Draught beer / kegs before deducting stock."}</p>}
             {item?.keg&&<label className={own.pourField}>{nl?"Milliliter per glas":"Millilitres per glass"}
               <input aria-label={(nl?"Milliliter per glas":"Millilitres per glass")+": "+g.name} type="text" inputMode="numeric" maxLength={6} placeholder="250"
-                value={portion} aria-invalid={!pourMl} disabled={busy||disabled} onChange={e=>{setPours(m=>({...m,[key]:e.target.value}));setPlan(null);setApproved(false);}}/>
+                value={portion} readOnly={tap} aria-invalid={!pourMl} disabled={busy||disabled} onChange={e=>{setPours(m=>({...m,[key]:e.target.value}));setPlan(null);setApproved(false);}}/>
             </label>}
           </div>;
         })}</div>
