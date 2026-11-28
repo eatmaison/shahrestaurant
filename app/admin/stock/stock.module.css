@@ -15,6 +15,9 @@
 .list { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; margin:0; padding:0; }
 .item,.newItem { border:1px solid var(--shah-line); background:var(--shah-surface); border-radius:9px; min-width:0; }
 .item { container-type:inline-size; }
+.markedItem { border-color:var(--shah-danger,#e99191); box-shadow:inset 0 0 0 1px var(--shah-danger,#e99191); }
+.itemActions .orderButton { min-block-size:44px; }
+.itemActions .orderButton[aria-pressed="true"] { border-color:var(--shah-danger,#e99191); color:var(--shah-danger,#e99191); }
 .row {
   display:grid; grid-template-columns:96px minmax(0,1fr) fit-content(40%);
   grid-template-areas:"photo title title" "photo count action";

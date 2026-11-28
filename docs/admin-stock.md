@@ -59,3 +59,7 @@ Before enabling draught stock, run `db/migrations/20261127_shah_stock_kegs.sql` 
 3. In **Import Taurus sales**, match each distinct till item to the beer and enter its millilitres per glass. If two glass sizes share one Taurus name, keep that line sales-only until the till distinguishes them.
 4. Check the litres in the import preview. After confirmation the mapping is reused and the same receipt line cannot debit the stock twice. Sales reports still measure glasses. Use **Sales only** when the imported sales are already reflected in your physical count.
 5. For waste, line cleaning or a stock count, edit the remaining tapped volume. Sealed kegs open in the calculation only after the tapped stock has been used.
+
+## To-order marks
+
+Apply `db/migrations/20261128_shah_stock_order_marks.sql` before deploying this feature. In **Admin → Stock**, click **To order** on a product to pin it at the top and give it a red border. Click the same button to clear it. **To order (N)** filters to marked products. Existing category/search filters still apply. The mark is shared across admins and does not change quantities or place a supplier order.

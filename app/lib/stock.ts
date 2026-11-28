@@ -105,6 +105,7 @@ export interface StockItem {
   totalUnits: number;
   revision: number;
   archived: boolean;
+  toOrder?: boolean;
   purchasePrice?: StockPurchasePrice | null;
   sligroUrl?: string | null;
 }
@@ -136,16 +137,17 @@ const mutationId = { id: z.uuid(), revision: z.number().int().min(1).max(2_147_4
 export const stockMutation = z.discriminatedUnion("action", [
   z.strictObject({ ...mutationId, action: z.literal("edit"), values: stockValues }),
   z.strictObject({ ...mutationId, action: z.literal("archive") }),
+  z.strictObject({ ...mutationId, action: z.literal("set_to_order"), toOrder: z.boolean() }),
   z.strictObject({ ...mutationId, action: z.literal("restore") }),
 ]);
 export type StockMutation = z.infer<typeof stockMutation>;
 
-export type StockFilter = "active" | "zero" | "archived";
+export type StockFilter = "active" | "to_order" | "zero" | "archived";
 export function visibleStockItems(items: StockItem[], filter: StockFilter, category: StockCategory | "all", search: string) {
   const term = search.trim().toLocaleLowerCase("en");
   return items.filter(item =>
-    (filter === "archived" ? item.archived : !item.archived && (filter !== "zero" || stockRemaining(item) === 0)) &&
+    (filter === "archived" ? item.archived : !item.archived && (filter !== "zero" || stockRemaining(item) === 0) && (filter !== "to_order" || item.toOrder)) &&
     (category === "all" || item.category === category) &&
     item.name.toLocaleLowerCase("en").includes(term)
-  ).sort(compareStockItems);
+  ).sort((a, b) => (filter === "archived" ? 0 : Number(Boolean(b.toOrder)) - Number(Boolean(a.toOrder))) || compareStockItems(a, b));
 }

@@ -14,6 +14,7 @@ const categoryMigration = fs.readFileSync(path.join(root, "db/migrations/2026112
 const priceMigration = fs.readFileSync(path.join(root, "db/migrations/20261123_shah_stock_purchase_prices.sql"), "utf8");
 const sligroMigration = fs.readFileSync(path.join(root, "db/migrations/20261123_shah_stock_sligro_links.sql"), "utf8");
 const dateMigration = fs.readFileSync(path.join(root, "db/migrations/20261124_shah_stock_offer_dates.sql"), "utf8");
+const orderMigration = fs.readFileSync(path.join(root, "db/migrations/20261128_shah_stock_order_marks.sql"), "utf8");
 const syntheticStock = [
   ["soft-drinks", "fixture-soda", "Fixture soda", 2, 10, 3],
   ["beer", "fixture-lager", "Fixture lager", 0, null, 0],
@@ -1042,4 +1043,32 @@ test("Shah tap beer never deducts whole kegs or nonstandard pours, and two glass
   assert.deepEqual(await (await send("apply",mapped)).json(),{imported:0,salesImported:0});
   const fresh=(await (await call(route,"GET",auth)).json()).items.find(i=>i.id===item.id);
   assert.deepEqual(fresh.keg,{capacityMl:20000,sealed:1,openMl:19400});
+});
+
+test("admin reorder marks survive reload, sort first and never modify counts", async t => {
+  const { db, load, route, auth } = await fixture(t);
+  const before = await (await call(route, "GET", auth)).json();
+  assert.ok(before.items.every(item => item.toOrder === false));
+  await db.exec(orderMigration);
+  await db.exec(orderMigration);
+  const soda = before.items.find(item => item.name === "Fixture soda");
+  const move = { action: "set_to_order", id: soda.id, revision: soda.revision, toOrder: true };
+  assert.equal((await call(route, "PATCH", await token(customer), move)).status, 403);
+  assert.equal((await call(route, "PATCH", auth, move, { Origin: "https://outside.test" })).status, 403);
+  assert.equal((await call(route, "PATCH", auth, { ...move, toOrder: "true" })).status, 400);
+  const markedResponse = await call(route, "PATCH", auth, move);
+  assert.equal(markedResponse.status, 200);
+  const { item: marked } = await markedResponse.json();
+  assert.deepEqual({ ...marked, revision: soda.revision, toOrder: false }, soda);
+  assert.equal(marked.toOrder, true);
+  assert.equal((await call(route, "PATCH", auth, move)).status, 409);
+  const after = await (await call(route, "GET", auth)).json();
+  const { visibleStockItems } = load("app/lib/stock.ts");
+  assert.equal(visibleStockItems(after.items, "active", "all", "")[0].id, soda.id);
+  assert.equal(Array.from(visibleStockItems(after.items, "to_order", "all", ""), item => item.id).join(), soda.id);
+  assert.equal(visibleStockItems(after.items, "to_order", "beer", "").length, 0);
+  assert.equal(visibleStockItems(after.items, "to_order", "all", "lager").length, 0);
+  const cleared = await call(route, "PATCH", auth, { ...move, revision: marked.revision, toOrder: false });
+  assert.equal(cleared.status, 200);
+  assert.equal((await cleared.json()).item.toOrder, false);
 });

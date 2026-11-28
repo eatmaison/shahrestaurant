@@ -20,6 +20,7 @@ const labels = {
     heading: "Drinks stock", intro: "Edit a product’s count directly. Empty stock first, then lowest counts within each stock type.",
     categories: { "soft-drinks": "Soft drinks", beer: "Beer", syrups: "Syrups" },
     add: "Add product", refresh: "Refresh stock", loading: "Loading stock…", zero: "Out of stock",
+    toOrder: "To order", markToOrder: "Mark to order", noToOrder: "No marked products match these filters.", marked: "Marked to order", unmarked: "Order mark removed",
     active: "All stock", archived: "Archived", allCategories: "All categories", category: "Category",
     tracking:"Track by", bottles:"Individual units / cases", draught:"Draught beer / kegs", capacity:"Litres per keg", sealed:"Sealed kegs", openLitres:"Litres left in tapped keg", kegHint:"Set the actual stock now. Use the tapped keg field to correct for foam, waste or cleaning.", volume:"Draught stock",
     search: "Find a product", product: "Product", cases: "Full cases", caseSize: "Units per case",
@@ -55,6 +56,7 @@ const labels = {
     heading: "Drankvoorraad", intro: "Pas aantallen direct per product aan. De laagste voorraad staat bovenaan.",
     categories: { "soft-drinks": "Frisdrank", beer: "Bier", syrups: "Siropen" },
     add: "Product toevoegen", refresh: "Voorraad verversen", loading: "Voorraad laden…", zero: "Niet op voorraad",
+    toOrder: "Te bestellen", markToOrder: "Markeren om te bestellen", noToOrder: "Geen gemarkeerde producten voor deze filters.", marked: "Gemarkeerd om te bestellen", unmarked: "Bestelmarkering verwijderd",
     active: "Alle voorraad", archived: "Gearchiveerd", allCategories: "Alle categorieën", category: "Categorie",
     tracking:"Voorraad tellen per", bottles:"Losse stuks / dozen", draught:"Tapbier / fusten", capacity:"Liter per fust", sealed:"Gesloten fusten", openLitres:"Resterende liters in aangebroken fust", kegHint:"Vul de werkelijke voorraad in. Pas het aangebroken fust aan voor schuim, verspilling of reiniging.", volume:"Tapvoorraad",
     search: "Product zoeken", product: "Product", cases: "Volle dozen", caseSize: "Stuks per doos",
@@ -298,6 +300,7 @@ export default function AdminStock() {
   const active = (items ?? []).filter(item => !item.archived);
   const total = active.reduce((sum, item) => sum + item.totalUnits, 0);
   const volume=active.reduce((sum,item)=>sum+(item.keg?kegMl(item.keg):0),0);
+  const toOrderCount = active.filter(item => item.toOrder).length;
   const zero = active.filter(item => stockRemaining(item) === 0).length;
   const low = active.filter(stockReorder).length;
   const lowLabel = lang==="nl"?"Bijbestellen":"Reorder";
@@ -348,10 +351,10 @@ export default function AdminStock() {
     {editor && !editor.item && <div className={styles.newItem}>{form}</div>}
     {!!items && <div className={styles.filters}>
       <div className={styles.actions} aria-label={copy.inStock}>
-        {(["active", "zero", "archived"] as const).map(view => <button key={view} type="button"
+        {(["active", "to_order", "zero", "archived"] as const).map(view => <button key={view} type="button"
           className={shared.button + (filter === view ? " " + styles.selected : "")} aria-pressed={filter === view}
           disabled={editing || busy || categoryBusy} onClick={() => { setFilter(view); setFailure(""); }}>
-          {view === "active" ? copy.active : view === "zero" ? copy.zero : copy.archived}
+          {view === "active" ? copy.active : view === "to_order" ? `${copy.toOrder} (${format(toOrderCount)})` : view === "zero" ? copy.zero : copy.archived}
         </button>)}
       </div>
       <label>{copy.category}<select value={category} disabled={editing || busy || categoryBusy} onChange={event => setCategory(event.target.value as StockCategory | "all")}>
@@ -362,12 +365,13 @@ export default function AdminStock() {
     </div>}
     {loading && !items && <p role="status" className={styles.empty}>{copy.loading}</p>}
     {items && shown.length === 0 && <p className={styles.empty}>{filter === "archived" && category === "all" && !query ? copy.noArchived :
-      filter === "zero" ? copy.noZero : active.length === 0 ? copy.noActive : copy.noMatches}</p>}
+      filter === "to_order" ? copy.noToOrder : filter === "zero" ? copy.noZero : active.length === 0 ? copy.noActive : copy.noMatches}</p>}
     {shown.length > 0 && <ul className={styles.list}>
       {shown.map(item => {
         const isEditing = editor?.item?.id === item.id;
         const itemCategory = categories.find(option => option.id === item.category);
-        return <li key={item.id} className={styles.item}>
+        const marked = !item.archived && Boolean(item.toOrder);
+        return <li key={item.id} className={styles.item + (marked ? " " + styles.markedItem : "")}>
           <div className={styles.row}>
             <div className={styles.photo}>
               <StockPhoto id={item.id} name={item.name} version={photos.versions[item.id]} lang={lang === "nl" ? "nl" : "en"}
@@ -387,6 +391,12 @@ export default function AdminStock() {
               {!item.archived&&stockReorder(item)&&<span className={styles.reorder}>{lowLabel}</span>}
             </div>
             <div className={styles.itemActions}>
+              {!item.archived && <button type="button" className={shared.button + " " + styles.orderButton}
+                aria-label={copy.markToOrder + ": " + item.name} aria-pressed={marked}
+                disabled={editing || busy || categoryBusy || loading}
+                onClick={() => void request("PATCH", { action: "set_to_order", id: item.id, revision: item.revision, toOrder: !marked }, (marked ? copy.unmarked : copy.marked) + ": " + item.name)}>
+                <span aria-hidden="true">{marked ? "✓ " : ""}</span>{copy.toOrder}
+              </button>}
               {item.archived ? <button type="button" className={shared.button} aria-label={copy.restore + ": " + item.name}
                 disabled={editing || busy || categoryBusy || loading} onClick={() => restore(item)}>{copy.restore}</button> :
                 <button type="button" className={shared.button} aria-label={copy.edit + ": " + item.name} aria-expanded={isEditing}

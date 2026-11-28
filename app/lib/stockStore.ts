@@ -4,20 +4,20 @@ import type { StockItem, StockMutation, StockValues } from "./stock";
 type StockRow = {
   id: string; name: string; category: StockItem["category"]; cases_count: number;
   case_size: number | null; loose_count: number; total_units: number;
-  revision: number; archived: boolean;
+  revision: number; archived: boolean; to_order: boolean;
   sligro_url: string | null;
   keg?: StockItem["keg"];
   purchase_offer_start: string | null; purchase_offer_end: string | null;
   purchase_pack_units: number | null; purchase_regular_cents: number | null; purchase_offer_cents: number | null;
 };
 
-const projection = "id, name, category, cases_count, case_size, loose_count, total_units, revision, (archived_at IS NOT NULL) AS archived, purchase_pack_units, purchase_regular_cents, purchase_offer_cents, sligro_url, to_char(purchase_offer_start, 'YYYY-MM-DD') AS purchase_offer_start, to_char(purchase_offer_end, 'YYYY-MM-DD') AS purchase_offer_end, to_jsonb(shah_stock_items)->'keg' AS keg";
+const projection = "id, name, category, cases_count, case_size, loose_count, total_units, revision, (archived_at IS NOT NULL) AS archived, purchase_pack_units, purchase_regular_cents, purchase_offer_cents, sligro_url, to_char(purchase_offer_start, 'YYYY-MM-DD') AS purchase_offer_start, to_char(purchase_offer_end, 'YYYY-MM-DD') AS purchase_offer_end, to_jsonb(shah_stock_items)->'keg' AS keg, COALESCE((to_jsonb(shah_stock_items)->>'to_order')::boolean, false) AS to_order";
 
 const itemFrom = (row: StockRow): StockItem => ({
   id: row.id, name: row.name, category: row.category, cases: row.cases_count,
   caseSize: row.case_size, loose: row.loose_count, totalUnits: row.total_units,
   ...(row.keg ? {keg:row.keg}: {}),
-  revision: row.revision, archived: row.archived, sligroUrl: row.sligro_url,
+  revision: row.revision, archived: row.archived, toOrder: row.to_order, sligroUrl: row.sligro_url,
   purchasePrice: row.purchase_pack_units !== null && row.purchase_regular_cents !== null
     ? { packUnits: row.purchase_pack_units, regularCents: row.purchase_regular_cents, offerCents: row.purchase_offer_cents,
       ...(row.purchase_offer_start ? { offerStart: row.purchase_offer_start } : {}),
@@ -47,7 +47,7 @@ export async function addStock(values: StockValues): Promise<StockItem> {
 
 export async function updateStock(input: StockMutation): Promise<{ item: StockItem; updated: boolean } | null> {
   // The revision check prevents one admin from silently overwriting another's count.
-  const editParams: Array<string | number | null> = input.action === "edit" ? fields(input.values) : [];
+  const editParams: Array<string | number | boolean | null> = input.action === "edit" ? fields(input.values) : input.action === "set_to_order" ? [input.toOrder] : [];
   const editAssignments: string[] = [];
   if (input.action === "edit" && input.values.purchasePrice !== undefined) {
     const columns = ["purchase_pack_units", "purchase_regular_cents", "purchase_offer_cents", "purchase_offer_start", "purchase_offer_end"];
@@ -65,6 +65,7 @@ export async function updateStock(input: StockMutation): Promise<{ item: StockIt
     edit: "UPDATE shah_stock_items SET name = $3, category = $4, cases_count = $5, case_size = $6, loose_count = $7, " + (editAssignments.length ? editAssignments.join(", ") + ", " : ""),
     archive: "UPDATE shah_stock_items SET archived_at = now(), ",
     restore: "UPDATE shah_stock_items SET archived_at = NULL, ",
+    set_to_order: "UPDATE shah_stock_items SET to_order = $3, ",
   };
   const condition = input.action === "restore" ? " AND archived_at IS NOT NULL" : " AND archived_at IS NULL";
   const rows = await sql.query(
