@@ -502,13 +502,16 @@ export async function placeOrder(details: {
   schedule?: OrderSchedule;
   fulfillment?: OrderFulfillment;
   origin?: string;
+  lang?: "nl" | "en" | "ru";
 }): Promise<{ ok: boolean; error?: "minOrder" | "empty" | "outsideArea" | "closed" | "processing" | "checkoutFailed" | "checkoutChanged" | "invalidInput"; order?: Order; checkoutUrl?: string }> {
   await ensureReady();
   const currentUser = await getCurrentUser();
   const customerEmail = currentUser?.email || details.email?.trim().toLowerCase();
   if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) return { ok: false, error: "invalidInput" };
   const visitorSessionId = currentUser ? undefined : await getOrCreateVisitorId();
-  const identity = checkoutIdentity(currentUser?.id ?? visitorSessionId!, details);
+  // The page language only picks the email language; it is not part of the order fingerprint.
+  const { lang: orderLang, ...fingerprintDetails } = details;
+  const identity = checkoutIdentity(currentUser?.id ?? visitorSessionId!, fingerprintDetails);
   if (identity.requestKey) {
     const previous = (await sql.query(`SELECT * FROM orders WHERE request_key=$1`, [identity.requestKey])) as any[];
     if (previous[0]) {
@@ -618,6 +621,7 @@ export async function placeOrder(details: {
     accountType,
     schedule,
     fulfillment,
+    lang: orderLang,
   };
 
   // Company accounts pay by invoice; personal customers pay online via Mollie.
@@ -784,6 +788,7 @@ async function sendPaidOrderConfirmation(orderId: string): Promise<void> {
       items: order.items.map((item) => ({ name: item.name, qty: item.qty, price: item.price })),
       total: order.total,
       fulfillment: order.fulfillment,
+      lang: row.lang === "en" || row.lang === "ru" ? row.lang : "nl",
     });
     await sendMail({ to, ...message, idempotencyKey: `paid-order-${order.id}` });
     await sql.query(`UPDATE orders SET confirmation_email_sent_at = now(), confirmation_email_claimed_at = NULL WHERE id = $1`, [orderId]);
@@ -1339,7 +1344,7 @@ export async function createReservation(data: {
   guests: number;
   occasion?: string;
   note?: string;
-  lang?: Lang;
+  lang?: "en" | "nl" | "ru";
   origin?: string;
 }): Promise<{ ok: boolean; error?: ReservationError; reservation?: Reservation }> {
   await ensureReady();

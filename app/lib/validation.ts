@@ -75,6 +75,7 @@ export const placeOrderSchema = z.object({
   pointsToUse: z.number().int().min(0).max(100000).optional(),
   schedule: orderSchedule.optional(),
   fulfillment: z.enum(["delivery", "pickup"]).optional(),
+  lang: z.enum(["nl", "en", "ru"]).optional(),
   menuUpgrades: z.record(z.string().max(100), z.union([
     z.string().max(100), // Legacy empty scalar means no upgrade.
     z.array(z.string().min(1).max(100)).max(99),
@@ -117,7 +118,9 @@ export const createReservationSchema = z.object({
   guests: z.number().int().min(1).max(40),
   occasion: z.string().trim().max(40).optional(),
   note: z.string().trim().max(500).optional(),
-  lang: z.enum(["en", "nl"]).optional(),
+  lang: z.enum(["en", "nl", "ru"]).optional(),
+  trap: z.string().max(200).optional(),
+  elapsedMs: z.number().int().min(0).optional(),
 });
 
 export type CreateReservationInput = z.infer<typeof createReservationSchema>;

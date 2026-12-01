@@ -145,6 +145,8 @@ const DDL: string[] = [
   // Delivery vs. self-pickup choice for databases created before it existed.
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfillment text NOT NULL DEFAULT 'delivery' CHECK (fulfillment IN ('delivery','pickup'))`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_effects_applied boolean NOT NULL DEFAULT true`,
+  // Language of the checkout page, so the confirmation email matches it (null = Dutch).
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS lang text`,
   `CREATE TABLE IF NOT EXISTS order_items (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id uuid NOT NULL REFERENCES orders(id) ON DELETE CASCADE,

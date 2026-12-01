@@ -195,6 +195,9 @@ interface StoreCtx {
     occasion?: string;
     note?: string;
     lang?: Lang;
+    /** Spam guards: a field people never see, and the time spent on the form. */
+    trap?: string;
+    elapsedMs?: number;
   }) => Promise<{ ok: boolean; error?: "fillFields" | "invalidSlot" | "pastDate" | "invalidInput"; reservation?: Reservation }>;
   /** Customer: cancel an upcoming reservation. Admin: cancel any. */
   cancelReservation: (id: string) => Promise<{ ok: boolean }>;
@@ -788,7 +791,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
     async (details) => {
       if (checkoutBusy.current) return { ok: false, error: "processing" };
       checkoutBusy.current = true;
-      const payload = { ...details, cart, menuUpgrades: details.menuUpgrades ?? menuUpgrades };
+      const payload = { ...details, cart, menuUpgrades: details.menuUpgrades ?? menuUpgrades, lang };
       const identity = { userId: currentUser?.id ?? "guest", ...payload };
       try {
         const idempotencyKey = await checkoutRequestKey(identity);
@@ -816,7 +819,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
         checkoutBusy.current = false;
       }
     },
-    [cart, menuUpgrades, currentUser?.id, refresh, setCart]
+    [cart, menuUpgrades, currentUser?.id, refresh, setCart, lang]
   );
 
   const updateOrderStatus = useCallback<StoreCtx["updateOrderStatus"]>(async (orderId, status) => {

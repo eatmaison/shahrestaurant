@@ -9,8 +9,34 @@ import nodemailer, { type Transporter } from "nodemailer";
  */
 let transporter: Transporter | null = null;
 
+/** A local SMTP catcher (for example Mailpit on localhost:1025) needs no credentials. */
+function localSmtp(): boolean {
+  return ["localhost", "127.0.0.1", "::1"].includes(process.env.SMTP_HOST ?? "");
+}
+
 export function emailEnabled(): boolean {
-  return !!(process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
+  return !!(process.env.RESEND_API_KEY || (process.env.SMTP_HOST && ((process.env.SMTP_USER && process.env.SMTP_PASS) || localSmtp())));
+}
+
+/** Replies from guests go to the restaurant mailbox, whatever sending service is used. */
+const REPLY_TO = process.env.EMAIL_REPLY_TO || "Shah Restaurant <info@shahrestaurant.nl>";
+
+const ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'" };
+
+/** Plain-text alternative derived from the branded HTML, for clients and filters that prefer it. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(head|style|script)[\s\S]*?<\/(head|style|script)>/gi, "")
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_match, href: string, label: string) => {
+      const text = label.replace(/<[^>]+>/g, "").trim();
+      return href.startsWith("mailto:") || text === href ? text : `${text} (${href})`;
+    })
+    .replace(/<\/td>\s*<td[^>]*>/gi, "  ")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|h1|h2|li|table)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity] ?? entity)
+    .split("\n").map(line => line.replace(/[ \t]+/g, " ").trim()).join("\n")
+    .replace(/\n{3,}/g, "\n\n").trim();
 }
 function getTransporter(): Transporter {
   if (!transporter) {
@@ -19,7 +45,7 @@ function getTransporter(): Transporter {
       host: process.env.SMTP_HOST,
       port,
       secure: port === 465, // 465 = implicit TLS, 587 = STARTTLS
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 20_000,
@@ -28,7 +54,8 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
-export async function sendMail(opts: { to: string; subject: string; html: string; idempotencyKey?: string }): Promise<void> {
+export async function sendMail(opts: { to: string; subject: string; html: string; text?: string; idempotencyKey?: string }): Promise<void> {
+  const text = opts.text ?? htmlToText(opts.html);
   const from = process.env.EMAIL_FROM || process.env.SMTP_FROM || `Shah Restaurant <${process.env.SMTP_USER}>`;
   // DigitalOcean blocks SMTP ports; the Resend HTTPS API is used when configured.
   if (!from || from.includes("<undefined>")) {
@@ -42,7 +69,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
         "Content-Type": "application/json",
         ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
       },
-      body: JSON.stringify({ from, to: opts.to, subject: opts.subject, html: opts.html }),
+      body: JSON.stringify({ from, to: opts.to, reply_to: REPLY_TO, subject: opts.subject, html: opts.html, text }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
@@ -54,7 +81,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
   if (!emailEnabled()) {
     throw new Error("Email delivery is not configured (set RESEND_API_KEY or SMTP credentials)");
   }
-  await getTransporter().sendMail({ from, to: opts.to, subject: opts.subject, html: opts.html });
+  await getTransporter().sendMail({ from, to: opts.to, replyTo: REPLY_TO, subject: opts.subject, html: opts.html, text });
 }
 
 /* ------------------------------------------------------------------ templates */
@@ -68,7 +95,7 @@ const BRAND = {
   bg: "#fdfcf8",
 };
 
-type EmailLang = "en" | "nl";
+type EmailLang = "en" | "nl" | "ru";
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] ?? char));
@@ -167,7 +194,20 @@ export function reservationEmail(data: {
   lang?: EmailLang;
 }): { subject: string; html: string } {
   const lang = data.lang ?? "en";
-  const copy = lang === "nl"
+  const copy = lang === "ru"
+    ? {
+        locale: "ru-RU",
+        subject: `Спасибо за бронирование в Shah Restaurant - ${data.number}`,
+        heading: `Спасибо, ${escapeHtml(data.guestName)}!`,
+        intro: "Спасибо, что выбрали Shah Restaurant. Ваше бронирование подтверждено. Если это время окажется недоступным, наша команда свяжется с вами и предложит другие варианты.",
+        reservation: "Бронирование",
+        date: "Дата",
+        time: "Время",
+        guests: "Гости",
+        requests: "Пожелания",
+        outro: "Хотите что-то изменить или отменить? Позвоните нам: +31 20 341 2995 или ответьте на это письмо, и мы всё устроим.",
+      }
+    : lang === "nl"
     ? {
         locale: "nl-NL",
         subject: `Bedankt voor uw reservering bij Shah Restaurant - ${data.number}`,
@@ -269,7 +309,34 @@ export function companyInvoiceEmail(data: {
   };
 }
 
-/** Sent once when a personal order is confirmed paid. */
+const PAID_ORDER_COPY: Record<EmailLang, { locale: string; order: string; paid: string; pickup: string; delivery: string; subject: (n: string) => string; heading: (name: string) => string; introDelivery: string; introPickup: string; outro: string }> = {
+  nl: {
+    locale: "nl-NL", order: "Bestelling", paid: "Totaal betaald", pickup: "Afhalen", delivery: "Bezorging",
+    subject: n => `Bestelling ${n} ontvangen en betaald - Shah Restaurant`,
+    heading: name => `Bedankt, ${name}!`,
+    introDelivery: "Uw bestelling is ontvangen en betaald. Wij bereiden deze en bezorgen zo snel mogelijk. Bestelt u buiten openingstijden, dan beginnen wij zodra we weer open zijn.",
+    introPickup: "Uw bestelling is ontvangen en betaald. Wij bereiden deze zodat u hem kunt afhalen. Bestelt u buiten openingstijden, dan beginnen wij zodra we weer open zijn.",
+    outro: "Heeft u een vraag over uw bestelling? Beantwoord deze e-mail of bel ons via +31 20 341 2995.",
+  },
+  en: {
+    locale: "en-IE", order: "Order", paid: "Total paid", pickup: "Pickup", delivery: "Delivery",
+    subject: n => `Order ${n} received and paid - Shah Restaurant`,
+    heading: name => `Thank you, ${name}!`,
+    introDelivery: "Your order has been received and paid. We will prepare it and deliver it as soon as possible. If you ordered outside opening hours, we will start as soon as we open again.",
+    introPickup: "Your order has been received and paid. We will prepare it for pickup. If you ordered outside opening hours, we will start as soon as we open again.",
+    outro: "Any questions about your order? Reply to this email or call us at +31 20 341 2995.",
+  },
+  ru: {
+    locale: "ru-RU", order: "Заказ", paid: "Оплачено", pickup: "Самовывоз", delivery: "Доставка",
+    subject: n => `Заказ ${n} получен и оплачен - Shah Restaurant`,
+    heading: name => `Спасибо, ${name}!`,
+    introDelivery: "Ваш заказ получен и оплачен. Мы приготовим его и доставим как можно скорее. Если вы сделали заказ в нерабочее время, мы начнём, как только снова откроемся.",
+    introPickup: "Ваш заказ получен и оплачен. Мы приготовим его к вашему приходу. Если вы сделали заказ в нерабочее время, мы начнём, как только снова откроемся.",
+    outro: "Есть вопрос по заказу? Ответьте на это письмо или позвоните нам: +31 20 341 2995.",
+  },
+};
+
+/** Sent once when a personal order is confirmed paid, in the language of the checkout page. */
 export function paidOrderEmail(data: {
   base: string;
   customerName: string;
@@ -277,27 +344,29 @@ export function paidOrderEmail(data: {
   items: { name: string; qty: number; price: number }[];
   total: number;
   fulfillment: "delivery" | "pickup";
+  lang?: EmailLang;
 }): { subject: string; html: string } {
+  const lang = data.lang ?? "nl";
+  const copy = PAID_ORDER_COPY[lang];
+  const money = new Intl.NumberFormat(copy.locale, { style: "currency", currency: "EUR" });
   const rows = data.items.map((item) =>
-    `<tr><td style="padding:5px 0;font-size:14px;">${item.qty}× ${escapeHtml(item.name)}</td><td style="padding:5px 0;text-align:right;font-size:14px;">€${(item.qty * item.price).toFixed(2)}</td></tr>`
+    `<tr><td style="padding:5px 0;font-size:14px;">${item.qty}× ${escapeHtml(item.name)}</td><td style="padding:5px 0;text-align:right;font-size:14px;">${money.format(item.qty * item.price)}</td></tr>`
   ).join("");
   const bodyHtml = `<div style="border:1px solid ${BRAND.border};border-radius:14px;padding:18px;margin:0 0 20px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
-    <p style="margin:0 0 12px;font-weight:700;">Bestelling ${escapeHtml(data.orderNumber)}</p>
+    <p style="margin:0 0 12px;font-weight:700;">${copy.order} ${escapeHtml(data.orderNumber)}</p>
     <table role="presentation" width="100%">${rows}
-      <tr><td style="border-top:1px solid ${BRAND.border};padding-top:9px;font-weight:700;">Totaal betaald</td><td style="border-top:1px solid ${BRAND.border};padding-top:9px;text-align:right;font-weight:700;">€${data.total.toFixed(2)}</td></tr>
-    </table><p style="margin:12px 0 0;font-size:13px;">${data.fulfillment === "pickup" ? "Afhalen" : "Bezorging"}</p>
+      <tr><td style="border-top:1px solid ${BRAND.border};padding-top:9px;font-weight:700;">${copy.paid}</td><td style="border-top:1px solid ${BRAND.border};padding-top:9px;text-align:right;font-weight:700;">${money.format(data.total)}</td></tr>
+    </table><p style="margin:12px 0 0;font-size:13px;">${data.fulfillment === "pickup" ? copy.pickup : copy.delivery}</p>
   </div>`;
   return {
-    subject: `Bestelling ${data.orderNumber} ontvangen en betaald - Shah Restaurant`,
+    subject: copy.subject(data.orderNumber),
     html: layout({
       base: data.base,
-      heading: `Bedankt, ${escapeHtml(data.customerName)}!`,
-      intro: data.fulfillment === "delivery"
-        ? "Je bestelling is ontvangen en betaald. We gaan deze bereiden en daarna zo snel mogelijk bezorgen. Bestel je buiten openingstijden, dan beginnen we zodra we weer open zijn."
-        : "Je bestelling is ontvangen en betaald. We gaan deze bereiden zodat je hem kunt afhalen. Bestel je buiten openingstijden, dan beginnen we zodra we weer open zijn.",
+      heading: copy.heading(escapeHtml(data.customerName)),
+      intro: data.fulfillment === "delivery" ? copy.introDelivery : copy.introPickup,
       bodyHtml,
-      outro: "Heb je een vraag over je bestelling? Beantwoord deze e-mail of bel het restaurant.",
-      lang: "nl",
+      outro: copy.outro,
+      lang,
     }),
   };
 }
