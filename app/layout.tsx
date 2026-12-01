@@ -83,10 +83,11 @@ export default async function RootLayout({
       <body data-cinematic-page={route && route.key !== "home" ? route.key : undefined} className="flex min-h-full flex-col">
         <Providers initialLang={initialLang} initialDictionaries={initialDictionaries}>
           <CinematicSections />
+          {/* Fixed to the bottom of the screen; placed first so it is parsed and painted with the first frame, not after the streamed page. */}
+          <CookieConsent initialAcknowledged={initialAcknowledged} />
           <Header />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <Footer />
-          <CookieConsent initialAcknowledged={initialAcknowledged} />
         </Providers>
       </body>
     </html>
