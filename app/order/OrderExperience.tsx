@@ -204,7 +204,7 @@ function MobileMenuScrollRow({ children, className = "", showScrollButtons = tru
   );
 }
 
-export default function OrderExperience({ searchParams, initialCatalog = null }: { searchParams: Promise<MenuSearchParams>; initialCatalog?: PublicCatalogSnapshot | null }) {
+export default function OrderExperience({ searchParams, initialCatalog = null, initialDesktop }: { searchParams: Promise<MenuSearchParams>; initialCatalog?: PublicCatalogSnapshot | null; initialDesktop?: boolean }) {
   const query = use(searchParams);
   const cinematicRootRef = useRef<HTMLDivElement>(null);
   useCinematicPageReady(cinematicRootRef, "menu");
@@ -245,7 +245,8 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
   };
 
   // Keep both SSR lists for native/no-JS access; hydrate only the visible cards thereafter.
-  const [desktopViewport, setDesktopViewport] = useState<boolean | null>(null);
+  // The server's device hint renders one layout; null (no hint) keeps both for no-JS access.
+  const [desktopViewport, setDesktopViewport] = useState<boolean | null>(initialDesktop ?? null);
   useEffect(() => {
     const viewport = window.matchMedia("(min-width: 1024px)");
     const update = () => setDesktopViewport(viewport.matches);
