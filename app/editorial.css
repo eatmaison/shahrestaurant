@@ -105,3 +105,24 @@ main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transpar
 .shah-state-primary { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; background: var(--shah-brand-gold); color: var(--shah-brand-teal); font-size: 14px; font-weight: 500; transition: background-color var(--dur-quick) var(--ease-cinema); }
 .shah-state-primary:hover { background: #edc581; }
 .shah-state-link { display: inline-flex; align-items: center; min-height: 48px; color: var(--shah-gold); font-size: 14px; border-bottom: 1px solid color-mix(in srgb, var(--shah-gold) 40%, transparent); }
+
+/* Event pages: the same editorial grammar as home and menu.
+   Card stacks become hairline-separated rows; badges, glows and lifts go. */
+.events-pages > div > section:first-of-type > .pointer-events-none,
+.events-pages [class*="radial-gradient"] { display: none; }
+.events-pages > div > section:first-of-type > .relative { max-width: 1216px; text-align: left; }
+.events-pages > div > section:first-of-type .lux-overline { display: flex; justify-content: flex-start; gap: 14px; letter-spacing: var(--tracking-label); font-size: 11px; color: var(--shah-gold); }
+.events-pages > div > section:first-of-type .lux-overline > span:last-child { display: none; }
+.events-pages > div > section:first-of-type h1 { max-width: 16ch; font-size: clamp(44px, 7vw, 88px); line-height: 1; font-weight: 500; letter-spacing: var(--tracking-display); }
+.events-pages > div > section:first-of-type p { max-width: 58ch; margin-inline: 0; }
+.events-pages :is(a, div, article, details)[class*="rounded-3xl"],
+.events-pages :is(a, div, article, details)[class*="rounded-2xl"] { border-radius: 0; box-shadow: none !important; transform: none !important; }
+.events-pages :is(a, div, article)[class*="rounded-3xl"][class*="border"][class*="p-"] { background: transparent; border-width: 1px 0 0; border-color: var(--shah-line); padding-inline: 0; }
+.events-pages :is(a, div, article)[class*="rounded-3xl"] > span.rounded-full:first-child,
+.events-pages :is(a, div, article)[class*="rounded-2xl"] > span.rounded-full:first-child,
+.events-pages p[class*="rounded-full"][class*="bg-emerald"] > svg { display: none; }
+.events-pages p[class*="rounded-full"][class*="bg-emerald"] { border-radius: 0; border-width: 1px 0 0; padding-inline: 0; background: none; color: var(--shah-ink); }
+.events-pages :is(a, div, article)[class*="rounded-3xl"] h2,
+.events-pages :is(a, div, article)[class*="rounded-3xl"] h3 { margin-top: 18px; font-size: 26px; font-weight: 500; }
+.events-pages details[class*="rounded"] { background: transparent; border-width: 0 0 1px; border-color: var(--shah-line); }
+.events-pages .animate-fade-up { animation: none; }
