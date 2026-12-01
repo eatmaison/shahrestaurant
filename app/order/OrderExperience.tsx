@@ -1,5 +1,6 @@
 "use client";
 import { readSessionValue, removeSessionValue } from "../lib/clientStorage";
+import { formatEuro } from "../lib/money";
 
 import Image from "next/image";
 import Link from "../components/LocaleLink";
@@ -37,6 +38,7 @@ import { MdMenuBook } from "../components/icons/md";
 import { useLang, useStore } from "../providers";
 import dynamic from "next/dynamic";
 import { ORDER_DISH_IMAGE_SIZES, ProductImage } from "../components/ProductImage";
+import { RestaurantPhoto } from "../components/RestaurantPhoto";
 const ProductDetailsModal = dynamic(() => import("../components/ProductDetailsModal"), { ssr: false });
 import {
   categoryIconFor,
@@ -737,7 +739,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                         <div className="flex flex-wrap items-center gap-2"><h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">{p.name}</h3>{p.isPopular && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black uppercase text-amber-700">Popular</span>}{p.isNew && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-700">New</span>}</div>
                 {discountPct > 0 && !isDrinkCategory(p.category) ? (
                   <span className="flex shrink-0 flex-col items-end">
-                    <span className="text-xs text-slate-400 line-through dark:text-slate-500">€{p.price.toFixed(2)}</span>
+                    <span className="text-xs text-slate-400 line-through dark:text-slate-500">{formatEuro(p.price, lang)}</span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${
                         isCompany
@@ -745,12 +747,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                           : "bg-amber-400/20 text-amber-700 dark:text-amber-300"
                       }`}
                     >
-                      {discountLabel} €{(p.price * (1 - discountPct / 100)).toFixed(2)}
+                      {discountLabel} {formatEuro((p.price * (1 - discountPct / 100)), lang)}
                     </span>
                   </span>
                 ) : (
                   <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                    €{p.price.toFixed(2)}
+                    {formatEuro(p.price, lang)}
                   </span>
                 )}
               </div>
@@ -920,8 +922,6 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
 
       {/* Header - Desktop only */}
       <div className="order-hero-strip relative overflow-hidden px-4 py-6 sm:px-6 lg:mx-auto lg:max-w-7xl lg:px-8">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_80%_at_30%_0%,rgba(217,126,38,0.14),transparent_65%)]" />
-        <div className="pointer-events-none absolute -right-10 top-0 h-36 w-36 animate-float rounded-full bg-emerald-500/10 blur-3xl" />
         <span className="lux-overline relative inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
           <span className="ornament-gem" aria-hidden /> {t.order.categoryHint}
         </span>
@@ -930,6 +930,10 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
         </h1>
         <p className="relative mt-2 text-sm text-slate-600 dark:text-slate-400">{t.order.subtitle}</p>
         <div className="gold-rule relative mt-5" />
+        {/* A real image (not a CSS background) so it paints as soon as it loads; hidden on phones, where the dishes come first. */}
+        <figure className="order-hero-photo shah-frame" data-ratio="3/2" aria-hidden="true">
+          <RestaurantPhoto src="/brand/shah-table-v1.webp" alt="" fill sizes="(max-width: 899px) 1px, 40vw" loading="eager" />
+        </figure>
       </div>
 
       <div data-menu-search className={styles.searchArea}>
@@ -1173,7 +1177,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                     <div className={styles.cartLine}>
                       <div className="min-w-0 flex-1">
                         <p className={`${styles.cartLineName} text-sm font-semibold text-slate-900 dark:text-white`}>{product.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">€{product.price.toFixed(2)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
                         {sideChoice && (
                           <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             {lang === "nl" ? "Bijgerecht" : "Side"}: {grillSideLabel(sideChoice, lang)}
@@ -1193,7 +1197,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                           </span>
                         </button>
                       </div>
-                      <span className={`${styles.cartLinePrice} text-sm font-bold text-slate-900 dark:text-white`}>€{(product.price * qty).toFixed(2)}</span>
+                      <span className={`${styles.cartLinePrice} text-sm font-bold text-slate-900 dark:text-white`}>{formatEuro((product.price * qty), lang)}</span>
                     </div>
                     {renderMenuUpgradeControls(product, qty)}
                   </div>
@@ -1213,7 +1217,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                   <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} €0.00</span>
-                    <span>+€{(FREE_DELIVERY_FROM - payableBeforePoints).toFixed(2)}</span>
+                    <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
                     <div
@@ -1370,7 +1374,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 />
                 <div className="flex justify-between text-xs text-amber-700/80 dark:text-amber-300/80">
                   <span>{t.order.pointsHint}</span>
-                  <span className="font-bold">−€{pointsUsed.toFixed(2)}</span>
+                  <span className="font-bold">−{formatEuro(pointsUsed, lang)}</span>
                 </div>
               </div>
             )}
@@ -1379,18 +1383,18 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
             <div className="mt-5 space-y-2 rounded-2xl border border-dashed border-emerald-500/25 bg-slate-50 p-4 text-sm dark:bg-white/5">
               <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>{t.common.subtotal}</span>
-                <span className="font-semibold text-slate-900 dark:text-white">€{subtotal.toFixed(2)}</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{formatEuro(subtotal, lang)}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-amber-700 dark:text-amber-400">
                   <span>{discountLabel} {t.common.discount} ({discountPct}%)</span>
-                  <span className="font-semibold">−€{discount.toFixed(2)}</span>
+                  <span className="font-semibold">−{formatEuro(discount, lang)}</span>
                 </div>
               )}
               {pointsUsed > 0 && (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                   <span>{t.order.usePoints}</span>
-                  <span className="font-semibold">−€{pointsUsed.toFixed(2)}</span>
+                  <span className="font-semibold">−{formatEuro(pointsUsed, lang)}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600 dark:text-slate-300">
@@ -1400,12 +1404,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 ) : freeDelivery && cartLines.length > 0 ? (
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">€0.00</span>
                 ) : (
-                  <span className="font-semibold text-slate-900 dark:text-white">€{DELIVERY_FEE.toFixed(2)}</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{formatEuro(DELIVERY_FEE, lang)}</span>
                 )}
               </div>
               <div className="mt-1 flex justify-between border-t border-dashed border-emerald-500/30 pt-2 text-base font-black text-slate-900 dark:text-white">
                 <span>{t.common.total}</span>
-                <span className="text-emerald-700 dark:text-emerald-300">€{total.toFixed(2)}</span>
+                <span className="text-emerald-700 dark:text-emerald-300">{formatEuro(total, lang)}</span>
               </div>
             </div>
 
@@ -1481,7 +1485,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
               <span className="flex items-center gap-2">
                 <FaCartShopping className="wiggle-target" /> {itemCount} {t.common.items}
               </span>
-              <span className="rounded-full bg-white/20 px-3 py-0.5">€{total.toFixed(2)}</span>
+              <span className="rounded-full bg-white/20 px-3 py-0.5">{formatEuro(total, lang)}</span>
             </button>
           </div>
         )}
@@ -1505,7 +1509,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   <div className={styles.cartLine}>
                     <div className="min-w-0 flex-1">
                       <p className={`${styles.cartLineName} text-sm font-semibold text-slate-900 dark:text-white`}>{product.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">€{product.price.toFixed(2)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
                       {sideChoice && (
                         <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                           {lang === "nl" ? "Bijgerecht" : "Side"}: {grillSideLabel(sideChoice, lang)}
@@ -1525,7 +1529,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                         </span>
                       </button>
                     </div>
-                    <span className={`${styles.cartLinePrice} text-sm font-bold text-slate-900 dark:text-white`}>€{(product.price * qty).toFixed(2)}</span>
+                    <span className={`${styles.cartLinePrice} text-sm font-bold text-slate-900 dark:text-white`}>{formatEuro((product.price * qty), lang)}</span>
                   </div>
                   {renderMenuUpgradeControls(product, qty)}
                 </div>
@@ -1543,7 +1547,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   <div className="mb-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                       <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} €0.00</span>
-                      <span>+€{(FREE_DELIVERY_FROM - payableBeforePoints).toFixed(2)}</span>
+                      <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
                       <div
@@ -1570,7 +1574,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   />
                   <div className="flex justify-between text-xs text-amber-700/80 dark:text-amber-300/80">
                     <span>{t.order.pointsHint}</span>
-                    <span className="font-bold">−€{pointsUsed.toFixed(2)}</span>
+                    <span className="font-bold">−{formatEuro(pointsUsed, lang)}</span>
                   </div>
                 </div>
               )}
@@ -1580,18 +1584,18 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 </div>
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>{t.common.subtotal}</span>
-                  <span className="font-semibold">€{subtotal.toFixed(2)}</span>
+                  <span className="font-semibold">{formatEuro(subtotal, lang)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-amber-700 dark:text-amber-400">
                     <span>{discountLabel} {t.common.discount} ({discountPct}%)</span>
-                    <span className="font-semibold">−€{discount.toFixed(2)}</span>
+                    <span className="font-semibold">−{formatEuro(discount, lang)}</span>
                   </div>
                 )}
                 {pointsUsed > 0 && (
                   <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                     <span>{t.order.usePoints}</span>
-                    <span className="font-semibold">−€{pointsUsed.toFixed(2)}</span>
+                    <span className="font-semibold">−{formatEuro(pointsUsed, lang)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
@@ -1599,12 +1603,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   {isPickup || freeDelivery ? (
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">€0.00</span>
                   ) : (
-                    <span className="font-semibold">€{DELIVERY_FEE.toFixed(2)}</span>
+                    <span className="font-semibold">{formatEuro(DELIVERY_FEE, lang)}</span>
                   )}
                 </div>
                 <div className="flex justify-between border-t border-dashed border-emerald-500/30 pt-2 text-base font-black text-slate-900 dark:text-white">
                   <span>{t.common.total}</span>
-                  <span className="text-emerald-700 dark:text-emerald-300">€{total.toFixed(2)}</span>
+                  <span className="text-emerald-700 dark:text-emerald-300">{formatEuro(total, lang)}</span>
                 </div>
               </div>
 

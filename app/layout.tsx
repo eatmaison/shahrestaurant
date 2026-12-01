@@ -56,19 +56,12 @@ export default async function RootLayout({
   const initialDictionaries = getLocalizedRoute(requestHeaders.get("x-shah-path") ?? "")
     ? { [initialLang]: translations[initialLang] }
     : translations;
-  const chapterPhoto = route?.key === "menu" ? "/brand/edited-restaurant-photos-v1/kitchen" : route?.key === "reservations" ? "/brand/edited-restaurant-photos-v1/dining" : null;
   return (
     <html lang={initialLang} suppressHydrationWarning data-cookie-notice-ack={initialAcknowledged ? "true" : undefined} data-scroll-behavior="smooth" className="dark h-full antialiased">
       <head>
         {route?.key !== "home" && <>
           <link rel="preload" href="/fonts/jost-latin-235d8f8964bf-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
           <link rel="preload" href="/fonts/cormorant-garamond-latin-5d618c462b7a-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        </>}
-        {chapterPhoto && <>
-          {/* Match cinematic.css image-set densities and breakpoints exactly. */}
-          <link rel="preload" as="image" type="image/avif" href={`${chapterPhoto}-1400.avif`} imageSrcSet={`${chapterPhoto}-640.avif 1x, ${chapterPhoto}-1400.avif 2x`} media="(max-width: 600px)" fetchPriority="high" />
-          <link rel="preload" as="image" type="image/avif" href={`${chapterPhoto}-1400.avif`} imageSrcSet={`${chapterPhoto}-960.avif 1x, ${chapterPhoto}-1400.avif 2x`} media="(600px < width <= 900px)" fetchPriority="high" />
-          <link rel="preload" as="image" type="image/avif" href={`${chapterPhoto}-1400.avif`} media="(width > 900px)" fetchPriority="high" />
         </>}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <style>{COOKIE_NOTICE_ACK_HIDE_CSS}</style>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "../components/LocaleLink";
+import { RestaurantPhoto } from "../components/RestaurantPhoto";
 import { ArrivalInfo } from "../components/ArrivalInfo";
 import { LocationMap } from "../components/LocationMap";
 import dynamic from "next/dynamic";
@@ -183,32 +184,18 @@ export default function ReservationsPage() {
     <div ref={cinematicRootRef} data-reservation-page className={`${styles.page} page-stage overflow-hidden`}>
       {/* Heading - candlelit evening hero, intentionally darker & moodier than the homepage */}
       <section className={`${styles.hero} reservation-hero-strip relative overflow-hidden`}>
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_90%_at_50%_110%,rgba(217,126,38,0.30),transparent_70%)]" />
-        <div className="pointer-events-none absolute inset-0 spice-dots opacity-20 [mask-image:radial-gradient(70%_70%_at_50%_30%,#000,transparent)]" />
-        {/* Rising embers drifting up from the tandoor */}
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
-          {[8, 24, 41, 58, 73, 88].map((left, i) => (
-            <span
-              key={left}
-              className="ember"
-              style={{ left: `${left}%`, animationDelay: `${i * 1.1}s`, animationDuration: `${5 + (i % 3)}s` }}
-            />
-          ))}
-        </div>
-        <div className="relative mx-auto max-w-3xl px-4 pb-10 pt-10 text-center sm:px-6 lg:pb-12 lg:pt-14">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-300">
-            <span className="h-px w-10 bg-emerald-400/60" /> <span className="ornament-gem" aria-hidden /> {t.reservations.overline} <span className="ornament-gem" aria-hidden /> <span className="h-px w-10 bg-emerald-400/60" />
-          </span>
+        <div className="reservation-hero-copy relative">
+          <span className="lux-overline">{t.reservations.overline}</span>
           <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="ember-text">{t.reservations.title}</span><span className="sr-only"> — Amsterdam-Noord</span>
           </h1>
-          <p className="mt-4 text-base leading-8 text-stone-300">{t.reservations.subtitle}</p>
-          <p className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-white/5 px-5 py-2.5 text-xs font-semibold text-emerald-200 backdrop-blur">
-            <span className="glow-dot" aria-hidden /> <FaClock className="opacity-80" /> {t.reservations.hoursNote}
-          </p>
+          <p className="mt-4 text-base leading-8">{t.reservations.subtitle}</p>
+          <p className="reservation-hero-hours"><FaClock aria-hidden="true" /> {t.reservations.hoursNote}</p>
         </div>
-        {/* Soft fade into the page background */}
-        <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-[#fbf5eb] dark:to-[#0c0703]" />
+        {/* A real, framed photograph beside the text on wider screens; phones go straight to the form. */}
+        <figure className="reservation-hero-photo shah-frame" aria-hidden="true">
+          <RestaurantPhoto src="/brand/shah-dining-v1.webp" alt="" fill sizes="(max-width: 899px) 1px, 40vw" loading="eager" />
+        </figure>
       </section>
 
       <section data-reservation-booking className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">

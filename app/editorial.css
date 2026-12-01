@@ -43,10 +43,49 @@ main :is(.premium-panel, .card-lux), .dark main :is(.premium-panel, .card-lux) {
 @media (prefers-reduced-motion: reduce) { .shah-frame img { transition: none !important; } }
 
 /* Menu: dish frames share the photographic grade; cards become flat planes. */
-body[data-cinematic-page="menu"] main article { border-radius: 0; box-shadow: none; }
-body[data-cinematic-page="menu"] main article:focus-within { box-shadow: none; }
+:root body[data-cinematic-page="menu"] main article { border-radius: 0; box-shadow: none; }
+:root body[data-cinematic-page="menu"] main article:focus-within { box-shadow: none; }
 main .dish-img { background: var(--shah-soft); }
 main .dish-img img { filter: saturate(.9) contrast(1.04) sepia(.05); }
 main .dish-img::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--shah-grain) 0 0 / 160px 160px; opacity: .16; mix-blend-mode: soft-light; }
 main .dish-img > span:not(:has(img)) { color: color-mix(in srgb, var(--shah-gold) 45%, transparent); }
 @media (forced-colors: active) { main .dish-img::after { content: none; } }
+
+/* Menu opening: type first, one framed photograph beside it on wider screens. */
+:root body[data-cinematic-page="menu"] main .order-hero-strip::before, :root body[data-cinematic-page="menu"] main .order-hero-strip::after { content: none; }
+:root body[data-cinematic-page="menu"] main .order-hero-strip .ornament-gem { display: none; }
+:root body[data-cinematic-page="menu"] main .order-hero-strip .ember-text { background: none; -webkit-text-fill-color: currentColor; }
+.order-hero-photo { display: none; margin: 0; }
+@media (min-width: 900px) {
+  :root body[data-cinematic-page="menu"] main .order-hero-strip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); column-gap: clamp(40px, 6vw, 96px); align-items: end; }
+  :root body[data-cinematic-page="menu"] main .order-hero-strip > :not(.order-hero-photo) { grid-column: 1; }
+  .order-hero-photo { display: block; grid-column: 2; grid-row: 1 / span 5; align-self: stretch; position: relative; }
+}
+
+/* Reservations opening: left-aligned type, hours as a plain line, framed photo beside. */
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip::before { content: none; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip { display: grid; gap: 0 clamp(40px, 6vw, 96px); padding: clamp(44px, 6vw, 88px) max(24px, calc((100% - 1216px) / 2)); text-align: left; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip .reservation-hero-copy { max-width: 640px; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip .lux-overline { display: flex; align-items: center; gap: 14px; letter-spacing: var(--tracking-label); font-size: 11px; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip .lux-overline::before { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .7; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip p { margin-inline: 0; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip p.reservation-hero-hours { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding: 16px 0 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--shah-brand-gold) 35%, transparent); border-radius: 0; background: none; color: #f7f2e7; font-size: 14px; }
+:root body[data-cinematic-page="reservations"] main .reservation-hero-strip p.reservation-hero-hours svg { color: var(--shah-brand-gold); flex-shrink: 0; }
+.reservation-hero-photo { display: none; margin: 0; }
+@media (min-width: 900px) {
+  :root body[data-cinematic-page="reservations"] main .reservation-hero-strip { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); align-items: center; }
+  .reservation-hero-photo { display: block; position: relative; aspect-ratio: 4 / 3; }
+}
+
+/* Menu on phones and tablets: editorial rows (square thumbnail, name, price,
+   two-line description, add control) so guests scan dishes, not cards. */
+@media (max-width: 1023px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-products] { display: block; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; padding: 20px 0; border: 0; border-bottom: 1px solid var(--shah-line); border-radius: 0; background: transparent; box-shadow: none; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] .dish-img { width: 112px; aspect-ratio: 1 / 1; align-self: start; border: 0; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] .dish-img button { width: 36px; height: 36px; min-width: 36px; min-height: 36px; top: 4px; right: 4px; border-radius: 0; box-shadow: none; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] > div:last-child { padding: 0; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] h3 { font-size: 21px; line-height: 1.15; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] > div:last-child > p { margin-top: 6px; font-size: 13px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] fieldset { margin-top: 12px; }
+}
