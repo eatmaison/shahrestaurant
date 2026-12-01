@@ -28,7 +28,8 @@ function LanguageToggle() {
   const { lang, setLang } = useLang();
   const pathname = usePathname();
   const target = lang === "nl" ? "en" : "nl";
-  const label = lang === "nl" ? "Huidige taal: Nederlands. Wisselen naar Engels." : "Current language: English. Switch to Dutch.";
+  // The accessible name starts with the visible code (WCAG 2.5.3 label in name).
+  const label = lang === "nl" ? "NL: huidige taal Nederlands, wisselen naar Engels" : "EN: current language English, switch to Dutch";
   if (!getLocalizedRoute(pathname)) return <button type="button" data-language-toggle lang={lang} onClick={() => setLang(target)} className={languageControlClass} aria-label={label} title={label}>{lang.toUpperCase()}</button>;
   return <a data-language-link data-language-toggle href={localePath(pathname, target)} hrefLang={target === "nl" ? "nl-NL" : "en"} lang={lang} className={languageControlClass} aria-label={label} title={label} onClick={event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
