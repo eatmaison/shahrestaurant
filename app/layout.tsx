@@ -55,7 +55,7 @@ export default async function RootLayout({
   const initialDictionaries = getLocalizedRoute(requestHeaders.get("x-shah-path") ?? "")
     ? { [initialLang]: translations[initialLang] }
     : translations;
-  const chapterPhoto = route?.key === "menu" ? "/brand/restaurant-photos-v1/shah-table" : route?.key === "reservations" ? "/brand/edited-restaurant-photos-v1/dining" : null;
+  const chapterPhoto = route?.key === "menu" ? "/brand/edited-restaurant-photos-v1/kitchen" : route?.key === "reservations" ? "/brand/edited-restaurant-photos-v1/dining" : null;
   return (
     <html lang={initialLang} suppressHydrationWarning data-cookie-notice-ack={initialAcknowledged ? "true" : undefined} data-scroll-behavior="smooth" className="dark h-full antialiased">
       <head>
