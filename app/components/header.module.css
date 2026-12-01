@@ -54,3 +54,13 @@
 .desktopNav { column-gap:2px; }
 .header .dropdown a { font-size:15px; line-height:1.5; }
 .mobilePanel :is(a,button) { font-size:16px; line-height:1.5; }
+
+/* Three-language switcher: native disclosure, hairline list, no shadows. */
+.languageMenu { position: relative; }
+.languageMenu > summary { list-style: none; cursor: pointer; }
+.languageMenu > summary::-webkit-details-marker { display: none; }
+.languageMenu > ul { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; min-width: 176px; margin: 0; padding: 6px 0; list-style: none; background: var(--shah-surface); border: 1px solid var(--shah-line); }
+.languageMenu > ul :is(a, button) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; color: var(--shah-ink); font-size: 14px; text-align: left; }
+.languageMenu > ul :is(a, button) > span { width: 22px; color: var(--shah-gold); font-size: 11px; letter-spacing: .12em; }
+.languageMenu > ul :is(a, button):is(:hover, :focus-visible, [aria-current="true"], [aria-pressed="true"]) { background: var(--shah-soft); }
+@media (max-width: 639px) { .languageMenu > ul { right: auto; left: 0; } }

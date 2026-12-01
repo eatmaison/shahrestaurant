@@ -1,6 +1,7 @@
 "use client";
 
 import type { Product } from "../lib/types";
+import { pick3 } from "../lib/locale";
 import { useLang } from "../providers";
 import { localePath } from "../lib/locale";
 
@@ -13,7 +14,7 @@ export function MenuSchema({ products }: { products: Product[] }) {
     "@context": "https://schema.org",
     "@type": "Menu",
     "@id": `https://shahrestaurant.nl${localePath("/order", lang)}#menu`,
-    name: lang === "nl" ? "Menukaart van Shah Restaurant" : "Shah Restaurant menu",
+    name: pick3(lang, "Menukaart van Shah Restaurant", "Shah Restaurant menu", "Меню Shah Restaurant"),
     inLanguage: lang,
     url: `https://shahrestaurant.nl${localePath("/order", lang)}`,
     hasMenuSection: [...new Set(dishes.map(product => product.category))].map(category => ({

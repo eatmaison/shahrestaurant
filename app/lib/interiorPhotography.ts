@@ -4,6 +4,7 @@ type InteriorGalleryItem = {
   category: "interior" | "bar" | "ambiance";
   nl: PhotoCopy;
   en: PhotoCopy;
+  ru: PhotoCopy;
 };
 
 export const interiorPhotography = [
@@ -17,6 +18,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Dining room with teal banquette",
       "alt": "A teal banquette, set tables and the round Shah logo on a slatted wood wall."
+    },
+    "ru": {
+      "title": "Обеденный зал с бирюзовым диваном",
+      "alt": "Бирюзовый диван, сервированные столы и круглый логотип Shah на стене из деревянных реек."
     }
   },
   {
@@ -29,6 +34,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Tables by the window",
       "alt": "A row of tables along an upholstered banquette beneath copper-coloured pendant lights."
+    },
+    "ru": {
+      "title": "Столы у окна",
+      "alt": "Ряд столов вдоль мягкого дивана под подвесными светильниками медного цвета."
     }
   },
   {
@@ -41,6 +50,10 @@ export const interiorPhotography = [
     "en": {
       "title": "The bar",
       "alt": "Dark green stools, lit bottle shelves and the round Shah logo beside the bar."
+    },
+    "ru": {
+      "title": "Бар",
+      "alt": "Тёмно-зелёные барные стулья, подсвеченные полки с бутылками и круглый логотип Shah у бара."
     }
   },
   {
@@ -53,6 +66,10 @@ export const interiorPhotography = [
     "en": {
       "title": "The glass entrance",
       "alt": "Double glass doors with the Shah emblem and a view of the lit bar."
+    },
+    "ru": {
+      "title": "Стеклянный вход",
+      "alt": "Двойные стеклянные двери с эмблемой Shah и видом на освещённый бар."
     }
   },
   {
@@ -65,6 +82,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Dining room in warm light",
       "alt": "Set tables and upholstered banquettes against a patterned wall with warm lights."
+    },
+    "ru": {
+      "title": "Обеденный зал в тёплом свете",
+      "alt": "Сервированные столы и мягкие диваны у стены с узором в тёплом свете."
     }
   },
   {
@@ -77,6 +98,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Dining by the window",
       "alt": "A set table by the window, with upholstered chairs and the Shah logo on the glass."
+    },
+    "ru": {
+      "title": "Ужин у окна",
+      "alt": "Сервированный стол у окна, мягкие стулья и логотип Shah на стекле."
     }
   },
   {
@@ -89,6 +114,10 @@ export const interiorPhotography = [
     "en": {
       "title": "The lit bottle shelves",
       "alt": "Lit metal shelves with bottles and hanging glasses behind the bar."
+    },
+    "ru": {
+      "title": "Подсвеченные полки с бутылками",
+      "alt": "Подсвеченные металлические полки с бутылками и подвесными бокалами за баром."
     }
   },
   {
@@ -101,6 +130,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Window booths in daylight",
       "alt": "Tables between high upholstered booth seats, lit by the large window."
+    },
+    "ru": {
+      "title": "Кабинки у окна при дневном свете",
+      "alt": "Столы между высокими мягкими диванами, освещённые большим окном."
     }
   },
   {
@@ -113,6 +146,10 @@ export const interiorPhotography = [
     "en": {
       "title": "A table set for dinner",
       "alt": "A glossy tabletop with a gold-coloured edge, cutlery and a drinks menu."
+    },
+    "ru": {
+      "title": "Стол, накрытый к ужину",
+      "alt": "Глянцевая столешница с золотистым краем, приборы и карта напитков."
     }
   },
   {
@@ -125,6 +162,10 @@ export const interiorPhotography = [
     "en": {
       "title": "Plants by the window",
       "alt": "Houseplants and decorative pots on the restaurant windowsill."
+    },
+    "ru": {
+      "title": "Растения у окна",
+      "alt": "Комнатные растения и декоративные горшки на подоконнике ресторана."
     }
   }
 ] as const satisfies readonly InteriorGalleryItem[];

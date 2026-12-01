@@ -1,5 +1,7 @@
 "use client";
 import { readSessionValue, removeSessionValue } from "../lib/clientStorage";
+import { categoryLabel } from "../lib/categoryLabels";
+import { pick3 } from "../lib/locale";
 import { formatEuro } from "../lib/money";
 
 import Image from "next/image";
@@ -300,9 +302,10 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
     if (!nextOpen) return null;
     if (nextOpen.daysAhead === 0) return t.hours.preOrderToday;
     const dayNames =
-      lang === "nl"
-        ? ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"]
-        : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      pick3(lang,
+        ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"],
+        ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        ["в воскресенье", "в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу"]);
     const dayName = dayNames[nextOpen.weekday] ?? "";
     return t.hours.preOrderDay.replace("{day}", dayName);
   }, [nextOpen, t, lang]);
@@ -494,7 +497,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
 
   const handleProceedToCheckout = () => {
     if (hasInvalidMenuUpgrades) {
-      setMessage({ type: "error", text: lang === "nl" ? "Kies voor elk volledig menu een beschikbare gratis frisdrank." : "Choose an available free soft drink for each full menu." });
+      setMessage({ type: "error", text: pick3(lang, "Kies voor elk volledig menu een beschikbare gratis frisdrank.", "Choose an available free soft drink for each full menu.", "Выберите бесплатный безалкогольный напиток для каждого полного комплекта.") });
       return;
     }
     if (cartLines.length === 0) {
@@ -512,7 +515,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
   const handleCheckout = async () => {
     if (submitLock.current) return;
     if (hasInvalidMenuUpgrades) {
-      setMessage({ type: "error", text: lang === "nl" ? "Kies voor elk volledig menu een beschikbare gratis frisdrank." : "Choose an available free soft drink for each full menu." });
+      setMessage({ type: "error", text: pick3(lang, "Kies voor elk volledig menu een beschikbare gratis frisdrank.", "Choose an available free soft drink for each full menu.", "Выберите бесплатный безалкогольный напиток для каждого полного комплекта.") });
       return;
     }
     const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-checkout-fields] input, [data-checkout-fields] textarea");
@@ -522,7 +525,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentUser?.email || form.email.trim())) {
-      setMessage({ type: "error", text: lang === "nl" ? "Vul een geldig e-mailadres in voor de bestelbevestiging." : "Enter a valid email address for your order confirmation." });
+      setMessage({ type: "error", text: pick3(lang, "Vul een geldig e-mailadres in voor de bestelbevestiging.", "Enter a valid email address for your order confirmation.", "Введите правильный адрес эл. почты для подтверждения заказа.") });
       return;
     }
     // Pickup needs contact details; delivery also needs a valid in-area address.
@@ -601,12 +604,13 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
     } else if (res.error === "empty") {
       setMessage({ type: "error", text: t.order.selectItem });
     } else {
-      setMessage({ type: "error", text: lang === "nl"
-        ? "We konden de bevestiging nog niet ophalen. Controleer Mijn bestellingen of probeer opnieuw; dezelfde aanvraag wordt niet dubbel verwerkt."
-        : "We could not retrieve the confirmation yet. Check My orders or retry; the same request will not be processed twice." });
+      setMessage({ type: "error", text: pick3(lang,
+        "We konden de bevestiging nog niet ophalen. Controleer Mijn bestellingen of probeer opnieuw; dezelfde aanvraag wordt niet dubbel verwerkt.",
+        "We could not retrieve the confirmation yet. Check My orders or retry; the same request will not be processed twice.",
+        "Пока не удалось получить подтверждение. Проверьте раздел «Мои заказы» или повторите попытку: тот же запрос не будет обработан дважды.") });
     }
     } catch {
-      setMessage({ type: "error", text: lang === "nl" ? "Controleer Mijn bestellingen en probeer opnieuw." : "Check My orders and try again." });
+      setMessage({ type: "error", text: pick3(lang, "Controleer Mijn bestellingen en probeer opnieuw.", "Check My orders and try again.", "Проверьте раздел «Мои заказы» и попробуйте ещё раз.") });
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -675,11 +679,11 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-2xl text-emerald-600 dark:text-emerald-400">
             <FaStore />
           </span>
-          <p className="font-display mt-4 text-lg font-bold text-slate-900 dark:text-white">{searchTerms.length ? (lang === "nl" ? "Geen gerechten gevonden" : "No dishes found") : activeCategory}</p>
+          <p className="font-display mt-4 text-lg font-bold text-slate-900 dark:text-white">{searchTerms.length ? (pick3(lang, "Geen gerechten gevonden", "No dishes found", "Блюда не найдены")) : activeCategory}</p>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            {searchTerms.length ? (lang === "nl" ? "Probeer een andere naam of wis uw zoekopdracht." : "Try another name or clear your search.") : (lang === "nl" ? "Deze categorie wordt binnenkort aangevuld." : "This category is being refreshed soon.")}
+            {searchTerms.length ? (pick3(lang, "Probeer een andere naam of wis uw zoekopdracht.", "Try another name or clear your search.", "Попробуйте другое название или очистите поиск.")) : (pick3(lang, "Deze categorie wordt binnenkort aangevuld.", "This category is being refreshed soon.", "Этот раздел скоро пополнится."))}
           </p>
-          {searchTerms.length > 0 && <button type="button" className={styles.resetSearch} onClick={() => { setSearch(""); searchRef.current?.focus(); }}><FaXmark aria-hidden="true" />{lang === "nl" ? "Zoekopdracht wissen" : "Clear search"}</button>}
+          {searchTerms.length > 0 && <button type="button" className={styles.resetSearch} onClick={() => { setSearch(""); searchRef.current?.focus(); }}><FaXmark aria-hidden="true" />{pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")}</button>}
         </div>
       )}
       {visible.map((p, imageIndex) => {
@@ -764,7 +768,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 {needsSideChoice ? (
                   <div className="space-y-1.5 rounded-2xl bg-slate-50 p-2 dark:bg-white/5">
                     <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      {lang === "nl" ? "Kies bijgerecht" : "Choose side"}
+                      {pick3(lang, "Kies bijgerecht", "Choose side", "Выберите гарнир")}
                     </p>
                     {GRILL_SIDE_OPTIONS.map((option) => {
                       const optionQty = cart[cartKeyForProduct(p.id, option.id)] || 0;
@@ -853,9 +857,9 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
         <p className={styles.menuUpgradeTitle}>{t.order.menuUpgradeTitle}</p>
         <p className={styles.menuUpgradeHint}>{t.order.menuUpgradeHint}</p>
         <label className={styles.menuUpgradeCount}>
-          <span>{lang === "nl" ? "Volledige menu's" : "Full menus"}</span>
+          <span>{pick3(lang, "Volledige menu's", "Full menus", "Полные комплекты")}</span>
           <select
-            aria-label={`${lang === "nl" ? "Aantal volledige menu's" : "Number of full menus"}: ${product.name}`}
+            aria-label={`${pick3(lang, "Aantal volledige menu's", "Number of full menus", "Количество полных комплектов")}: ${product.name}`}
             value={choices.length}
             disabled={drinks.length === 0 && choices.length === 0}
             onChange={(event) => {
@@ -869,9 +873,10 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
           </select>
         </label>
         <p className={styles.menuUpgradeHint} aria-live="polite">
-          {lang === "nl"
-            ? `${choices.length} volledige menu's · ${qty - choices.length} zonder menu`
-            : `${choices.length} full ${choices.length === 1 ? "menu" : "menus"} · ${qty - choices.length} without menu`}
+          {pick3(lang,
+            `${choices.length} volledige menu's · ${qty - choices.length} zonder menu`,
+            `${choices.length} full ${choices.length === 1 ? "menu" : "menus"} · ${qty - choices.length} without menu`,
+            `Полных комплектов: ${choices.length} · без комплекта: ${qty - choices.length}`)}
         </p>
         {drinks.length === 0 && <p className={styles.menuUpgradeHint}>{t.order.menuUpgradeNoDrinks}</p>}
         {choices.map((drinkId, index) => {
@@ -889,7 +894,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   className={styles.menuUpgradeSelect}
                   data-menu-upgrade-drink={index}
                 >
-                  {!valid && <option value="" disabled>{lang === "nl" ? "Kies een beschikbare frisdrank" : "Choose an available soft drink"}</option>}
+                  {!valid && <option value="" disabled>{pick3(lang, "Kies een beschikbare frisdrank", "Choose an available soft drink", "Выберите безалкогольный напиток")}</option>}
                   {drinks.map((drink) => <option key={drink.id} value={drink.id}>{drink.name}</option>)}
                 </select>
               </label>
@@ -897,11 +902,11 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 type="button"
                 onClick={() => updateChoices((current) => current.filter((_, choiceIndex) => choiceIndex !== index))}
                 className={`${styles.cartQuantityButton} ${styles.menuUpgradeRemove}`}
-                aria-label={`${lang === "nl" ? "Verwijder volledig menu" : "Remove full menu"} ${index + 1}: ${product.name}`}
+                aria-label={`${pick3(lang, "Verwijder volledig menu", "Remove full menu", "Убрать полный комплект")} ${index + 1}: ${product.name}`}
               >
                 <span aria-hidden="true" className={`${styles.cartQuantityDisc} ${styles.menuUpgradeRemoveDisc}`}><FaXmark /></span>
               </button>
-              {!valid && <p className={styles.menuUpgradeError}>{lang === "nl" ? "Kies een beschikbare frisdrank om verder te gaan." : "Choose an available soft drink to continue."}</p>}
+              {!valid && <p className={styles.menuUpgradeError}>{pick3(lang, "Kies een beschikbare frisdrank om verder te gaan.", "Choose an available soft drink to continue.", "Выберите безалкогольный напиток, чтобы продолжить.")}</p>}
             </div>
           );
         })}
@@ -926,7 +931,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
           <span className="ornament-gem" aria-hidden /> {t.order.categoryHint}
         </span>
         <h1 className="font-display relative mt-2 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
-          <span className="ember-text">{t.order.title}</span><span className="sr-only"> — {lang === "nl" ? "Indiase menukaart Amsterdam-Noord" : "Indian menu Amsterdam-Noord"}</span>
+          <span className="ember-text">{t.order.title}</span><span className="sr-only"> — {pick3(lang, "Indiase menukaart Amsterdam-Noord", "Indian menu Amsterdam-Noord", "Меню индийской кухни, Амстердам-Норд")}</span>
         </h1>
         <p className="relative mt-2 text-sm text-slate-600 dark:text-slate-400">{t.order.subtitle}</p>
         <div className="gold-rule relative mt-5" />
@@ -938,17 +943,17 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
 
       <div data-menu-search className={styles.searchArea}>
         <div className={styles.searchControls}>
-        <form role="search" aria-label={lang === "nl" ? "Zoek gerechten" : "Search dishes"} action={localePath("/order", lang)} method="get" onSubmit={submitSearch} className={styles.searchBox}>
+        <form role="search" aria-label={pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")} action={localePath("/order", lang)} method="get" onSubmit={submitSearch} className={styles.searchBox}>
           {(["dish", "cart"] as const).map(name => <input key={name} type="hidden" name={name} defaultValue={firstMenuQueryValue(query[name]) ?? ""} disabled={firstMenuQueryValue(query[name]) === undefined} />)}
           <FaMagnifyingGlass aria-hidden="true" />
-          <label htmlFor="order-search" className="sr-only">{lang === "nl" ? "Zoek gerechten" : "Search dishes"}</label>
-          <input id="order-search" name="q" ref={searchRef} type="search" maxLength={MENU_SEARCH_MAX_LENGTH} autoComplete="off" spellCheck={false} enterKeyHint="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={lang === "nl" ? "Zoek in alle restaurants" : "Search all restaurants"} aria-describedby="order-search-results" />
-          {search && <button type="button" onClick={() => { setSearch(""); searchRef.current?.focus(); }} aria-label={lang === "nl" ? "Zoekopdracht wissen" : "Clear search"} title={lang === "nl" ? "Zoekopdracht wissen" : "Clear search"}><FaXmark aria-hidden="true" /></button>}
-          <button type="submit" aria-label={lang === "nl" ? "Zoek gerechten" : "Search dishes"} title={lang === "nl" ? "Zoek gerechten" : "Search dishes"}><FaArrowRight aria-hidden="true" /></button>
+          <label htmlFor="order-search" className="sr-only">{pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")}</label>
+          <input id="order-search" name="q" ref={searchRef} type="search" maxLength={MENU_SEARCH_MAX_LENGTH} autoComplete="off" spellCheck={false} enterKeyHint="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={pick3(lang, "Zoek in alle restaurants", "Search all restaurants", "Поиск по всем ресторанам")} aria-describedby="order-search-results" />
+          {search && <button type="button" onClick={() => { setSearch(""); searchRef.current?.focus(); }} aria-label={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")} title={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")}><FaXmark aria-hidden="true" /></button>}
+          <button type="submit" aria-label={pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")} title={pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")}><FaArrowRight aria-hidden="true" /></button>
         </form>
-        <p id="order-search-results" role="status" aria-live="polite">{searchTerms.length ? (lang === "nl" ? "Alle restaurants" : "All restaurants") : activeBrandCfg?.name} · {menuReady ? `${visible.length} ${t.common.items}` : (lang === "nl" ? "Menukaart laden" : "Loading menu")}</p>
+        <p id="order-search-results" role="status" aria-live="polite">{searchTerms.length ? (pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны")) : activeBrandCfg?.name} · {menuReady ? `${visible.length} ${t.common.items}` : (pick3(lang, "Menukaart laden", "Loading menu", "Загружаем меню"))}</p>
         </div>
-        <details data-menu-loyalty className={styles.loyaltyNotice} style={{ visibility: hydrated && !currentUser ? "visible" : "hidden" }} aria-hidden={!hydrated || !!currentUser}><summary><FaStar aria-hidden="true" /><strong>{lang === "nl" ? "Maak een account en spaar punten" : "Register and start earning loyalty points"}</strong><FaChevronRight aria-hidden="true" /></summary><div><p>{lang === "nl" ? "Spaar bij uw bestellingen en gebruik uw punten voor korting." : "Earn points with your orders and redeem them for discounts."}</p><Link href="/account#register">{lang === "nl" ? "Registreren" : "Register"}<FaArrowRight aria-hidden="true" /></Link></div></details>
+        <details data-menu-loyalty className={styles.loyaltyNotice} style={{ visibility: hydrated && !currentUser ? "visible" : "hidden" }} aria-hidden={!hydrated || !!currentUser}><summary><FaStar aria-hidden="true" /><strong>{pick3(lang, "Maak een account en spaar punten", "Register and start earning loyalty points", "Зарегистрируйтесь и копите баллы")}</strong><FaChevronRight aria-hidden="true" /></summary><div><p>{pick3(lang, "Spaar bij uw bestellingen en gebruik uw punten voor korting.", "Earn points with your orders and redeem them for discounts.", "Копите баллы с каждым заказом и используйте их для скидок.")}</p><Link href="/account#register">{pick3(lang, "Registreren", "Register", "Регистрация")}<FaArrowRight aria-hidden="true" /></Link></div></details>
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6"><CatalogFeedback /></div>
@@ -991,7 +996,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                     : "border border-slate-100 bg-white text-slate-600 hover:border-emerald-400 hover:bg-emerald-50 dark:border-white/5 dark:bg-white/5 dark:text-slate-300"
                 }`}
               >
-                <Icon className="text-xs" /> <span className="whitespace-nowrap">{cat}</span>
+                <Icon className="text-xs" /> <span className="whitespace-nowrap">{categoryLabel(cat, lang)}</span>
               </button>
             );
           })}
@@ -1021,7 +1026,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                       : "border border-slate-100 bg-white text-slate-600 hover:border-sky-400 hover:bg-sky-50 dark:border-white/5 dark:bg-white/5 dark:text-slate-300"
                   }`}
                 >
-                  <Icon className="text-xs" /> <span className="whitespace-nowrap">{sub.name}</span>
+                  <Icon className="text-xs" /> <span className="whitespace-nowrap">{categoryLabel(sub.name, lang)}</span>
                 </button>
               );
             })}
@@ -1038,7 +1043,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
       )}
       <div data-menu-desktop className="mx-auto hidden max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid lg:grid-cols-[210px_1fr_300px] lg:px-8">
         {/* Desktop: Restaurant + Categories Sidebar */}
-        <aside className={`${styles.categorySidebar} sticky top-[76px] self-start`} aria-label={lang === "nl" ? "Restaurants en categorieën" : "Restaurants and categories"}>
+        <aside className={`${styles.categorySidebar} sticky top-[76px] self-start`} aria-label={pick3(lang, "Restaurants en categorieën", "Restaurants and categories", "Рестораны и разделы")}>
           <div className="space-y-3">
             {sortedBrands.map((b) => {
               const active = b.id === activeBrand;
@@ -1111,7 +1116,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                                         : "text-slate-500 hover:bg-sky-50 hover:text-sky-700 dark:text-slate-400 dark:hover:bg-white/10"
                                     }`}
                                   >
-                                    <SubIcon className="shrink-0" /> <span className="truncate">{sub.name}</span>
+                                    <SubIcon className="shrink-0" /> <span className="truncate">{categoryLabel(sub.name, lang)}</span>
                                   </button>
                                 );
                               })}
@@ -1139,9 +1144,9 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
               )}
             </span>
             <div>
-              <h2 className="font-display text-lg font-bold leading-tight text-slate-900 dark:text-white">{searchTerms.length ? (lang === "nl" ? "Alle restaurants" : "All restaurants") : activeBrandCfg?.name ?? ""}</h2>
+              <h2 className="font-display text-lg font-bold leading-tight text-slate-900 dark:text-white">{searchTerms.length ? (pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны")) : activeBrandCfg?.name ?? ""}</h2>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                {searchTerms.length ? (lang === "nl" ? "Zoekresultaten" : "Search results") : activeCategory}{!searchTerms.length && activeSubcategory !== "all" ? ` -> ${activeSubcategory}` : ""} · {visible.length} {t.common.items}
+                {searchTerms.length ? (pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска")) : categoryLabel(activeCategory, lang)}{!searchTerms.length && activeSubcategory !== "all" ? ` -> ${activeSubcategory}` : ""} · {visible.length} {t.common.items}
               </p>
             </div>
             <div className="gold-rule ml-2 flex-1" />
@@ -1180,7 +1185,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                         <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
                         {sideChoice && (
                           <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            {lang === "nl" ? "Bijgerecht" : "Side"}: {grillSideLabel(sideChoice, lang)}
+                            {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {grillSideLabel(sideChoice, lang)}
                           </p>
                         )}
                       </div>
@@ -1240,13 +1245,13 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
               />
               <input
-                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={lang === "nl" ? "E-mailadres voor bestelbevestiging" : "Email address for order confirmation"}
+                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address for order confirmation", "Эл. почта для подтверждения заказа")}
                 autoComplete="email"
                 required
                 value={currentUser?.email || form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 readOnly={!!currentUser}
-                placeholder={lang === "nl" ? "E-mailadres voor bestelbevestiging" : "Email address"}
+                placeholder={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address", "Эл. почта")}
                 className={`${styles.checkoutEmail} w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white`}
               />
               <input aria-label={t.order.phone} type="tel" inputMode="tel" autoComplete="tel" required minLength={5} maxLength={30}
@@ -1365,7 +1370,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                   <span>{currentUser.points} {t.order.pointsAvailable}</span>
                 </div>
                 <input
-                  type="range" aria-label={t.order.usePoints} aria-valuetext={`${pointsUsed} ${lang === "nl" ? "punten" : "points"}`}
+                  type="range" aria-label={t.order.usePoints} aria-valuetext={`${pointsUsed} ${pick3(lang, "punten", "points", "баллов")}`}
                   min={0}
                   max={maxPoints}
                   value={pointsUsed}
@@ -1445,7 +1450,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
               aria-busy={submitting}
               className="btn-ember btn-shine wiggle-hover mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-bold text-white"
             >
-              {submitting ? (lang === "nl" ? "Bestelling versturen…" : "Placing order…") : t.common.placeOrder} <FaArrowRight className="wiggle-target" />
+              {submitting ? (pick3(lang, "Bestelling versturen…", "Placing order…", "Оформляем заказ…")) : t.common.placeOrder} <FaArrowRight className="wiggle-target" />
             </button>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
               <FaLock className="text-emerald-500/70" /> {t.order.securePayment}
@@ -1471,7 +1476,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
       <div data-menu-mobile className={`${styles.mobileFlow} lg:hidden`}>
         {/* Products follow the normal document scroll. */}
         <div className={styles.mobileProducts}>
-          <h2 className="sr-only">{searchTerms.length ? (lang === "nl" ? "Zoekresultaten" : "Search results") : `${activeBrandCfg?.name ?? ""} — ${activeCategory}`}</h2>
+          <h2 className="sr-only">{searchTerms.length ? (pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска")) : `${activeBrandCfg?.name ?? ""} — ${categoryLabel(activeCategory, lang)}`}</h2>
           {desktopViewport !== true && ProductsGrid()}
         </div>
 
@@ -1497,7 +1502,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
           <div className="relative w-full rounded-t-3xl border-t border-emerald-500/25 bg-white shadow-2xl dark:bg-[#170d04] sm:max-w-md sm:rounded-3xl sm:border">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
               <h2 id="cart-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.common.yourOrder}</h2>
-              <button type="button" autoFocus aria-label={lang === "nl" ? "Sluiten" : "Close"} title={lang === "nl" ? "Sluiten" : "Close"} onClick={() => setShowCartModal(false)} className={styles.sheetClose}>
+              <button type="button" autoFocus aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")} title={pick3(lang, "Sluiten", "Close", "Закрыть")} onClick={() => setShowCartModal(false)} className={styles.sheetClose}>
                 <FaXmark aria-hidden="true" />
               </button>
             </div>
@@ -1512,7 +1517,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                       <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
                       {sideChoice && (
                         <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          {lang === "nl" ? "Bijgerecht" : "Side"}: {grillSideLabel(sideChoice, lang)}
+                          {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {grillSideLabel(sideChoice, lang)}
                         </p>
                       )}
                     </div>
@@ -1657,7 +1662,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
           <div className="relative w-full rounded-t-3xl border-t border-emerald-500/25 bg-white shadow-2xl dark:bg-[#170d04] sm:max-w-md sm:rounded-3xl sm:border">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
               <h2 id="checkout-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.order.deliveryDetails}</h2>
-              <button type="button" autoFocus aria-label={lang === "nl" ? "Sluiten" : "Close"} title={lang === "nl" ? "Sluiten" : "Close"} onClick={() => setShowCheckoutModal(false)} className={styles.sheetClose}>
+              <button type="button" autoFocus aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")} title={pick3(lang, "Sluiten", "Close", "Закрыть")} onClick={() => setShowCheckoutModal(false)} className={styles.sheetClose}>
                 <FaXmark aria-hidden="true" />
               </button>
             </div>
@@ -1671,13 +1676,13 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
               />
               <input
-                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={lang === "nl" ? "E-mailadres voor bestelbevestiging" : "Email address for order confirmation"}
+                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address for order confirmation", "Эл. почта для подтверждения заказа")}
                 autoComplete="email"
                 required
                 value={currentUser?.email || form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 readOnly={!!currentUser}
-                placeholder={lang === "nl" ? "E-mailadres voor bestelbevestiging" : "Email address"}
+                placeholder={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address", "Эл. почта")}
                 className={`${styles.checkoutEmail} w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white`}
               />
               <input aria-label={t.order.phone} type="tel" inputMode="tel" autoComplete="tel" required minLength={5} maxLength={30}
@@ -1811,7 +1816,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null }:
               aria-busy={submitting}
                 className="btn-ember btn-shine flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white"
               >
-                {submitting ? (lang === "nl" ? "Bestelling versturen…" : "Placing order…") : t.common.placeOrder} <FaArrowRight className="text-xs" />
+                {submitting ? (pick3(lang, "Bestelling versturen…", "Placing order…", "Оформляем заказ…")) : t.common.placeOrder} <FaArrowRight className="text-xs" />
               </button>
               <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
                 <FaLock className="text-emerald-500/70" /> {t.order.securePayment}

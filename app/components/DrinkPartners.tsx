@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "./LocaleLink";
+import { pick3 } from "../lib/locale";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLang } from "../providers";
 import styles from "./DrinkPartners.module.css";
@@ -10,16 +11,20 @@ type Site = "shah" | "tandoor" | "eattogo";
 const partners = [
   { name: "Coca-Cola", file: "coca-cola", width: 640, height: 209, light: false,
     nl: "Een vertrouwde frisdrank bij je favoriete gerecht.",
-    en: "A familiar soft drink alongside your favourite dish." },
+    en: "A familiar soft drink alongside your favourite dish.",
+    ru: "Знакомый безалкогольный напиток к вашему любимому блюду." },
   { name: "Heineken", file: "heineken", width: 640, height: 344, light: true,
     nl: "Heineken bier voor bij het eten of een ontspannen avond aan tafel.",
-    en: "Heineken beer to enjoy with your meal or a relaxed evening at the table." },
+    en: "Heineken beer to enjoy with your meal or a relaxed evening at the table.",
+    ru: "Пиво Heineken к ужину или для спокойного вечера за столом." },
   { name: "De Kuyper", file: "de-kuyper", width: 640, height: 281, light: false,
     nl: "Cocktails met De Kuyper: een smaakvol begin van je avond.",
-    en: "Cocktails with De Kuyper: a flavourful start to your evening." },
+    en: "Cocktails with De Kuyper: a flavourful start to your evening.",
+    ru: "Коктейли с De Kuyper: яркое начало вашего вечера." },
   { name: "Chaudfontaine", file: "chaudfontaine", width: 640, height: 160, light: true,
     nl: "Chaudfontaine mineraalwater als verfrissende aanvulling bij je maaltijd.",
-    en: "Chaudfontaine mineral water, a refreshing companion to your meal." },
+    en: "Chaudfontaine mineral water, a refreshing companion to your meal.",
+    ru: "Минеральная вода Chaudfontaine, освежающее дополнение к вашему блюду." },
 ] as const;
 
 const introductions = {
@@ -113,22 +118,22 @@ export function DrinkPartners({ site }: { site: Site }) {
       <img className={styles.logo} src={`/partners/${partner.file}-v1.webp`} alt={clone ? "" : `${partner.name} logo`} width={partner.width} height={partner.height} loading="lazy" decoding="async" />
     </div>
     <h3 className={styles.brand}>{partner.name}</h3>
-    <p className={styles.description}>{partner[nl ? "nl" : "en"]}</p>
+    <p className={styles.description}>{partner[lang === "ru" ? "ru" : nl ? "nl" : "en"]}</p>
   </>;
   return (
     <section id="drankenpartners" className={styles.section} data-style={site} data-enhanced={ready} data-paused={paused || hovered || staticMotion} aria-labelledby="drink-partners-title">
       <div className={styles.inner}>
         <div className={styles.heading}>
           <div>
-            <p className={styles.eyebrow}>{nl ? "Onze drankenpartners" : "Our drinks partners"}</p>
-            <h2 id="drink-partners-title" className={styles.title}>{nl ? "Goed gezelschap. Ook in je glas." : "Good company. In your glass, too."}</h2>
+            <p className={styles.eyebrow}>{pick3(lang, "Onze drankenpartners", "Our drinks partners", "Наши партнёры по напиткам")}</p>
+            <h2 id="drink-partners-title" className={styles.title}>{pick3(lang, "Goed gezelschap. Ook in je glas.", "Good company. In your glass, too.", "Хорошая компания. И в бокале тоже.")}</h2>
           </div>
-          <p className={styles.introduction}>{introductions[site][nl ? "nl" : "en"]}</p>
+          <p className={styles.introduction}>{lang === "ru" && site === "shah" ? "В Shah Restaurant в Амстердам-Норд хороший напиток — часть тёплого приёма. Знакомьтесь с известными марками наших безалкогольных напитков, пива, коктейлей и минеральной воды." : introductions[site][nl ? "nl" : "en"]}</p>
         </div>
-        <p id={`${railId}-help`} className="sr-only">{nl ? "Drankenpartners. Veeg horizontaal of gebruik de pijltjestoetsen om alle vier te bekijken. Aanraken of toetsenbordfocus pauzeert de beweging." : "Drinks partners. Swipe horizontally or use the arrow keys to explore all four. Touch or keyboard focus pauses the motion."}</p>
+        <p id={`${railId}-help`} className="sr-only">{pick3(lang, "Drankenpartners. Veeg horizontaal of gebruik de pijltjestoetsen om alle vier te bekijken. Aanraken of toetsenbordfocus pauzeert de beweging.", "Drinks partners. Swipe horizontally or use the arrow keys to explore all four. Touch or keyboard focus pauses the motion.", "Партнёры по напиткам. Листайте по горизонтали или используйте клавиши со стрелками, чтобы увидеть всех четырёх. Касание или фокус клавиатуры останавливают движение.")}</p>
         <div className={styles.railShell} onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={() => setHovered(false)}>
-          {ready && !staticMotion && <button type="button" className={styles.pauseControl} aria-controls={railId} onFocus={() => setPaused(true)} onClick={() => setPaused(value => !value)}>{paused ? (nl ? "Afspelen" : "Play") : (nl ? "Pauzeren" : "Pause")}</button>}
-        <div id={railId} ref={railRef} className={styles.viewport} role="region" aria-label={nl ? "Onze vier drankenpartners" : "Our four drinks partners"} aria-describedby={`${railId}-help`} tabIndex={0} onKeyDown={keyMove} onFocus={() => setPaused(true)} onPointerDown={() => setPaused(true)} onWheel={event => { if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) setPaused(true); }}>
+          {ready && !staticMotion && <button type="button" className={styles.pauseControl} aria-controls={railId} onFocus={() => setPaused(true)} onClick={() => setPaused(value => !value)}>{paused ? (pick3(lang, "Afspelen", "Play", "Воспроизвести")) : (pick3(lang, "Pauzeren", "Pause", "Пауза"))}</button>}
+        <div id={railId} ref={railRef} className={styles.viewport} role="region" aria-label={pick3(lang, "Onze vier drankenpartners", "Our four drinks partners", "Четыре наших партнёра по напиткам")} aria-describedby={`${railId}-help`} tabIndex={0} onKeyDown={keyMove} onFocus={() => setPaused(true)} onPointerDown={() => setPaused(true)} onWheel={event => { if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) setPaused(true); }}>
           <div className={styles.track}>
             <ul ref={groupRef} className={styles.group} role="list">{partners.map(partner => <li key={partner.file} className={styles.partner}>{card(partner)}</li>)}</ul>
             <div className={`${styles.group} ${styles.clone}`} aria-hidden="true" inert>{partners.map(partner => <div key={partner.file} className={styles.partner}>{card(partner, true)}</div>)}</div>
@@ -136,10 +141,10 @@ export function DrinkPartners({ site }: { site: Site }) {
         </div>
         </div>
         <div className={styles.bottom}>
-          <p>{nl ? "Benieuwd wat er op de kaart staat?" : "Curious about our menu?"}</p>
+          <p>{pick3(lang, "Benieuwd wat er op de kaart staat?", "Curious about our menu?", "Хотите посмотреть меню?")}</p>
           <div className={styles.links}>
-            <Link href="/order" className={styles.menuLink}>{nl ? "Bekijk eten & drinken" : "Explore food & drinks"}<span aria-hidden="true">↗</span></Link>
-            {site !== "eattogo" && <Link href="/reservations" className={styles.reserveLink}>{nl ? "Reserveer een tafel" : "Book a table"}<span aria-hidden="true">→</span></Link>}
+            <Link href="/order" className={styles.menuLink}>{pick3(lang, "Bekijk eten & drinken", "Explore food & drinks", "Еда и напитки")}<span aria-hidden="true">↗</span></Link>
+            {site !== "eattogo" && <Link href="/reservations" className={styles.reserveLink}>{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<span aria-hidden="true">→</span></Link>}
           </div>
         </div>
       </div>

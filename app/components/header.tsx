@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "./LocaleLink";
-import { getLocalizedRoute, getPublicRoute, localePath } from "../lib/locale";
+import { pick3 } from "../lib/locale";
+import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, switchLocalePath } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
 import { usePathname, useRouter } from "next/navigation";
 import { writeSessionValue } from "../lib/clientStorage";
@@ -24,17 +25,32 @@ type NavLink = { href: string; label: string; children?: SubLink[] };
 
 const languageControlClass = "grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200";
 
+const LANGUAGES = [
+  { code: "nl", name: "Nederlands" },
+  { code: "en", name: "English" },
+  { code: "ru", name: "Русский" },
+] as const;
+
+/** Native disclosure with real links: works without JavaScript and announces each language in its own tongue. */
 function LanguageToggle() {
   const { lang, setLang } = useLang();
   const pathname = usePathname();
-  const target = lang === "nl" ? "en" : "nl";
-  // The accessible name starts with the visible code (WCAG 2.5.3 label in name).
-  const label = lang === "nl" ? "NL: huidige taal Nederlands, wisselen naar Engels" : "EN: current language English, switch to Dutch";
-  if (!getLocalizedRoute(pathname)) return <button type="button" data-language-toggle lang={lang} onClick={() => setLang(target)} className={languageControlClass} aria-label={label} title={label}>{lang.toUpperCase()}</button>;
-  return <a data-language-link data-language-toggle href={localePath(pathname, target)} hrefLang={target === "nl" ? "nl-NL" : "en"} lang={lang} className={languageControlClass} aria-label={label} title={label} onClick={event => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault(); setLang(target);
-  }}>{lang.toUpperCase()}</a>;
+  const current = LANGUAGES.find(language => language.code === lang) ?? LANGUAGES[0];
+  const publicPage = !!getLocalizedRoute(pathname);
+  const label = pick3(lang, "NL: taal kiezen", "EN: choose language", "RU: выбрать язык");
+  return <details className={styles.languageMenu} data-language-toggle-menu>
+    <summary data-language-toggle lang={lang} className={languageControlClass} aria-label={label} title={label}>{current.code.toUpperCase()}</summary>
+    <ul role="list">
+      {LANGUAGES.map(language => <li key={language.code}>
+        {publicPage
+          ? <a data-language-link href={switchLocalePath(pathname, language.code)} hrefLang={HREFLANG[language.code]} lang={language.code} aria-current={language.code === lang ? "true" : undefined} onClick={event => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault(); setLang(language.code);
+            }}><span>{language.code.toUpperCase()}</span>{language.name}</a>
+          : <button type="button" lang={language.code} aria-pressed={language.code === lang} onClick={event => { setLang(language.code); event.currentTarget.closest("details")?.removeAttribute("open"); }}><span>{language.code.toUpperCase()}</span>{language.name}</button>}
+      </li>)}
+    </ul>
+  </details>;
 }
 
 export function Header() {
@@ -121,7 +137,7 @@ export function Header() {
   const links: NavLink[] = [
     { href: "/", label: t.nav.home },
     { href: "/reservations", label: t.nav.reservations },
-    { href: "/order", label: lang === "nl" ? "Menukaart" : "Menu" },
+    { href: "/order", label: pick3(lang, "Menukaart", "Menu", "Меню") },
     ...(currentUser?.role === "admin" ? [
       { href: "/parties", label: "PARTY / EVENTS" },
     ] : []),
@@ -164,7 +180,7 @@ export function Header() {
           window.dispatchEvent(new Event("shah:film-skip"));
           document.getElementById("intro")?.focus({ preventScroll: true });
         }
-      }} className={styles.skipLink}>{lang === "nl" ? (isHome ? "Film overslaan en naar inhoud" : "Ga naar inhoud") : (isHome ? "Skip film to content" : "Skip to content")}</a>
+      }} className={styles.skipLink}>{pick3(lang, isHome ? "Film overslaan en naar inhoud" : "Ga naar inhoud", isHome ? "Skip film to content" : "Skip to content", isHome ? "Пропустить фильм и перейти к содержанию" : "Перейти к содержанию")}</a>
       <div ref={barRef} data-site-header-bar className={`${styles.bar} mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8`}>
         <Link href="/" aria-label="Shah Restaurant · Amsterdam" className={`${styles.brand} group flex items-center gap-3`} onClick={() => { setOpen(false); setEventsOpen(false); }}>
           <BrandLogo className={styles.brandArtwork} alt="" eager={!isHome || scrolled} />
@@ -172,7 +188,7 @@ export function Header() {
           <span className={styles.brandCaption}>Restaurant · Amsterdam</span>
         </Link>
 
-        <nav aria-label={lang === "nl" ? "Hoofdnavigatie" : "Primary navigation"} className={`${styles.desktopNav} hidden items-center gap-1 xl:flex`}>
+        <nav aria-label={pick3(lang, "Hoofdnavigatie", "Primary navigation", "Основная навигация")} className={`${styles.desktopNav} hidden items-center gap-1 xl:flex`}>
           {links.map((link) =>
             link.children ? (
               <details key={link.href} className={`${styles.dropdown} group relative`} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }}>
@@ -270,14 +286,14 @@ export function Header() {
             className="btn-shine hidden h-9 items-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 transition hover:-translate-y-0.5 hover:bg-emerald-500 sm:flex"
           >
             {currentUser ? <FaUser className="text-xs" /> : <FaCalendarCheck className="text-xs" />}
-            {currentUser ? currentUser.name.split(" ")[0] : (lang === "nl" ? "Reserveer" : "Reserve")}
+            {currentUser ? currentUser.name.split(" ")[0] : (pick3(lang, "Reserveer", "Reserve", "Забронировать"))}
           </Link>
 
           <button
             ref={menuToggleRef}
             onClick={() => setOpen((o) => !o)}
             className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 xl:hidden"
-            aria-label={open ? (lang === "nl" ? "Menu sluiten" : "Close menu") : (lang === "nl" ? "Menu openen" : "Open menu")}
+            aria-label={open ? (pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню")) : (pick3(lang, "Menu openen", "Open menu", "Открыть меню"))}
             aria-expanded={open}
             aria-controls="mobile-navigation"
           >
@@ -288,7 +304,7 @@ export function Header() {
 
       {open && (
         <div data-site-mobile-panel className={`${styles.mobilePanel} animate-fade-up border-t border-slate-200/70 bg-white px-4 py-3 [animation-duration:0.25s] dark:border-emerald-400/15 dark:bg-[#0c0703] xl:hidden`}>
-          <nav id="mobile-navigation" aria-label={lang === "nl" ? "Mobiele navigatie" : "Mobile navigation"} className="flex flex-col gap-1">
+          <nav id="mobile-navigation" aria-label={pick3(lang, "Mobiele navigatie", "Mobile navigation", "Мобильная навигация")} className="flex flex-col gap-1">
             {links.map((link) =>
               link.children ? (
                 <div key={link.href} className="flex flex-col">

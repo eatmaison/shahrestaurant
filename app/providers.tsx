@@ -5,7 +5,7 @@ import type { CategoryOrderInput } from "./lib/brandCategoryOrder";
 import { adminBootstrapView, type AdminDataView } from "./lib/adminView";
 import type { VisitorTelemetryStatus } from "./lib/visitorSignals";
 import { usePathname } from "next/navigation";
-import { getLocalizedRoute, localePath, resolveSiteLocale } from "./lib/locale";
+import { getLocalizedRoute, resolveSiteLocale, switchLocalePath } from "./lib/locale";
 import { fetchJSON } from "./lib/clientFetch";
 import { readStoredJSON, readStoredCart, writeStoredJSON } from "./lib/clientStorage";
 
@@ -512,7 +512,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
     if (route && route.locale !== l) {
       languageRequest.current++;
       writeStoredJSON(LS.lang, l);
-      window.location.assign(localePath(pathname, l) + window.location.search + window.location.hash);
+      window.location.assign(switchLocalePath(pathname, l) + window.location.search + window.location.hash);
       return;
     }
     if (route) { languageRequest.current++; setLangState(l); }

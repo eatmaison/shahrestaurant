@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "./LocaleLink";
+import { pick3 } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
 import { useEffect, useRef, useState } from "react";
 import { FaArrowUp, FaClock, FaEnvelope, FaLocationDot, FaPhone } from "./icons/fa6";
@@ -65,8 +66,8 @@ export function Footer() {
                 document.getElementById("main-content")?.focus({ preventScroll: true });
                 window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
               }}
-              aria-label={lang === "nl" ? "Terug naar boven" : "Back to top"}
-              title={lang === "nl" ? "Terug naar boven" : "Back to top"}
+              aria-label={pick3(lang, "Terug naar boven", "Back to top", "Наверх")}
+              title={pick3(lang, "Terug naar boven", "Back to top", "Наверх")}
               tabIndex={showTop ? 0 : -1}
               aria-hidden={!showTop}
               data-back-top
@@ -134,7 +135,7 @@ export function Footer() {
             <Link href="/privacy" className="text-xs text-slate-600 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">
               {t.footer.privacy}
             </Link>
-            <button type="button" onClick={() => window.dispatchEvent(new Event("shah:privacy-preferences"))} className="min-h-12 text-left text-xs text-slate-600 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">{lang === "nl" ? "Cookievoorkeuren" : "Cookie preferences"}</button>
+            <button type="button" onClick={() => window.dispatchEvent(new Event("shah:privacy-preferences"))} className="min-h-12 text-left text-xs text-slate-600 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">{pick3(lang, "Cookievoorkeuren", "Cookie preferences", "Настройки cookie")}</button>
             <Link href="/terms" className="text-xs text-slate-600 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">
               {t.footer.terms}
             </Link>

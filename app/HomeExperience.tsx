@@ -1,6 +1,8 @@
 "use client";
 
 import { RestaurantPhoto } from "./components/RestaurantPhoto";
+import { categoryLabel } from "./lib/categoryLabels";
+import { pick3 } from "./lib/locale";
 import Link from "./components/LocaleLink";
 import { BrandLogo } from "./components/BrandLogo";
 import { HeroFilm } from "./components/HeroFilm";
@@ -15,7 +17,7 @@ import { useLang, useStore } from "./providers";
 import { SITE_ID } from "./lib/data";
 import type { Product } from "./lib/types";
 import type { homeContent } from "./lib/homeContent";
-type HomeCopy = (typeof homeContent)["nl"] | (typeof homeContent)["en"];
+type HomeCopy = (typeof homeContent)[keyof typeof homeContent];
 type HomeQuestion = { question: string; answer: string; href?: string; action?: string };
 import { MenuSchema } from "./components/MenuSchema";
 import { ArrivalInfo } from "./components/ArrivalInfo";
@@ -66,8 +68,8 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
     const siteReviews = reviews.filter(review => review.site === SITE_ID && Number.isFinite(review.rating) && review.rating >= 1 && review.rating <= 5 && Number.isFinite(new Date(review.createdAt).getTime()));
     return { siteReviews, userReviews: siteReviews.filter(review => review.text.trim()).slice(0, 3), avgRating: siteReviews.length ? siteReviews.reduce((sum, review) => sum + review.rating, 0) / siteReviews.length : 0 };
   }, [reviews]);
-  const currency = useMemo(() => new Intl.NumberFormat(lang === "nl" ? "nl-NL" : "en-IE", { style: "currency", currency: "EUR" }), [lang]);
-  const dateFormat = useMemo(() => new Intl.DateTimeFormat(lang === "nl" ? "nl-NL" : "en-GB", { month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), [lang]);
+  const currency = useMemo(() => new Intl.NumberFormat(pick3(lang, "nl-NL", "en-IE", "ru-RU"), { style: "currency", currency: "EUR" }), [lang]);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(pick3(lang, "nl-NL", "en-GB", "ru-RU"), { month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), [lang]);
   const sections = [{ id: "menu", label: copy.menu }, { id: "atmosphere", label: copy.atmosphere }, { id: "story", label: copy.story }, { id: "visit", label: copy.visit }];
   const { gallery, entrance, story, dining, occasions, takeaway } = homepageInterior;
   const photos = gallery.map(photo => ({ src: photo.src, ...photo[lang] }));
@@ -99,9 +101,9 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
     <div ref={rootRef} className={styles.home} data-cinematic-home="true" data-film-view="opening" data-motion={richMedia ? "on" : "off"} data-media={richMedia ? "autoplay" : "static"}>
       <noscript><style>{`body:has([data-cinematic-home][data-film-view]) [data-site-header]{position:relative!important;inset:auto!important;background:var(--shah-surface)!important;pointer-events:auto!important}body:has([data-cinematic-home][data-film-view]) [data-site-header-bar]{visibility:visible!important;opacity:1!important;transform:none!important}[data-cinematic-home] [data-film-track]{margin-top:0!important;height:calc(100svh - var(--site-header-height,102px))!important}[data-cinematic-home] [data-film-track]>section{height:100%!important;min-height:0!important}`}</style></noscript>
       <div ref={heroScrollRef} className={styles.heroScroll} data-film-track data-unavailable="true" data-film-state="waiting" data-film-progress="0" data-film-complete="false">
-      <section className={styles.hero} aria-label={lang === "nl" ? "Film van Shah Restaurant" : "Shah Restaurant film"}>
+      <section className={styles.hero} aria-label={pick3(lang, "Film van Shah Restaurant", "Shah Restaurant film", "Фильм о Shah Restaurant")}>
         <div className={styles.heroMedia}>
-          <HeroPoster lang={lang} alt={lang === "nl" ? "SHAH Restaurant - gevel en entree" : "SHAH Restaurant - façade and entrance"} className={styles.heroImage} />
+          <HeroPoster lang={lang} alt={pick3(lang, "SHAH Restaurant - gevel en entree", "SHAH Restaurant - façade and entrance", "SHAH Restaurant: фасад и вход")} className={styles.heroImage} />
           <HeroFilm trackRef={heroScrollRef} lang={lang} />
         </div>
       </section>
@@ -115,7 +117,7 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
             <div><p>Shah Restaurant</p><span>Amsterdam-Noord</span></div>
           </div>
           <p className={styles.eyebrow} data-reveal="visible" data-reveal-kind="quiet">{copy.introduction}</p>
-          <h1 id="home-title"><span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title"><span>{lang === "nl" ? "Indiaas restaurant" : "Indian restaurant"}</span></span>{" "}<span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title" data-reveal-delay="110"><span>in Amsterdam-Noord</span></span></h1>
+          <h1 id="home-title"><span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title"><span>{pick3(lang, "Indiaas restaurant", "Indian restaurant", "Индийский ресторан")}</span></span>{" "}<span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title" data-reveal-delay="110"><span>{pick3(lang, "in Amsterdam-Noord", "in Amsterdam-Noord", "в Амстердам-Норд")}</span></span></h1>
         </div>
         <div className={styles.openingContent}>
           <div data-reveal="visible" data-reveal-kind="left" data-reveal-delay="100"><p className={styles.eyebrow}>{t.home.aboutOverline}</p><h2>{copy.welcome}</h2><div className={styles.facts}><span><FaFireBurner aria-hidden="true" />{copy.food}</span><span><FaUsers aria-hidden="true" />{copy.family}</span></div></div>
@@ -135,9 +137,9 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
         <div className={styles.menuContent} data-reveal="visible" data-reveal-kind="rise">
           <p className={styles.eyebrow}>01 / {copy.kitchen}</p><h2 id="menu-title">{copy.menuTitle}</h2><p className={styles.sectionDescription}>{copy.menuText}</p>
           <CatalogFeedback />
-          <fieldset ref={filtersRef} tabIndex={0} data-horizontal-category-scroll className={styles.filters} aria-description={lang === "nl" ? "Veeg of sleep horizontaal. Gebruik de pijltjestoetsen wanneer deze balk focus heeft." : "Swipe or drag horizontally. Use arrow keys when this bar has focus."}>
+          <fieldset ref={filtersRef} tabIndex={0} data-horizontal-category-scroll className={styles.filters} aria-description={pick3(lang, "Veeg of sleep horizontaal. Gebruik de pijltjestoetsen wanneer deze balk focus heeft.", "Swipe or drag horizontally. Use arrow keys when this bar has focus.", "Листайте или перетаскивайте по горизонтали. Когда панель в фокусе, используйте клавиши со стрелками.")}>
             <legend className="sr-only">{copy.category}</legend>
-            {[{ value: "", label: copy.signature }, ...categories.map((value) => ({ value, label: value }))].map((option) => (
+            {[{ value: "", label: copy.signature }, ...categories.map((value) => ({ value, label: categoryLabel(value, lang) }))].map((option) => (
               <label key={option.value}><input type="radio" name="home-menu-category" value={option.value} checked={selectedCategory === option.value} onChange={() => { setCategory(option.value); setShowAll(false); }} /><span>{option.label}</span></label>
             ))}
           </fieldset>
@@ -165,7 +167,7 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
           {photos.map((photo, index) => <figure key={photo.src} className={styles.galleryItem} data-gallery-card><button type="button" data-tilt onClick={() => setPhotoIndex(index)} aria-label={`${copy.enlarge}: ${photo.title}`} title={`${copy.enlarge}: ${photo.title}`}><RestaurantPhoto data-parallax src={photo.src} alt={photo.alt} fill sizes={index === 0 ? "(min-width: 800px) 50vw, 100vw" : "(min-width: 800px) 25vw, 50vw"} /><span className={styles.expandIcon}><FaExpand aria-hidden="true" /></span></button><figcaption><span>{photo.title}</span><span>0{index + 1}</span></figcaption></figure>)}
         </div>
         </div>
-        <div className={styles.galleryFooter} data-gallery-footer><a href="#story" data-gallery-continue className={`${styles.textLink} ${styles.galleryContinue}`} aria-label={lang === "nl" ? "Verder naar ons verhaal" : "Continue to our story"}>{lang === "nl" ? "Verder" : "Continue"}<FaArrowDown aria-hidden="true" /></a><span className={styles.galleryProgress} role="status" aria-label={lang === "nl" ? "Galerijfoto" : "Gallery photo"}><span data-gallery-counter>01</span><span aria-hidden="true"> / 03</span></span><Link href="/events/gallery" className={styles.textLink}>{copy.fullGallery}<FaArrowRight aria-hidden="true" /></Link></div>
+        <div className={styles.galleryFooter} data-gallery-footer><a href="#story" data-gallery-continue className={`${styles.textLink} ${styles.galleryContinue}`} aria-label={pick3(lang, "Verder naar ons verhaal", "Continue to our story", "Дальше, к нашей истории")}>{pick3(lang, "Verder", "Continue", "Дальше")}<FaArrowDown aria-hidden="true" /></a><span className={styles.galleryProgress} role="status" aria-label={pick3(lang, "Galerijfoto", "Gallery photo", "Фото галереи")}><span data-gallery-counter>01</span><span aria-hidden="true"> / 03</span></span><Link href="/events/gallery" className={styles.textLink}>{copy.fullGallery}<FaArrowRight aria-hidden="true" /></Link></div>
         </div>
       </section>
 
@@ -194,7 +196,7 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
 
       <section id="visit" data-section data-scene="visit" className={`${styles.section} ${styles.visit}`} aria-labelledby="visit-title">
         <div data-reveal="visible"><p className={styles.eyebrow}>04 / {copy.visit}</p><h2 id="visit-title">{copy.visitTitle}</h2><p className={styles.sectionDescription}>{copy.visitText}</p><address><FaLocationDot aria-hidden="true" /><span>Klaprozenweg 36a<br />1032 KL Amsterdam</span></address><a href={DIRECTIONS} target="_blank" rel="noopener noreferrer" className={styles.textLink}>{copy.directions}<FaArrowRight aria-hidden="true" /></a><a href={DIRECTIONS} target="_blank" rel="noopener noreferrer" className={styles.visitPhoto} aria-label={copy.directions}><RestaurantPhoto data-parallax src="/brand/shah-bar-v1.webp" alt={copy.barAlt} style={{ objectPosition: "center 62%" }} fill sizes="(min-width: 701px) 40vw, 90vw" /></a></div>
-        <div className={styles.visitDetails}><div className={styles.hoursHeading}><h3><FaClock aria-hidden="true" />{copy.hours}</h3>{diningOpen !== null && <span className={styles.openStatus} data-open={diningOpen}>{diningOpen ? (lang === "nl" ? "Open volgens openingstijden" : "Open during scheduled hours") : (lang === "nl" ? "Gesloten volgens openingstijden" : "Closed during scheduled hours")}</span>}</div><dl className={styles.hours}><div><dt>{t.hours.tueSun}</dt><dd>15:00–22:00</dd></div><div><dt>{t.hours.monday}</dt><dd>{t.hours.closed}</dd></div></dl><ArrivalInfo /><h3>{copy.contact}</h3><a href="tel:+31203412995" className={styles.contactLink}><FaPhone aria-hidden="true" />+31 20 341 2995</a><a href="mailto:info@shahrestaurant.nl" className={styles.contactLink}><FaEnvelope aria-hidden="true" />info@shahrestaurant.nl</a><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}<FaArrowRight aria-hidden="true" /></Link></div>
+        <div className={styles.visitDetails}><div className={styles.hoursHeading}><h3><FaClock aria-hidden="true" />{copy.hours}</h3>{diningOpen !== null && <span className={styles.openStatus} data-open={diningOpen}>{diningOpen ? (pick3(lang, "Open volgens openingstijden", "Open during scheduled hours", "Открыто по расписанию")) : (pick3(lang, "Gesloten volgens openingstijden", "Closed during scheduled hours", "Закрыто по расписанию"))}</span>}</div><dl className={styles.hours}><div><dt>{t.hours.tueSun}</dt><dd>15:00–22:00</dd></div><div><dt>{t.hours.monday}</dt><dd>{t.hours.closed}</dd></div></dl><ArrivalInfo /><h3>{copy.contact}</h3><a href="tel:+31203412995" className={styles.contactLink}><FaPhone aria-hidden="true" />+31 20 341 2995</a><a href="mailto:info@shahrestaurant.nl" className={styles.contactLink}><FaEnvelope aria-hidden="true" />info@shahrestaurant.nl</a><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}<FaArrowRight aria-hidden="true" /></Link></div>
       </section>
 
       <section className={`${styles.section} ${styles.faq}`} data-scene="faq" aria-labelledby="faq-title"><div data-reveal="visible"><p className={styles.eyebrow}>{copy.faq}</p><h2 id="faq-title">{copy.faqTitle}</h2><a className={styles.faqContact} href="mailto:info@shahrestaurant.nl"><FaEnvelope aria-hidden="true" />{copy.email}<FaArrowRight aria-hidden="true" /></a></div><div className={styles.faqList}>{copy.questions.map((item: HomeQuestion, index) => <details key={item.question} name="visit-questions"><summary><span className={styles.faqNumber}>0{index + 1}</span><span>{item.question}</span><FaChevronDown aria-hidden="true" /></summary><p>{item.answer}{item.href && item.action && <span className={styles.faqActions}><Link href={item.href} className={styles.primaryButton}>{item.action}<FaArrowRight aria-hidden="true" /></Link></span>}</p></details>)}</div></section>

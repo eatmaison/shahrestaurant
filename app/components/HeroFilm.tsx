@@ -199,7 +199,7 @@ export function HeroFilm({ trackRef, lang }: { trackRef: RefObject<HTMLDivElemen
       video.controls = true; video.tabIndex = 0;
       video.dataset.manual = "true";
       video.removeAttribute("aria-hidden");
-      video.setAttribute("aria-label", lang === "en" ? "Play Shah Restaurant film" : "Film van Shah Restaurant afspelen");
+      video.setAttribute("aria-label", lang === "nl" ? "Film van Shah Restaurant afspelen" : lang === "ru" ? "Смотреть фильм о Shah Restaurant" : "Play Shah Restaurant film");
       stage.removeAttribute("aria-hidden");
       stage.dataset.filmPhase = "blocked";
       publish("blocked", progress(), false);

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "./LocaleLink";
+import { pick3 } from "../lib/locale";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLang } from "../providers";
@@ -73,7 +74,7 @@ export function CookieConsent({ initialAcknowledged }: { initialAcknowledged: bo
     <div data-cookie-notice role="region" aria-label="Cookies" className="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6">
       <div className="card-lux mx-auto flex max-w-3xl flex-col gap-4 rounded-2xl p-5 shadow-2xl sm:flex-row sm:items-center">
         <p className="flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {lang === "nl" ? "We gebruiken noodzakelijke opslag voor inloggen, uw winkelmand en voorkeuren. Alleen met uw toestemming bewaren we beperkte bezoekbronnen en activiteitssignalen gedurende maximaal 30 dagen voor analyse. Geen advertentietrackers." : "We use required storage for login, your cart and preferences. Only with your permission do we record limited visit sources and activity signals for up to 30 days for analysis. No advertising trackers."}{" "}
+          {pick3(lang, "We gebruiken noodzakelijke opslag voor inloggen, uw winkelmand en voorkeuren. Alleen met uw toestemming bewaren we beperkte bezoekbronnen en activiteitssignalen gedurende maximaal 30 dagen voor analyse. Geen advertentietrackers.", "We use required storage for login, your cart and preferences. Only with your permission do we record limited visit sources and activity signals for up to 30 days for analysis. No advertising trackers.", "Мы используем необходимое хранилище для входа, корзины и настроек. Только с вашего согласия мы сохраняем ограниченные данные об источниках визитов и активности до 30 дней для анализа. Никаких рекламных трекеров.")}{" "}
           <Link href="/privacy" className="font-semibold text-emerald-600 underline underline-offset-2 hover:text-emerald-500 dark:text-emerald-400">
             {t.footer.privacy}
           </Link>
@@ -85,16 +86,16 @@ export function CookieConsent({ initialAcknowledged }: { initialAcknowledged: bo
             onClick={() => choose("necessary")}
             className="min-h-12 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 dark:border-white/15 dark:text-slate-200 dark:hover:border-white/30"
           >
-            {lang === "nl" ? "Alleen noodzakelijk" : "Necessary only"}
+            {pick3(lang, "Alleen noodzakelijk", "Necessary only", "Только необходимые")}
           </button>
           <button
             type="button"
             onClick={() => choose("accepted")}
             className="min-h-12 rounded-full bg-emerald-500 px-5 py-2 text-sm font-bold text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-600"
           >
-            {lang === "nl" ? "Bezoekanalyse toestaan" : "Allow visit analytics"}
+            {pick3(lang, "Bezoekanalyse toestaan", "Allow visit analytics", "Разрешить аналитику визитов")}
           </button>
-          {preferences && <button type="button" onClick={() => { acknowledgeNotice(); setVisible(false); setPreferences(false); trigger.current?.focus({ preventScroll: true }); }} className="min-h-12 rounded-full border px-4 py-2 text-sm">{lang === "nl" ? "Sluiten" : "Close"}</button>}
+          {preferences && <button type="button" onClick={() => { acknowledgeNotice(); setVisible(false); setPreferences(false); trigger.current?.focus({ preventScroll: true }); }} className="min-h-12 rounded-full border px-4 py-2 text-sm">{pick3(lang, "Sluiten", "Close", "Закрыть")}</button>}
         </div>
       </div>
     </div>

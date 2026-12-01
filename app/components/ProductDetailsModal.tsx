@@ -1,6 +1,7 @@
 "use client";
 
 import DOMPurify from "dompurify";
+import { pick3 } from "../lib/locale";
 import { OrderSheet } from "../order/OrderSheet";
 import { useLang } from "../providers";
 import type { Product } from "../lib/types";
@@ -24,7 +25,7 @@ export default function ProductDetailsModal({
   // Prefer the visitor's language, fall back to English, then to the card description.
   const cardDesc = (lang === "nl" && product.descriptionNl) || product.description || "";
   const detailedDesc =
-    product.detailedDescription?.[lang] || product.detailedDescription?.en || cardDesc;
+    product.detailedDescription?.[lang === "nl" ? "nl" : "en"] || product.detailedDescription?.en || cardDesc;
   const ingredients =
     (lang === "nl" && product.ingredientsNl?.length ? product.ingredientsNl : product.ingredients) || [];
   const allergens =
@@ -49,7 +50,7 @@ export default function ProductDetailsModal({
           <button
             onClick={onClose}
             className="min-h-11 min-w-11 rounded-full bg-slate-100 p-2 text-slate-600 transition hover:bg-red-500 hover:text-white dark:bg-slate-800 dark:text-slate-300"
-            type="button" aria-label={lang === "nl" ? "Sluiten" : "Close"}
+            type="button" aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")}
           >
             <FaX size={20} />
           </button>
@@ -100,7 +101,7 @@ export default function ProductDetailsModal({
           onClick={onClose}
           className="mt-6 w-full rounded-xl bg-emerald-600 py-3 font-bold text-white transition hover:bg-emerald-700 active:scale-95 dark:bg-emerald-500 dark:hover:bg-emerald-600"
         >
-          {lang === "nl" ? "Begrepen" : "Got it!"}
+          {pick3(lang, "Begrepen", "Got it!", "Понятно!")}
         </button>
       </div>
     </OrderSheet>

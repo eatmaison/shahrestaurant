@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "../components/LocaleLink";
+import { pick3 } from "../lib/locale";
 import { RestaurantPhoto } from "../components/RestaurantPhoto";
 import { ArrivalInfo } from "../components/ArrivalInfo";
 import { LocationMap } from "../components/LocationMap";
@@ -151,7 +152,7 @@ export default function ReservationsPage() {
     setError(null);
     if (!name.trim() || !phone.trim() || !email.trim() || !date || !time) { setError(t.reservations.errorFillFields); return; }
     if (isClosedDay || !availableSlots.includes(time)) { setError(t.reservations.errorInvalidSlot); return; }
-    if (!Number.isInteger(guests) || guests < 1 || guests > 40) { setError(lang === "nl" ? "Kies 1 tot 40 gasten. Bel ons voor een grotere groep." : "Choose 1 to 40 guests. Call us for a larger group."); return; }
+    if (!Number.isInteger(guests) || guests < 1 || guests > 40) { setError(pick3(lang, "Kies 1 tot 40 gasten. Bel ons voor een grotere groep.", "Choose 1 to 40 guests. Call us for a larger group.", "Выберите от 1 до 40 гостей. Для большей группы позвоните нам.")); return; }
     reservationBusy.current = true;
     setSubmitting(true);
     try {
@@ -163,7 +164,7 @@ export default function ReservationsPage() {
     finally { reservationBusy.current = false; setSubmitting(false); }
   };
 
-  const dateLocale = lang === "nl" ? "nl-NL" : "en-GB";
+  const dateLocale = pick3(lang, "nl-NL", "en-GB", "ru-RU");
   const fmtDate = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString(dateLocale, { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -190,7 +191,7 @@ export default function ReservationsPage() {
         <div className="reservation-hero-copy relative">
           <span className="lux-overline">{t.reservations.overline}</span>
           <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
-            <span className="ember-text">{t.reservations.title}</span><span className="sr-only"> — Amsterdam-Noord</span>
+            <span className="ember-text">{t.reservations.title}</span><span className="sr-only"> — {pick3(lang, "Amsterdam-Noord", "Amsterdam-Noord", "Амстердам-Норд")}</span>
           </h1>
           <p className="mt-4 text-base leading-8">{t.reservations.subtitle}</p>
           <p className="reservation-hero-hours"><FaClock aria-hidden="true" /> {t.reservations.hoursNote}</p>
@@ -234,7 +235,7 @@ export default function ReservationsPage() {
                     {t.reservations.successEmailNote} <span className="font-semibold">{done.email}</span>
                   </p>
                 )}
-                <button type="button" onClick={() => downloadReservationCalendar(done)} className="mt-5 min-h-11 rounded-full border px-5 py-3 text-sm font-semibold">{lang === "nl" ? "Toevoegen aan agenda" : "Add to calendar"}</button>
+                <button type="button" onClick={() => downloadReservationCalendar(done)} className="mt-5 min-h-11 rounded-full border px-5 py-3 text-sm font-semibold">{pick3(lang, "Toevoegen aan agenda", "Add to calendar", "Добавить в календарь")}</button>
                 <button
                   onClick={() => setDone(null)}
                   className="btn-ember btn-shine mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white"
@@ -291,7 +292,7 @@ export default function ReservationsPage() {
                   </label>
                 </div>
 
-                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">{isClosedDay ? (lang === "nl" ? "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag." : "We are closed on Mondays. Choose Tuesday through Sunday.") : date && !availableSlots.length ? (lang === "nl" ? "Er zijn vandaag geen aankomsttijden meer. Kies een andere datum." : "There are no arrival times left today. Choose another date.") : (lang === "nl" ? "Alle tijden zijn lokale tijden in Amsterdam." : "All times are local to Amsterdam.")}</p>
+                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">{isClosedDay ? (pick3(lang, "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag.", "We are closed on Mondays. Choose Tuesday through Sunday.", "По понедельникам мы закрыты. Выберите день со вторника по воскресенье.")) : date && !availableSlots.length ? (pick3(lang, "Er zijn vandaag geen aankomsttijden meer. Kies een andere datum.", "There are no arrival times left today. Choose another date.", "На сегодня свободного времени не осталось. Выберите другую дату.")) : (pick3(lang, "Alle tijden zijn lokale tijden in Amsterdam.", "All times are local to Amsterdam.", "Всё время указано по Амстердаму."))}</p>
                 {/* Guests */}
                 <div className="mt-4">
                   <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -473,9 +474,9 @@ export default function ReservationsPage() {
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">{t.reservations.myReservations}</h2>
             {actionError && !cancelTarget && <p role="alert" className="mt-3 text-sm text-red-600">{actionError}</p>}
             {!hydrated || catalogStatus === "loading" ? (
-              <p role="status" className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">{lang === "nl" ? "Uw reserveringen laden…" : "Loading your reservations…"}</p>
+              <p role="status" className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">{pick3(lang, "Uw reserveringen laden…", "Loading your reservations…", "Загружаем ваши бронирования…")}</p>
             ) : catalogStatus === "error" ? (
-              <div className="mt-3 text-sm leading-7"><p role="alert">{lang === "nl" ? "Uw reserveringen konden niet worden geladen." : "Your reservations could not be loaded."}</p><button type="button" onClick={() => void refresh()} className="min-h-12 font-semibold underline underline-offset-4">{lang === "nl" ? "Opnieuw proberen" : "Try again"}</button></div>
+              <div className="mt-3 text-sm leading-7"><p role="alert">{pick3(lang, "Uw reserveringen konden niet worden geladen.", "Your reservations could not be loaded.", "Не удалось загрузить ваши бронирования.")}</p><button type="button" onClick={() => void refresh()} className="min-h-12 font-semibold underline underline-offset-4">{pick3(lang, "Opnieuw proberen", "Try again", "Попробовать ещё раз")}</button></div>
             ) : !currentUser ? (
               <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
                 {t.reservations.signInPrompt}{" "}
@@ -565,7 +566,7 @@ export default function ReservationsPage() {
                               </button>
                             ))}
                           </div>
-                          <textarea aria-label={lang === "nl" ? "Je ervaring" : "Your experience"}
+                          <textarea aria-label={pick3(lang, "Je ervaring", "Your experience", "Ваши впечатления")}
                             value={reviewText}
                             onChange={(e) => setReviewText(e.target.value)}
                             placeholder={t.reviews.reservationPlaceholder}
@@ -619,19 +620,19 @@ export default function ReservationsPage() {
                 <span className="mt-1 block text-lg font-medium text-stone-300 sm:text-xl">1032 KL Amsterdam</span>
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-7 text-stone-300">{t.reservations.locationSubtitle}</p>
-              <details className="reservation-arrival-details"><summary>{lang === "nl" ? "Plan uw bezoek" : "Plan your visit"}</summary><ArrivalInfo />
+              <details className="reservation-arrival-details"><summary>{pick3(lang, "Plan uw bezoek", "Plan your visit", "Спланируйте визит")}</summary><ArrivalInfo />
 
               <div className="reservation-location__route-grid mt-6">
-                <span>{lang === "nl" ? "Auto" : "Car"}</span>
-                <span>{lang === "nl" ? "Fiets" : "Bike"}</span>
-                <span>{lang === "nl" ? "Openbaar vervoer" : "Public transport"}</span>
+                <span>{pick3(lang, "Auto", "Car", "Машина")}</span>
+                <span>{pick3(lang, "Fiets", "Bike", "Велосипед")}</span>
+                <span>{pick3(lang, "Openbaar vervoer", "Public transport", "Общественный транспорт")}</span>
               </div>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                 <a href="tel:+31203412995" className="reservation-contact-card group">
                   <span className="reservation-contact-card__icon"><FaPhone /></span>
                   <span>
-                    <span className="block text-[0.68rem] font-bold uppercase tracking-[0.22em] text-stone-400">{lang === "nl" ? "Bel ons" : "Call us"}</span>
+                    <span className="block text-[0.68rem] font-bold uppercase tracking-[0.22em] text-stone-400">{pick3(lang, "Bel ons", "Call us", "Позвонить нам")}</span>
                     <span className="mt-1 block font-semibold tracking-wide transition group-hover:text-[#f7c878]">+31 20 341 2995</span>
                   </span>
                 </a>
@@ -646,7 +647,7 @@ export default function ReservationsPage() {
 
               <div className="reservation-arrival-note mt-6">
                 <span className="reservation-arrival-note__dot" aria-hidden />
-                <span>{lang === "nl" ? "U vindt ons aan de Klaprozenweg 36a in Amsterdam-Noord." : "Find us at Klaprozenweg 36a in Amsterdam-Noord."}</span>
+                <span>{pick3(lang, "U vindt ons aan de Klaprozenweg 36a in Amsterdam-Noord.", "Find us at Klaprozenweg 36a in Amsterdam-Noord.", "Мы находимся по адресу Klaprozenweg 36a в Амстердам-Норд.")}</span>
               </div>
               </details>
             </div>
@@ -672,7 +673,7 @@ export default function ReservationsPage() {
                 </div>
               </div>
               <div className="reservation-map-caption">
-                <span>Amsterdam-Noord</span>
+                <span>{pick3(lang, "Amsterdam-Noord", "Amsterdam-Noord", "Амстердам-Норд")}</span>
                 <span>15:00 - 22:00</span>
                 <span>{t.hours.tueSun}</span>
               </div>
@@ -680,11 +681,11 @@ export default function ReservationsPage() {
           </div>
         </div>
       </section>
-      {cancelTarget && <HomeDialog titleId="cancel-reservation-title" closeLabel={lang === "nl" ? "Sluiten" : "Close"} onClose={() => { if (!cancelLock.current) setCancelTarget(null); }}>
-        <h2 id="cancel-reservation-title" className="text-2xl font-bold">{lang === "nl" ? "Reservering annuleren?" : "Cancel reservation?"}</h2>
+      {cancelTarget && <HomeDialog titleId="cancel-reservation-title" closeLabel={pick3(lang, "Sluiten", "Close", "Закрыть")} onClose={() => { if (!cancelLock.current) setCancelTarget(null); }}>
+        <h2 id="cancel-reservation-title" className="text-2xl font-bold">{pick3(lang, "Reservering annuleren?", "Cancel reservation?", "Отменить бронирование?")}</h2>
         <p className="mt-4">RSV-{cancelTarget.reservationNumber} · {fmtDate(cancelTarget.date)} · {cancelTarget.time}</p>
         {actionError && <p role="alert" className="mt-4 text-red-600">{actionError}</p>}
-        <div className="mt-6 flex flex-wrap gap-3"><button type="button" disabled={cancelBusy} onClick={() => setCancelTarget(null)} className="min-h-11 rounded-full border px-5 py-3">{lang === "nl" ? "Reservering behouden" : "Keep reservation"}</button><button type="button" disabled={cancelBusy} aria-busy={cancelBusy} onClick={() => void confirmCancellation()} className="min-h-11 rounded-full bg-red-600 px-5 py-3 text-white">{cancelBusy ? "…" : t.reservations.cancelBooking}</button></div>
+        <div className="mt-6 flex flex-wrap gap-3"><button type="button" disabled={cancelBusy} onClick={() => setCancelTarget(null)} className="min-h-11 rounded-full border px-5 py-3">{pick3(lang, "Reservering behouden", "Keep reservation", "Оставить бронирование")}</button><button type="button" disabled={cancelBusy} aria-busy={cancelBusy} onClick={() => void confirmCancellation()} className="min-h-11 rounded-full bg-red-600 px-5 py-3 text-white">{cancelBusy ? "…" : t.reservations.cancelBooking}</button></div>
       </HomeDialog>}
 
     </div>

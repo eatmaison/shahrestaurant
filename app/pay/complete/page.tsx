@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { pick3 } from "../../lib/locale";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FaCircleCheck, FaCircleXmark, FaSpinner, FaCrown, FaReceipt } from "react-icons/fa6";
@@ -59,12 +60,12 @@ function PaymentCompleteInner() {
       <span aria-hidden="true" className={`mx-auto grid h-16 w-16 place-items-center rounded-2xl text-3xl ${paid ? "bg-emerald-500/15 text-emerald-600" : pending || busy ? "bg-amber-500/10 text-amber-600" : "bg-red-500/10 text-red-500"}`}>
         {busy ? <FaSpinner className="animate-spin" /> : paid ? isVip ? <FaCrown /> : <FaCircleCheck /> : pending ? <FaReceipt /> : <FaCircleXmark />}
       </span>
-      <h1 className="mt-6 text-2xl font-bold text-slate-900 dark:text-white">{busy ? t.pay.processing : paid ? t.pay.success : pending ? (nl ? "De betaling is nog niet bevestigd" : "Payment is not confirmed yet") : error ? (nl ? "Betalingsstatus tijdelijk niet beschikbaar" : "Payment status temporarily unavailable") : t.pay.failed}</h1>
+      <h1 className="mt-6 text-2xl font-bold text-slate-900 dark:text-white">{busy ? t.pay.processing : paid ? t.pay.success : pending ? (pick3(lang, "De betaling is nog niet bevestigd", "Payment is not confirmed yet", "Оплата ещё не подтверждена")) : error ? (pick3(lang, "Betalingsstatus tijdelijk niet beschikbaar", "Payment status temporarily unavailable", "Статус оплаты временно недоступен")) : t.pay.failed}</h1>
       <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">{busy ? t.pay.processingDesc : paid ? isVip ? t.pay.vipActivated : t.pay.orderConfirmed : pending || error ? (nl ? "Controleer de status opnieuw. Plaats niet meteen een tweede bestelling als het bedrag al is afgeschreven. Neem bij twijfel contact met ons op." : "Check the status again. If money has already left your account, avoid placing a second order immediately. Contact us if you are unsure.") : t.pay.failedDesc}</p>
     </div>
     {paid && current?.orderNumber && <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white"><FaReceipt aria-hidden="true" />{formatOrderNumber(current.orderNumber)}</p>}
     {!busy && <div className="mt-7 flex flex-wrap justify-center gap-3">
-      {validReference && (pending || error) && <button type="button" onClick={retry} className="min-h-11 rounded-full bg-emerald-600 px-6 py-3 font-bold text-white">{nl ? "Status opnieuw controleren" : "Check status again"}</button>}
+      {validReference && (pending || error) && <button type="button" onClick={retry} className="min-h-11 rounded-full bg-emerald-600 px-6 py-3 font-bold text-white">{pick3(lang, "Status opnieuw controleren", "Check status again", "Проверить статус ещё раз")}</button>}
       <Link href="/account" prefetch={false} className="min-h-11 rounded-full border px-6 py-3 font-semibold">{t.pay.goToAccount}</Link>
       <Link href="/order" className="min-h-11 rounded-full border px-6 py-3 font-semibold">{t.pay.backToMenu}</Link>
     </div>}
