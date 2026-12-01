@@ -5,6 +5,7 @@ import { OrderSheet } from "../order/OrderSheet";
 import { useLang } from "../providers";
 import type { Product } from "../lib/types";
 import { FaX } from "./icons/fa6";
+import { formatEuro } from "../lib/money";
 
 interface ProductDetailsModalProps {
   product: Product | null;
@@ -42,7 +43,7 @@ export default function ProductDetailsModal({
               {product.name}
             </h2>
             <p className="mt-2 text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-              €{product.price.toFixed(2)}
+              {formatEuro(product.price, lang)}
             </p>
           </div>
           <button

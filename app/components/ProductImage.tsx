@@ -3,8 +3,8 @@ import Image from "next/image";
 import { useState } from "react";
 
 type Props = { src: string; alt: string; sizes?: string; loading?: "eager" | "lazy"; fetchPriority?: "high" | "low" | "auto" };
-// Match the current full-width mobile 4:3 image frame, including its borders.
-export const ORDER_DISH_IMAGE_SIZES = "(min-width: 1400px) 266px, (min-width: 1024px) calc(32vw - 182px), (min-width: 701px) calc(50vw - 34px), calc(100vw - 34px)";
+// Desktop cards keep their 4:3 frame; below 1024px dishes are editorial rows with a 112px square thumbnail.
+export const ORDER_DISH_IMAGE_SIZES = "(min-width: 1400px) 266px, (min-width: 1024px) calc(32vw - 182px), 112px";
 export function ProductImage(props: Props) { return <ProductPicture key={props.src} {...props} />; }
 function ProductPicture({ src, alt, sizes = "(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 360px", loading = "lazy", fetchPriority }: Props) {
   const [failed, setFailed] = useState(false);

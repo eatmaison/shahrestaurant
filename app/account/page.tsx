@@ -1,5 +1,6 @@
 "use client";
 import workspace from "../components/Workspace.module.css";
+import { formatEuro } from "../lib/money";
 
 import Link from "next/link";
 import { fetchJSON } from "../lib/clientFetch";
@@ -390,9 +391,9 @@ export default function AccountPage() {
               <div className="flex items-center gap-4">
                 <div className="text-right">
                   <p className="text-xs text-slate-400 line-through dark:text-slate-500">
-                    {t.vip.standardPrice}: €{VIP_PRICE.toFixed(2)}
+                    {t.vip.standardPrice}: {formatEuro(VIP_PRICE, lang)}
                   </p>
-                  <p className="text-2xl font-black text-amber-600 dark:text-amber-400">€{VIP_SALE_PRICE.toFixed(2)}</p>
+                  <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{formatEuro(VIP_SALE_PRICE, lang)}</p>
                 </div>
                 <button
                   onClick={() => void purchaseVip()} disabled={vipBusy} aria-busy={vipBusy}
@@ -448,7 +449,7 @@ export default function AccountPage() {
                           {new Date(o.createdAt).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB")} · {o.items.reduce((s, i) => s + i.qty, 0)} {t.common.items}
                         </span>
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white">€{o.total.toFixed(2)}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{formatEuro(o.total, lang)}</span>
                     </div>
 
                     <span
