@@ -15,7 +15,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "invalidInput" }, { status: 400 });
     }
 
-    const res = await createReservation({ ...parsed.data, origin: publicOrigin(req) });
+    // Spam guards: the hidden field must stay empty, and nobody completes the form in under 2.5 s.
+    const { trap, elapsedMs, ...reservation } = parsed.data;
+    if (trap || (elapsedMs !== undefined && elapsedMs < 2500)) {
+      return NextResponse.json({ ok: false, error: "invalidInput" }, { status: 400 });
+    }
+
+    const res = await createReservation({ ...reservation, origin: publicOrigin(req) });
     return NextResponse.json(res);
   } catch {
     return NextResponse.json(

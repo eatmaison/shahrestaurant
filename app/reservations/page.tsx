@@ -142,6 +142,9 @@ export default function ReservationsPage() {
     if (error) { errorRef.current?.focus({ preventScroll: true }); errorRef.current?.scrollIntoView({ block: "nearest" }); }
   }, [error]);
 
+  const trapRef = useRef<HTMLInputElement>(null);
+  const formStartedAt = useRef(0);
+  useEffect(() => { formStartedAt.current = performance.now(); }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (reservationBusy.current) return;
@@ -152,7 +155,7 @@ export default function ReservationsPage() {
     reservationBusy.current = true;
     setSubmitting(true);
     try {
-      const result = await createReservation({ guestName: name, email: email.trim(), phone, date, time, guests, occasion: occasion || undefined, note: note.trim() || undefined, lang });
+      const result = await createReservation({ guestName: name, email: email.trim(), phone, date, time, guests, occasion: occasion || undefined, note: note.trim() || undefined, lang, trap: trapRef.current?.value || undefined, elapsedMs: Math.round(performance.now() - formStartedAt.current) });
       if (result.ok && result.reservation) { setDone(result.reservation); setNote(""); return; }
       const messages: Record<string, string> = { fillFields: t.reservations.errorFillFields, invalidSlot: t.reservations.errorInvalidSlot, pastDate: t.reservations.errorPastDate };
       setError(messages[result.error ?? ""] ?? t.reservations.errorGeneric);
@@ -241,6 +244,8 @@ export default function ReservationsPage() {
               </div>
             ) : (
               <form aria-describedby={error ? "reservation-error" : undefined} onSubmit={submit} className="form-lux" aria-busy={submitting}>
+                {/* Spam trap: invisible to people and assistive technology; bots that fill every field are refused. */}
+                <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Leave empty<input ref={trapRef} type="text" name="shah_hp_field" tabIndex={-1} autoComplete="off" defaultValue="" /></label></div>
                 <div className="ornament">
                   <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{t.reservations.formTitle}</h2>
                 </div>
