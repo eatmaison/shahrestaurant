@@ -96,3 +96,12 @@ main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transpar
 [data-cookie-notice] p { font-size: 12px; line-height: 1.5; }
 [data-cookie-notice] button { min-height: 44px; border-radius: 0; font-size: 13px; }
 @media (min-width: 640px) { [data-cookie-notice] > div, .dark [data-cookie-notice] > div { padding-inline: max(24px, calc((100% - 1216px) / 2)); } }
+
+/* 404 and error states: same editorial voice as the rest of the site. */
+.shah-state { width: min(100% - 48px, 1216px); min-height: 62vh; margin: 0 auto; padding: clamp(64px, 10vw, 140px) 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border-bottom: var(--hairline); }
+.shah-state h1 { max-width: 14ch; margin-top: 22px; font-family: var(--font-cormorant), Georgia, serif; font-weight: 500; font-size: clamp(48px, 8vw, 104px); line-height: .98; letter-spacing: var(--tracking-display); color: var(--shah-ink); }
+.shah-state > p:not(.shah-label) { max-width: 46ch; margin-top: 24px; color: var(--shah-muted); font-size: 17px; line-height: 1.8; }
+.shah-state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: 40px; }
+.shah-state-primary { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; background: var(--shah-brand-gold); color: var(--shah-brand-teal); font-size: 14px; font-weight: 500; transition: background-color var(--dur-quick) var(--ease-cinema); }
+.shah-state-primary:hover { background: #edc581; }
+.shah-state-link { display: inline-flex; align-items: center; min-height: 48px; color: var(--shah-gold); font-size: 14px; border-bottom: 1px solid color-mix(in srgb, var(--shah-gold) 40%, transparent); }
