@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
+import { contentLang } from "../lib/locale";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLang, useStore } from "../providers";
 import { filterVisitors, paginateVisitors } from "../lib/visitorList";
@@ -12,7 +13,7 @@ import { visitorActivityAt } from "../lib/guestRecognition";
 import styles from "./admin.module.css";
 
 export function RecentVisitors({ now }: { now: number }) {
-  const { recentVisitors, orders, visitorTelemetryStatus } = useStore(), { lang } = useLang(), nl = lang === "nl";
+  const { recentVisitors, orders, visitorTelemetryStatus } = useStore(), { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const router = useRouter(), orderReference = useSearchParams().get("order");
   const [query, setQuery] = useState(""), [kind, setKind] = useState<"all" | "user" | "guest" | "history">("all");
   const [onlineOnly, setOnlineOnly] = useState(false), [sort, setSort] = useState<"recent" | "online" | "visits" | "firstSeen">("recent");

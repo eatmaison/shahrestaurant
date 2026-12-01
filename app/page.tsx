@@ -4,6 +4,7 @@ import { homeContent } from "./lib/homeContent";
 
 export default async function Home() {
   const requestHeaders = await headers();
-  const lang = requestHeaders.get("x-shah-locale") === "en" ? "en" : "nl";
+  const headerLang = requestHeaders.get("x-shah-locale");
+  const lang = headerLang === "en" || headerLang === "ru" ? headerLang : "nl";
   return <HomeExperience copy={homeContent[lang]} />;
 }

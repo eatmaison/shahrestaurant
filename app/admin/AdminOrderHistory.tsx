@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang } from "../providers";
 import type { Order } from "../lib/types";
 import { adminMatches, listPage } from "../lib/adminList";
@@ -7,7 +8,7 @@ import { absoluteTime, money } from "./adminFormat";
 import { AdminPagination, usePageSize } from "./AdminPagination";
 import styles from "./admin.module.css";
 export function AdminOrderHistory({ orders, id }: { orders: readonly Order[]; id: string }) {
-  const { lang } = useLang(), nl = lang === "nl";
+  const { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [payment, setPayment] = useState("all"), [page, setPage] = useState(1);
   const [size, setSize] = usePageSize("history", 10), deferred = useDeferredValue(query), target = `history-${encodeURIComponent(id)}`;
   const filtered = useMemo(() => orders.filter(order => (payment === "all" || (payment === "paid" ? order.paid : !order.paid)) && adminMatches(deferred, [order.orderNumber, ...order.items.map(item => item.name)])).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)), [orders, payment, deferred]);

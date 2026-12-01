@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang } from "../providers";
 import { fetchJSON } from "../lib/clientFetch";
 import type { PartyBooking, PartyEvent } from "../lib/partyTypes";
@@ -16,7 +17,7 @@ import type { processImageFile as prepareImage } from "./adminImage";
 import styles from "./partyAdmin.module.css";
 import shared from "./admin.module.css";
 export default function PartyAdmin({ processImageFile }: { processImageFile: typeof prepareImage }) {
-  const {lang}=useLang();
+  const {lang:siteLang}=useLang(),lang=contentLang(siteLang);
   const nl=lang==="nl";
   const t=(en:string,nlText:string)=>nl?nlText:en;
   const [events,setEvents]=useState<PartyEvent[]>([]);

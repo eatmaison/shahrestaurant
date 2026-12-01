@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import { makeRangeCheck } from "../lib/adminMetrics";
 import { money, downloadCsv } from "./adminFormat";
@@ -7,7 +8,7 @@ import { AdminAttention } from "./AdminAttention";
 import styles from "./admin.module.css";
 
 export function AdminOverview() {
-  const { lang } = useLang(), nl = lang === "nl";
+  const { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const { orders, reservations, users, vipRequests, dataUpdatedAt } = useStore();
   const today = makeRangeCheck({ preset: "today" }, dataUpdatedAt);
   const paidToday = orders.filter(order => order.paid && today(order.createdAt)).reduce((sum, order) => sum + Math.round(order.total * 100), 0) / 100;

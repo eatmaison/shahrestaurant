@@ -30,7 +30,8 @@ export async function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   // Overwrite incoming values: only the real URL chooses render language/path.
-  requestHeaders.set("x-shah-locale", route?.locale ?? (pathname === "/en" || pathname.startsWith("/en/") ? "en" : "nl"));
+  const prefix = pathname.split("/")[1];
+  requestHeaders.set("x-shah-locale", route?.locale ?? (prefix === "en" || prefix === "ru" ? prefix : "nl"));
   requestHeaders.set("x-shah-path", pathname);
 
   // Public /events pages describe catering and dining; only ticketed /parties stay private.

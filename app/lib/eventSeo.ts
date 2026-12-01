@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { contentLang } from "./locale";
 import { EVENT_PATHS, type EventPageKey, type SiteLocale } from "./locale";
 import { SITE_URL, SOCIAL_IMAGE } from "./seo";
 
@@ -162,7 +163,7 @@ const pages: Record<EventPageKey, { type: "website" | "article"; keywords: strin
 
 export function eventMetadata(key: EventPageKey, locale: SiteLocale): Metadata {
   const page = pages[key];
-  const { title, description } = page[locale];
+  const { title, description } = page[contentLang(locale)];
   const paths = EVENT_PATHS[key];
   return {
     metadataBase: new URL(SITE_URL),

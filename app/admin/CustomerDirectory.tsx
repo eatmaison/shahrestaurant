@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import type { AccountType, User } from "../lib/types";
 import { adminMatches, listPage, searchText } from "../lib/adminList";
@@ -14,7 +15,7 @@ type Change = { user: User; kind: "verification" } | { user: User; kind: "type";
 
 export function CustomerDirectory({ now }: { now: number }) {
   const { users, orders, recentVisitors, vipPurchases, vipRequests, setUserEmailVerified, setUserAccountType } = useStore();
-  const { lang } = useLang(), nl = lang === "nl";
+  const { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const [query, setQuery] = useState(""), deferred = useDeferredValue(query);
   const [filter, setFilter] = useState("all"), [role, setRole] = useState("all"), [sort, setSort] = useState("newest"), [page, setPage] = useState(1), [size, setSize] = usePageSize("accounts");
   const [expanded, setExpanded] = useState<string>(), [change, setChange] = useState<Change>();

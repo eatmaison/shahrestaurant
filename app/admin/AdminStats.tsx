@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import { buildDailyMetrics, makeRangeCheck, rangeFilterError, type RangeFilter } from "../lib/adminMetrics";
 import { summarizeOrders, isBookedOrder } from "../lib/adminCustomerMetrics";
@@ -17,7 +18,7 @@ import TaurusSales from "./TaurusSales";
 import styles from "./admin.module.css";
 export default function AdminStats() {
   const { orders,products }=useStore();
-  const {lang}=useLang();
+  const {lang:siteLang}=useLang(),lang=contentLang(siteLang);
   const nl=lang==="nl";
   const [now,setNow]=useState(()=>Date.now());
   const [range,setRange]=useState<RangeFilter>({preset:"30d"});

@@ -27,7 +27,7 @@ export interface BrandConfig {
   categories: BrandCategory[];
 }
 
-export type Lang = "en" | "nl";
+export type Lang = "en" | "nl" | "ru";
 
 export interface Product {
   id: string;

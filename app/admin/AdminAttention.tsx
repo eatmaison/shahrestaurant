@@ -1,10 +1,11 @@
 "use client";
 import { useLang,useStore } from "../providers";
+import { contentLang } from "../lib/locale";
 import { makeRangeCheck } from "../lib/adminMetrics";
 import { absoluteTime } from "./adminFormat";
 import styles from "./admin.module.css";
 export function AdminAttention(){
-  const {lang}=useLang(),nl=lang==="nl",{orders,reservations,vipRequests,dataUpdatedAt}=useStore();
+  const {lang:siteLang}=useLang(),lang=contentLang(siteLang),nl=lang==="nl",{orders,reservations,vipRequests,dataUpdatedAt}=useStore();
   const today=makeRangeCheck({preset:"today"},dataUpdatedAt||1);
   const failed=orders.filter(order=>!order.paid&&order.accountType==="personal"&&["failed","canceled","expired"].includes(order.paymentStatus||"")&&today(order.createdAt));
   const pending=reservations.filter(item=>item.status==="pending"),vip=vipRequests.filter(item=>item.status==="pending");

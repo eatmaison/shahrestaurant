@@ -1,6 +1,7 @@
 "use client";
 
 import { useLang } from "../providers";
+import { contentLang } from "../lib/locale";
 import { useRef } from "react";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
 import "../cinematic.css";
@@ -185,7 +186,7 @@ export default function PrivacyPage() {
   const cinematicRootRef = useRef<HTMLDivElement>(null);
   useCinematicPageReady(cinematicRootRef, "privacy");
   const { lang } = useLang();
-  const c = CONTENT[lang];
+  const c = CONTENT[contentLang(lang)];
 
   return (
     <div ref={cinematicRootRef} className="relative mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "./LocaleLink";
+import { contentLang } from "../lib/locale";
 import { useLang } from "../providers";
 import { localePath } from "../lib/locale";
 
@@ -19,8 +20,8 @@ export function EventBreadcrumbs({ route }: { route: keyof typeof labels }) {
   const { lang } = useLang();
   const crumbs = [
     { href: localePath("/", lang), label: "Shah Restaurant" },
-    ...(route === "/events" ? [] : [{ href: localePath("/events", lang), label: labels["/events"][lang] }]),
-    { href: localePath(route, lang), label: labels[route][lang] },
+    ...(route === "/events" ? [] : [{ href: localePath("/events", lang), label: labels["/events"][contentLang(lang)] }]),
+    { href: localePath(route, lang), label: labels[route][contentLang(lang)] },
   ];
   const schema = {
     "@context": "https://schema.org",

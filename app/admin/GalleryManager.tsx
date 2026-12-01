@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang } from "../providers";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { fetchJSON } from "../lib/clientFetch";
@@ -13,7 +14,7 @@ import styles from "./admin.module.css";
 type GalleryImage = { id: string; url: string; alt: string; altNl: string; category: string; portrait: boolean; createdAt: number };
 const blank = { image: "", alt: "", altNl: "", category: "ambiance", portrait: false };
 export default function GalleryManager() {
-  const { lang } = useLang(), nl = lang === "nl";
+  const { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const [images, setImages] = useState<GalleryImage[]>([]), [draft, setDraft] = useAdminDraft("gallery", blank), [meta, setMeta] = useAdminDraft<PreparedImage | null>("galleryMeta", null), [unconfirmed, setUnconfirmed] = useAdminDraft("galleryUnconfirmed", false);
   const [state, setState] = useState<{ error: boolean; text: string }>(), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(false), [version, setVersion] = useState(0), [saving, setSaving] = useState(false), [preparing, setPreparing] = useState(false), [deleting, setDeleting] = useState<string>(), [confirmDelete, setConfirmDelete] = useState<GalleryImage>();
   const [query, setQuery] = useState(""), deferred = useDeferredValue(query), [category, setCategory] = useState("all"), [sort, setSort] = useState("newest"), [page, setPage] = useState(1), [size, setSize] = usePageSize("gallery", 10), [editor, setEditor] = useState(Boolean(draft.image || draft.alt || draft.altNl));

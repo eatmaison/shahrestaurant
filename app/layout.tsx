@@ -48,7 +48,8 @@ export default async function RootLayout({
 }>) {
   const [requestHeaders, requestCookies] = await Promise.all([headers(), cookies()]);
   const initialAcknowledged = isCookieNoticeAcknowledged(requestCookies.get(COOKIE_NOTICE_ACK_COOKIE)?.value);
-  const initialLang = requestHeaders.get("x-shah-locale") === "en" ? "en" : "nl";
+  const headerLang = requestHeaders.get("x-shah-locale");
+  const initialLang = headerLang === "en" || headerLang === "ru" ? headerLang : "nl";
   const heroPosters = getIntroMedia(initialLang).posters;
   const route = getPublicRoute(requestHeaders.get("x-shah-path") ?? "");
   // Public URLs carry one complete dictionary as data, rather than executing both
@@ -62,6 +63,11 @@ export default async function RootLayout({
         {route?.key !== "home" && <>
           <link rel="preload" href="/fonts/jost-latin-235d8f8964bf-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
           <link rel="preload" href="/fonts/cormorant-garamond-latin-5d618c462b7a-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+          {initialLang === "ru" && <>
+            {/* Russian pages render body and headings from the Cyrillic subsets. */}
+            <link rel="preload" href="/fonts/jost-cyrillic-184c3af415cd-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+            <link rel="preload" href="/fonts/cormorant-garamond-cyrillic-d81372bae1f8-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+          </>}
         </>}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <style>{COOKIE_NOTICE_ACK_HIDE_CSS}</style>

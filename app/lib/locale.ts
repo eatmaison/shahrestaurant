@@ -1,16 +1,23 @@
-export type SiteLocale = "nl" | "en";
+export type SiteLocale = "nl" | "en" | "ru";
+/** Locales that have their own copy of a page. Russian covers the core dining pages; other pages fall back to English. */
+type LocalePaths = { nl: string; en: string; ru?: string };
+export const SITE_LOCALES: readonly SiteLocale[] = ["nl", "en", "ru"];
+export const HREFLANG: Record<SiteLocale, string> = { nl: "nl-NL", en: "en", ru: "ru" };
+
+/** Content that exists only in Dutch and English (admin, events, legal) uses English for Russian readers. */
+export function contentLang(lang: SiteLocale): "nl" | "en" { return lang === "nl" ? "nl" : "en"; }
 export type PublicPageKey = "home" | "menu" | "reservations" | "privacy" | "terms";
 export type EventPageKey = "events" | "eventsAbout" | "eventsGallery" | "eventsBirthdays" | "eventsCelebrations" | "eventsCompanyCatering" | "eventsCompanyLunches";
 
-export const PUBLIC_PATHS: Record<PublicPageKey, Record<SiteLocale, string>> = {
-  home: { nl: "/", en: "/en" },
-  menu: { nl: "/menukaart", en: "/en/menu" },
-  reservations: { nl: "/reserveren", en: "/en/reservations" },
+export const PUBLIC_PATHS: Record<PublicPageKey, LocalePaths> = {
+  home: { nl: "/", en: "/en", ru: "/ru" },
+  menu: { nl: "/menukaart", en: "/en/menu", ru: "/ru/menu" },
+  reservations: { nl: "/reserveren", en: "/en/reservations", ru: "/ru/reservations" },
   privacy: { nl: "/privacy", en: "/en/privacy" },
   terms: { nl: "/voorwaarden", en: "/en/terms" },
 };
 
-export const EVENT_PATHS: Record<EventPageKey, Record<SiteLocale, string>> = {
+export const EVENT_PATHS: Record<EventPageKey, LocalePaths> = {
   events: { nl: "/events", en: "/en/events" },
   eventsAbout: { nl: "/events/about", en: "/en/events/about" },
   eventsGallery: { nl: "/events/gallery", en: "/en/events/gallery" },
@@ -39,7 +46,7 @@ export function getEventRoute(path: string): { key: EventPageKey; locale: SiteLo
   if (!path.startsWith("/")) return null;
   const pathname = path.split(/[?#]/, 1)[0].replace(/\/$/, "") || "/";
   for (const key of Object.keys(EVENT_PATHS) as EventPageKey[]) {
-    for (const locale of ["nl", "en"] as const) {
+    for (const locale of SITE_LOCALES) {
       if (EVENT_PATHS[key][locale] === pathname) return { key, locale, canonical: pathname };
     }
   }
@@ -55,7 +62,7 @@ export function getPublicRoute(path: string): { key: PublicPageKey; locale: Site
   if (!path.startsWith("/")) return null;
   const pathname = path.split(/[?#]/, 1)[0].replace(/\/$/, "") || "/";
   for (const key of Object.keys(PUBLIC_PATHS) as PublicPageKey[]) {
-    for (const locale of ["nl", "en"] as const) {
+    for (const locale of SITE_LOCALES) {
       if (PUBLIC_PATHS[key][locale] === pathname) return { key, locale, canonical: pathname };
     }
   }
@@ -70,7 +77,31 @@ export function localePath(path: string, lang: SiteLocale): string {
   const pathname = boundary < 0 ? path : path.slice(0, boundary);
   const suffix = boundary < 0 ? "" : path.slice(boundary);
   const route = getPublicRoute(pathname);
-  if (route) return `${PUBLIC_PATHS[route.key][lang]}${suffix}`;
+  if (route) return `${localizedPath(PUBLIC_PATHS[route.key], lang)}${suffix}`;
   const event = getEventRoute(pathname);
-  return event ? `${EVENT_PATHS[event.key][lang]}${suffix}` : path;
+  return event ? `${localizedPath(EVENT_PATHS[event.key], lang)}${suffix}` : path;
+}
+
+/** The page's own path in a language, or its English copy when that language has none. */
+export function localizedPath(paths: LocalePaths, lang: SiteLocale): string {
+  return paths[lang] ?? paths.en;
+}
+
+/** Locales that really have this page, for hreflang and the language switcher. */
+export function availableLocales(paths: LocalePaths): SiteLocale[] {
+  return SITE_LOCALES.filter(locale => paths[locale] !== undefined);
+}
+
+/** Inline three-language text: Dutch, English, Russian. */
+export function pick3<T>(lang: SiteLocale, nl: T, en: T, ru: T): T {
+  return lang === "nl" ? nl : lang === "ru" ? ru : en;
+}
+
+/** Where the language switcher goes: the same page in that language, or that language's home page. */
+export function switchLocalePath(path: string, lang: SiteLocale): string {
+  const pathname = path.split(/[?#]/, 1)[0];
+  const route = getPublicRoute(pathname);
+  const paths = route ? PUBLIC_PATHS[route.key] : (() => { const event = getEventRoute(pathname); return event ? EVENT_PATHS[event.key] : null; })();
+  if (!paths) return localePath(path, lang);
+  return paths[lang] ?? localizedPath(PUBLIC_PATHS.home, lang);
 }

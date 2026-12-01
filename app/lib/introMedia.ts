@@ -33,6 +33,7 @@ function welcomeMedia(lang: Lang) {
 const media = { en: welcomeMedia("en"), nl: welcomeMedia("nl") };
 
 export function getIntroMedia(lang: Lang) {
+  // Russian pages show the English film, unchanged (owner's decision, 1 December 2026).
   return lang === "nl" ? media.nl : media.en;
 }
 

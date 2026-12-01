@@ -1,5 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
+import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import { buildCustomerMetrics } from "../lib/adminCustomerMetrics";
 import { adminMatches, listPage } from "../lib/adminList";
@@ -8,7 +9,7 @@ import { AdminPagination, usePageSize } from "./AdminPagination";
 import { AdminExport } from "./AdminExport";
 import styles from "./admin.module.css";
 export function CustomerInsights({ matches, rangeKey = "selected-period" }: { matches: (time: number) => boolean; rangeKey?: string }) {
-  const { orders, users } = useStore(), { lang } = useLang(), nl = lang === "nl";
+  const { orders, users } = useStore(), { lang: siteLang } = useLang(), lang = contentLang(siteLang), nl = lang === "nl";
   const [query, setQuery] = useState(""), deferred = useDeferredValue(query), [sort, setSort] = useState("value"), [kind, setKind] = useState("all"), [page, setPage] = useState(1), [size, setSize] = usePageSize("insights"), [expanded, setExpanded] = useState<string>();
   const metrics = useMemo(() => buildCustomerMetrics(orders, users, matches), [orders, users, matches]);
   const filtered = useMemo(() => metrics.filter(item => (kind === "all" || item.basis === kind) && adminMatches(deferred, [item.name, item.email, item.key])).sort((a, b) => (sort === "orders" ? b.orderCount - a.orderCount : sort === "recent" ? b.lastOrder - a.lastOrder : sort === "average" ? b.averageValue - a.averageValue : b.bookedValue - a.bookedValue) || a.key.localeCompare(b.key)), [metrics, deferred, kind, sort]);

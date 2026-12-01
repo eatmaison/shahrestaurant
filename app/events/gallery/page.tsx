@@ -1,6 +1,7 @@
 "use client";
 
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
+import { contentLang } from "../../lib/locale";
 import { EventGalleryPhoto } from "../../components/EventGalleryPhoto";
 import { getEventGalleryPhoto } from "../../lib/eventGalleryPhotos";
 import { getEditedRestaurantPhoto } from "../../lib/editedRestaurantPhotos";
@@ -64,8 +65,8 @@ export default function GalleryPage() {
     }),
     ...interiorPhotography.map(photo => ({
       src: photo.src,
-      alt: photo[lang].alt,
-      caption: photo[lang].title,
+      alt: photo[contentLang(lang)].alt,
+      caption: photo[contentLang(lang)].title,
       category: cat[photo.category],
     })),
     { src: "/photos/687A0402.jpeg", alt: nl ? "Naan, curry, rijst en een drankje op tafel bij Shah Restaurant" : "Naan, curry, rice and a drink on the table at Shah Restaurant", category: cat.dishes },
