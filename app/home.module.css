@@ -884,3 +884,7 @@
   .home.home .mobileActions a:last-child { background: var(--shah-brand-gold); border-color: var(--shah-brand-gold); color: var(--shah-brand-teal); box-shadow: none; }
 }
 @media (forced-colors: active) { .home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button)::after { content: none; } }
+
+/* Below-the-fold chapters skip layout and paint until they near the viewport.
+   Scroll-driven chapters (film, gallery, story) are excluded so their measurements stay exact. */
+.home.home :is(.eveningSection, .occasions, .reviewsSection, .visit, .faq, .closing) { content-visibility: auto; contain-intrinsic-size: auto 900px; }

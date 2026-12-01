@@ -343,6 +343,12 @@ export function HeroFilm({ trackRef, lang }: { trackRef: RefObject<HTMLDivElemen
     const poster = track.querySelector<HTMLImageElement>('img[fetchpriority="high"]') ?? track.querySelector<HTMLImageElement>("picture img");
     const queueFilm = () => {
       if (disposed || consumed || failed) return;
+      // Start the (unchanged) film only after the page's own resources have loaded,
+      // so its bytes never compete with first paint or hydration.
+      if (document.readyState !== "complete") {
+        window.addEventListener("load", queueFilm, { once: true, signal: controller.signal });
+        return;
+      }
       const scheduleIdle = window.requestIdleCallback;
       if (typeof scheduleIdle === "function") idle = scheduleIdle.call(window, () => { void load(); }, { timeout: 1500 });
       else idleFallback = window.setTimeout(() => { void load(); }, 250);

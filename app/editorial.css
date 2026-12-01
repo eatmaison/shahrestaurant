@@ -48,7 +48,7 @@ main :is(.premium-panel, .card-lux), .dark main :is(.premium-panel, .card-lux) {
 main .dish-img { background: var(--shah-soft); }
 main .dish-img img { filter: saturate(.9) contrast(1.04) sepia(.05); }
 main .dish-img::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--shah-grain) 0 0 / 160px 160px; opacity: .16; mix-blend-mode: soft-light; }
-main .dish-img > span:not(:has(img)) { color: color-mix(in srgb, var(--shah-gold) 45%, transparent); }
+main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transparent); }
 @media (forced-colors: active) { main .dish-img::after { content: none; } }
 
 /* Menu opening: type first, one framed photograph beside it on wider screens. */
