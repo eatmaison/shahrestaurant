@@ -8,6 +8,7 @@ import "./design-system.css";
 import "./optimizations.css";
 import "./accessibility.css";
 import "./dark-gold.css";
+import "./editorial.css";
 import { CinematicSections } from "./components/CinematicSections";
 import { Providers } from "./providers";
 import { Header } from "./components/header";

@@ -1,0 +1,52 @@
+/* Editorial foundation: the last global layer on public pages.
+   One accent (Shah gold), hairlines instead of shadows, no glass, one motion
+   curve, and one photographic treatment shared by every frame. */
+:root {
+  --ease-cinema: cubic-bezier(.22, .61, .36, 1);
+  --dur-quick: 180ms;
+  --dur-calm: 520ms;
+  --dur-slow: 900ms;
+  --hairline: 1px solid var(--shah-line);
+  --tracking-display: -0.018em;
+  --tracking-label: .22em;
+  /* Tiled film grain (SVG turbulence, rasterised once by the browser). */
+  --shah-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* No glass anywhere a guest looks. */
+:is([data-site-header], main, [data-site-footer], [data-cookie-notice]),
+:is([data-site-header], main, [data-site-footer], [data-cookie-notice]) * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Display type: large and tightly tracked; small type stays at default spacing. */
+main :is(h1, h2) { letter-spacing: var(--tracking-display); font-kerning: normal; font-variant-ligatures: common-ligatures; }
+main :is(h1, h2, h3) { font-variant-numeric: lining-nums; }
+
+/* Panels are flat planes separated by hairlines, not floating cards. */
+main :is(.premium-panel, .card-lux), .dark main :is(.premium-panel, .card-lux) { border-radius: 2px; box-shadow: none; }
+
+/* One photographic grade for interior and dish photography, plus fine grain.
+   Applied by a wrapper so replaced photos inherit it without editing images. */
+.shah-frame { position: relative; overflow: hidden; isolation: isolate; background: var(--shah-soft); }
+.shah-frame img { object-fit: cover; object-position: var(--frame-focus, 50% 50%); filter: saturate(.9) contrast(1.04) sepia(.05); }
+.shah-frame::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background-image: var(--shah-grain); background-size: 160px 160px; opacity: .16; mix-blend-mode: soft-light; }
+.shah-frame[data-ratio="4/5"] { aspect-ratio: 4 / 5; }
+.shah-frame[data-ratio="4/3"] { aspect-ratio: 4 / 3; }
+.shah-frame[data-ratio="3/2"] { aspect-ratio: 3 / 2; }
+.shah-frame[data-ratio="1/1"] { aspect-ratio: 1 / 1; }
+.shah-frame[data-ratio="16/9"] { aspect-ratio: 16 / 9; }
+
+/* Shared small-caps label: hairline, chapter number, wide tracking. */
+.shah-label { display: flex; align-items: center; gap: 14px; color: var(--shah-gold); font-size: 11px; font-weight: 500; letter-spacing: var(--tracking-label); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.shah-label::before { content: ""; flex: 0 0 28px; height: 1px; background: currentColor; opacity: .7; }
+
+@media (forced-colors: active) { .shah-frame::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .shah-frame img { transition: none !important; } }
+
+/* Menu: dish frames share the photographic grade; cards become flat planes. */
+body[data-cinematic-page="menu"] main article { border-radius: 0; box-shadow: none; }
+body[data-cinematic-page="menu"] main article:focus-within { box-shadow: none; }
+main .dish-img { background: var(--shah-soft); }
+main .dish-img img { filter: saturate(.9) contrast(1.04) sepia(.05); }
+main .dish-img::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--shah-grain) 0 0 / 160px 160px; opacity: .16; mix-blend-mode: soft-light; }
+main .dish-img > span:not(:has(img)) { color: color-mix(in srgb, var(--shah-gold) 45%, transparent); }
+@media (forced-colors: active) { main .dish-img::after { content: none; } }

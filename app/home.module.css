@@ -846,3 +846,41 @@
 }
 .home[data-motion="off"] .welcomeMark { animation:none; }
 @media (prefers-reduced-motion:reduce) { .home .welcomeMark { animation:none; } }
+
+/* Editorial reset (December 2026). The earlier depth layers above stay for
+   history; this final block flattens them: hairlines instead of stacked
+   shadows, no sheen or lift, no glass, no watermarks, no text over photos.
+   Doubled class selectors outrank the earlier `.home .x` rules. */
+.home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button, .dishPhoto, .menuInsetPhoto, .productPhoto, .photoThumbnails button) { border-radius: 0; box-shadow: none; }
+.home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button)::before { content: none; }
+.home.home .menuPhoto { border: 0; }
+.home.home .storyPhoto > div { border: 0; }
+.home.home [data-tilt], .home.home [data-tilt]:hover { transform: none; box-shadow: none; }
+.home.home [data-tilt]::after { content: none; }
+.home.home .primaryButton, .home.home .primaryButton:hover, .home.home .primaryButton:active { box-shadow: none; transform: none; background-image: none; }
+.home.home .primaryButton { transition: background-color var(--dur-quick) var(--ease-cinema), color var(--dur-quick) var(--ease-cinema); }
+.home.home .primaryButton::after { content: none; }
+.home.home :is(.sectionNav, .intro, .photoCaption, .menuMeta, .dish, .filters span, .filters input:checked + span, .galleryItem figcaption, .occasionLinks a, .hours > div, .faqList details, .lightboxFooter button, .showMore, .menuInset, .storySection) { box-shadow: none; }
+.home.home .sectionNav { border-bottom: 1px solid var(--line); background: var(--paper); }
+.home.home :is(.facts svg, .visit address > svg, .occasionLinks svg) { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.home.home .dishArrow { width: 11px; height: 11px; padding: 0; border: 0; border-radius: 0; }
+.home.home :is(.gallerySection, .reviewsSection) { background: var(--shah-soft); box-shadow: none; }
+.home.home :is(.showMore, .lightboxFooter, .faqList details[open]) { background: transparent; }
+.home.home .showMore { border-radius: 0; }
+.home.home .filters span, .home.home .filters label:is(:first-of-type, :last-of-type) span { border-radius: 0; }
+.home.home :is(.closingContent h2, .storyContent blockquote, .storyPhotoMark, .reviewsGrid figure::before) { text-shadow: none; }
+.home.home :is(.storySection, .galleryWindow)::before { content: none; }
+.home.home .stars { filter: none; }
+.home.home .openStatus::before { box-shadow: none; width: 6px; height: 6px; }
+.home.home .expandIcon { width: 40px; height: 40px; border-radius: 0; background: var(--paper); color: var(--ink); box-shadow: none; transform: none; }
+.home.home .closing::after { content: none; }
+.home.home .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: var(--tracking-label, .22em); }
+.home.home .eyebrow::before { background: currentColor; opacity: .7; width: 28px; animation: none; transform: none; }
+.home.home .home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button, .dishPhoto, .productPhoto) img { filter: saturate(.9) contrast(1.04) sepia(.05); }
+.home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button)::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--shah-grain) 0 0 / 160px 160px; opacity: .16; mix-blend-mode: soft-light; box-shadow: none; transform: none; }
+@media (max-width: 700px) {
+  .home.home .mobileActions { background: var(--paper); box-shadow: none; }
+  .home.home .mobileActions a { border-radius: 0; box-shadow: none; }
+  .home.home .mobileActions a:last-child { background: var(--shah-brand-gold); border-color: var(--shah-brand-gold); color: var(--shah-brand-teal); box-shadow: none; }
+}
+@media (forced-colors: active) { .home.home :is(.menuPhoto, .storyPhoto > div, .eveningPhoto, .visitPhoto, .galleryItem button)::after { content: none; } }
