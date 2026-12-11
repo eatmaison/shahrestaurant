@@ -29,6 +29,7 @@ import { useHomeChoreography } from "./components/HomeChoreography";
 import { usePinnedGallery } from "./components/usePinnedGallery";
 import { useHorizontalScroll } from "./components/useHorizontalScroll";
 import { homepageInterior } from "./lib/interiorPhotography";
+import { FESTIVE_COPY, FESTIVE_PHOTOS } from "./lib/festive";
 import styles from "./home.module.css";
 
 const SIGNATURE_IDS = ["tdc-butter-chicken", "tdc-tandoori-mixed-grill", "tdc-tandoori-lamb-chops", "tdc-biryani-lamb", "tdc-tandoori-chicken-tikka", "tdc-samosa-chaat"];
@@ -40,7 +41,7 @@ function DishPhoto({ product, large = false }: { product: Product; large?: boole
     : <FaUtensils aria-hidden="true" />}</span>;
 }
 
-export default function HomeExperience({ copy }: { copy: HomeCopy }) {
+export default function HomeExperience({ copy, festive = false, christmasEvening = null }: { copy: HomeCopy; festive?: boolean; christmasEvening?: string | null }) {
   const { t, lang } = useLang();
   const { products, reviews, hydrated } = useStore();
   const nowLocal = useRestaurantClock();
@@ -124,6 +125,21 @@ export default function HomeExperience({ copy }: { copy: HomeCopy }) {
           <div data-reveal="visible" data-reveal-kind="rise" data-reveal-delay="180"><p className={styles.lead}>{copy.welcomeText}</p><div className={styles.openingDetails}><a href={DIRECTIONS} target="_blank" rel="noopener noreferrer"><FaLocationDot aria-hidden="true" />Klaprozenweg 36a, Amsterdam-Noord</a><span><FaClock aria-hidden="true" />{t.hours.tueSun} · 15:00–22:00</span><span><FaUtensils aria-hidden="true" />{copy.priceNote}</span></div><div className={styles.actions}><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link><a href="tel:+31203412995" className={styles.openingPhone}><FaPhone aria-hidden="true" />{copy.call}</a></div></div>
         </div>
       </section>
+
+      {festive && <section id="kerst" data-scene="christmas" className={`${styles.section} ${styles.christmas}`} aria-labelledby="christmas-title">
+        <div className={styles.christmasHeading} data-reveal="visible">
+          <div><p className={styles.eyebrow}>{FESTIVE_COPY[lang].eyebrow}</p><h2 id="christmas-title">{FESTIVE_COPY[lang].title}</h2></div>
+          <div><p className={styles.sectionDescription}>{FESTIVE_COPY[lang].text}{christmasEvening && <> {FESTIVE_COPY[lang].offer}</>}</p><div className={styles.actions}><Link href={christmasEvening ? `/reservations?kerst=${christmasEvening}` : "/reservations"} className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{christmasEvening ? FESTIVE_COPY[lang].cta : copy.reserve}</Link></div></div>
+        </div>
+        {/* Decorated restaurant, December 2026. Wide 3:1 frames; phones get a 3:2 crop around the tree. */}
+        <div className={styles.christmasGrid}>{FESTIVE_PHOTOS.map((photo, index) => <figure key={photo.name} className={styles.christmasPhoto} data-reveal="visible" data-reveal-delay={index * 90}><picture>
+          <source media="(max-width: 700px)" type="image/avif" srcSet={photo.tall("avif")} sizes="calc(100vw - 44px)" />
+          <source media="(max-width: 700px)" type="image/webp" srcSet={photo.tall("webp")} sizes="calc(100vw - 44px)" />
+          <source type="image/avif" srcSet={photo.wide("avif")} sizes={index === 0 ? "min(100vw - 96px, 1200px)" : "min(50vw - 56px, 592px)"} />
+          <source type="image/webp" srcSet={photo.wide("webp")} sizes={index === 0 ? "min(100vw - 96px, 1200px)" : "min(50vw - 56px, 592px)"} />
+          <img src={photo.fallback} alt={photo.alt[lang]} width={2172} height={724} loading="lazy" decoding="async" />
+        </picture></figure>)}</div>
+      </section>}
 
       <nav className={styles.sectionNav} aria-label={copy.explore}><div className={styles.sectionNavInner}><span className={styles.chapterLead}>{copy.explore}<FaArrowDown aria-hidden="true" /></span>{sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}><span aria-hidden="true">0{index + 1}</span>{section.label}</a>)}</div></nav>
 

@@ -9,6 +9,7 @@ import "./optimizations.css";
 import "./accessibility.css";
 import "./dark-gold.css";
 import "./editorial.css";
+import "./festive.css";
 import { CinematicSections } from "./components/CinematicSections";
 import { Providers } from "./providers";
 import { Header } from "./components/header";
@@ -17,6 +18,8 @@ import { CookieConsent } from "./components/CookieConsent";
 import { COOKIE_NOTICE_ACK_COOKIE, COOKIE_NOTICE_ACK_HIDE_CSS, cookieNoticeAcknowledgementBootstrap, isCookieNoticeAcknowledged } from "./lib/cookieNotice";
 import { INTRO_RETURN_CSS, introSessionBootstrap } from "./lib/introSession";
 import { getIntroMedia } from "./lib/introMedia";
+import { isFestiveSeason } from "./lib/festive";
+import { Snowfall } from "./components/Snowfall";
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
@@ -54,7 +57,10 @@ export default async function RootLayout({
   const route = getPublicRoute(requestHeaders.get("x-shah-path") ?? "");
   // Public URLs carry one complete dictionary as data, rather than executing both
   // languages on every visit. Utility pages keep their in-page language switch.
-  const initialDictionaries = getLocalizedRoute(requestHeaders.get("x-shah-path") ?? "")
+  const localizedRoute = getLocalizedRoute(requestHeaders.get("x-shah-path") ?? "");
+  // Guest-facing pages only (not admin, account or checkout), and only in the season.
+  const snow = !!localizedRoute && isFestiveSeason();
+  const initialDictionaries = localizedRoute
     ? { [initialLang]: translations[initialLang] }
     : translations;
   return (
@@ -88,6 +94,7 @@ export default async function RootLayout({
           <Header />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <Footer />
+          {snow && <Snowfall />}
         </Providers>
       </body>
     </html>

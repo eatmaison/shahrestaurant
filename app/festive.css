@@ -1,0 +1,16 @@
+/* Seasonal snow (see app/lib/festive.ts for the dates). Only transform-type
+   properties animate, so the flakes move on the compositor and cost no layout or paint. */
+.shah-snow { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; contain: strict; }
+.shah-snow i {
+  position: absolute; top: -12px; left: var(--x); width: var(--size); height: var(--size); border-radius: 50%;
+  background: #fff; opacity: var(--alpha); box-shadow: 0 0 4px #ffffff73;
+  will-change: translate, transform;
+  animation: shah-snow-fall var(--fall) linear var(--delay) infinite, shah-snow-sway var(--sway) ease-in-out var(--delay) infinite alternate;
+}
+/* On the light theme white flakes would vanish: give them a soft warm edge. */
+[data-shah-theme="gold"] .shah-snow i { box-shadow: 0 0 0 1px #b79a5a40, 0 1px 3px #6b54204d; }
+@keyframes shah-snow-fall { to { translate: 0 calc(100vh + 24px); } }
+@keyframes shah-snow-sway { from { transform: translateX(calc(var(--drift) * -1)); } to { transform: translateX(var(--drift)); } }
+/* Fewer flakes on phones. */
+@media (max-width: 700px) { .shah-snow i:nth-child(n+15) { display: none; } }
+@media (prefers-reduced-motion: reduce), (forced-colors: active), print { .shah-snow { display: none; } }

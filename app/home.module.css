@@ -888,3 +888,21 @@
 /* Below-the-fold chapters skip layout and paint until they near the viewport.
    Scroll-driven chapters (film, gallery, story) are excluded so their measurements stay exact. */
 .home.home :is(.eveningSection, .occasions, .reviewsSection, .visit, .faq, .closing) { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* Seasonal "Kerst bij Shah" chapter (shown by app/lib/festive.ts dates only). */
+.christmas { padding-block: 84px; border-bottom: 1px solid var(--line); }
+.christmasHeading { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: end; margin-bottom: 44px; }
+.christmasHeading .sectionDescription { margin-top: 0; }
+.christmasHeading .actions { margin-top: 26px; }
+.christmasGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.christmasPhoto { position: relative; aspect-ratio: 3 / 1; overflow: hidden; border-radius: 2px; background: var(--shah-soft); }
+.christmasPhoto:first-child { grid-column: 1 / -1; }
+.christmasPhoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 1000px) { .christmasHeading { grid-template-columns: 1fr; gap: 22px; align-items: start; } }
+@media (max-width: 700px) {
+  .christmas { padding-block: 56px; }
+  .christmasHeading { margin-bottom: 30px; }
+  .christmasGrid { grid-template-columns: 1fr; gap: 12px; }
+  .christmasPhoto { aspect-ratio: 3 / 2; }
+}
+.christmasHeading .actions { justify-content: flex-start; }
