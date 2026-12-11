@@ -6,56 +6,17 @@ import { formatReservationNumber, getCurrentUser } from "./serverStore";
 import { createMolliePayment, getMolliePayment, mollieEnabled } from "./mollie";
 import { christmasConfirmationEmail, emailEnabled, sendMail } from "./email";
 import { amsterdamNow, isOpenAt, timeToMinutes } from "./openingHours";
-import { CHRISTMAS_DATES, CHRISTMAS_DEFAULT_SEATS, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE } from "./christmas";
+import { CHRISTMAS_TAKEN_SQL, christmasSeats, ensureChristmas } from "./christmasSeats";
+import { CHRISTMAS_DATES, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE } from "./christmas";
 
 /**
- * Christmas tables are paid in full before they exist. A checkout lives in christmas_bookings;
- * only a paid checkout creates a (confirmed) row in the shared reservations table.
+ * Christmas tables paid online: a checkout lives in christmas_bookings and only a paid checkout
+ * creates a (confirmed) row in the shared reservations table.
  */
-const DDL = [
-  `CREATE TABLE IF NOT EXISTS christmas_bookings (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    site text NOT NULL,
-    access_token_hash text NOT NULL UNIQUE,
-    user_id uuid,
-    guest_name text NOT NULL,
-    email text NOT NULL,
-    phone text NOT NULL,
-    date text NOT NULL,
-    time text NOT NULL,
-    guests integer NOT NULL CHECK (guests BETWEEN 1 AND 40),
-    note text,
-    lang text NOT NULL DEFAULT 'nl',
-    price_cents integer NOT NULL CHECK (price_cents > 0),
-    total_cents integer GENERATED ALWAYS AS (guests * price_cents) STORED,
-    mollie_payment_id text UNIQUE,
-    payment_status text NOT NULL DEFAULT 'open',
-    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','failed')),
-    reservation_id uuid,
-    reservation_number integer,
-    email_sent_at timestamptz,
-    email_claimed_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    CHECK (status <> 'confirmed' OR payment_status = 'paid')
-  )`,
-  `CREATE INDEX IF NOT EXISTS christmas_bookings_day ON christmas_bookings(site, date, status)`,
-];
-
-let ready: Promise<void> | undefined;
-function ensureChristmas() {
-  if (!ready) ready = (async () => { for (const statement of DDL) await sql.query(statement); })().catch(error => { ready = undefined; throw error; });
-  return ready;
-}
-
 export class ChristmasError extends Error {
   constructor(public code: "invalidInput" | "pastDate" | "invalidSlot" | "soldOut" | "paymentUnavailable", public status = 400) { super(code); }
 }
 
-const seats = () => {
-  const configured = Number(process.env.SHAH_CHRISTMAS_SEATS);
-  return Number.isInteger(configured) && configured > 0 ? configured : CHRISTMAS_DEFAULT_SEATS;
-};
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export const christmasCheckoutSchema = z.object({
@@ -71,15 +32,6 @@ export const christmasCheckoutSchema = z.object({
   trap: z.string().max(200).optional(),
   elapsedMs: z.number().nonnegative().optional(),
 });
-
-/** Guests still free per Christmas evening (paid tables plus checkouts started in the last 30 minutes count). */
-export async function christmasAvailability(): Promise<Record<string, number>> {
-  await ensureChristmas();
-  const rows = await sql.query(`SELECT date, COALESCE(sum(guests),0)::integer AS taken FROM christmas_bookings
-    WHERE site=$1 AND (status='confirmed' OR (status='pending' AND created_at > now() - interval '30 minutes'))
-    GROUP BY date`, [SITE_ID]) as { date: string; taken: number }[];
-  return Object.fromEntries(CHRISTMAS_DATES.map(date => [date, Math.max(0, seats() - (rows.find(row => row.date === date)?.taken ?? 0))]));
-}
 
 export async function beginChristmasCheckout(raw: unknown, origin: string): Promise<{ checkoutUrl: string }> {
   if (!mollieEnabled()) throw new ChristmasError("paymentUnavailable", 503);
@@ -101,10 +53,9 @@ export async function beginChristmasCheckout(raw: unknown, origin: string): Prom
     sql.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`christmas:${SITE_ID}:${details.date}`]),
     sql.query(`INSERT INTO christmas_bookings(site,access_token_hash,user_id,guest_name,email,phone,date,time,guests,note,lang,price_cents)
     SELECT $1::text,$2::text,$3::uuid,$4::text,$5::text,$6::text,$7::text,$8::text,$9::integer,$10::text,$11::text,$12::integer
-    WHERE (SELECT COALESCE(sum(guests),0) FROM christmas_bookings WHERE site=$1::text AND date=$7::text
-      AND (status='confirmed' OR (status='pending' AND created_at > now() - interval '30 minutes'))) + $9::integer <= $13::integer
+    WHERE ${CHRISTMAS_TAKEN_SQL.replaceAll("$2::text", "$7::text")} + $9::integer <= $13::integer
     RETURNING id,total_cents`,
-    [SITE_ID, tokenHash(token), user?.id ?? null, details.guestName, details.email, details.phone, details.date, details.time, details.guests, details.note || null, details.lang ?? "nl", CHRISTMAS_PRICE_CENTS, seats()]),
+    [SITE_ID, tokenHash(token), user?.id ?? null, details.guestName, details.email, details.phone, details.date, details.time, details.guests, details.note || null, details.lang ?? "nl", CHRISTMAS_PRICE_CENTS, christmasSeats()]),
   ]) as [unknown, { id: string; total_cents: number }[]];
   const booking = rows[0];
   if (!booking) throw new ChristmasError("soldOut", 409);
@@ -112,7 +63,7 @@ export async function beginChristmasCheckout(raw: unknown, origin: string): Prom
   try {
     const payment = await createMolliePayment({
       amount: booking.total_cents / 100,
-      description: `${CHRISTMAS_TITLE} ${details.date.slice(8)} Dec - ${details.guests} pers.`,
+      description: `${CHRISTMAS_TITLE} + Christmas Cocktail ${details.date.slice(8)} Dec - ${details.guests} pers.`,
       redirectUrl: `${origin}/reserveren/kerst#token=${token}`,
       webhookUrl: origin.startsWith("https://") ? `${origin}/api/christmas/webhook` : undefined,
       metadata: { kind: "christmas", bookingId: booking.id, site: SITE_ID },

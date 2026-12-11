@@ -32,7 +32,8 @@ import {
 } from "./data";
 import { createMolliePayment, getMolliePayment, mollieEnabled } from "./mollie";
 import { amsterdamNow, isOpenAt, isScheduleSlotOpen, restaurantStatus as getRestaurantStatus, timeToMinutes, type RestaurantOpenOverride, type RestaurantStatus } from "./openingHours";
-import { isChristmasDate } from "./christmas";
+import { CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_PRICE_CENTS, isChristmasDate } from "./christmas";
+import { CHRISTMAS_TAKEN_SQL, christmasSeats, ensureChristmas } from "./christmasSeats";
 import { companyInvoiceEmail, emailEnabled, paidOrderEmail, passwordResetEmail, reservationEmail, sendMail, verificationEmail } from "./email";
 import { signToken, verifyToken } from "./tokens";
 import { deleteStoredImage, storeImage } from "./spaces";
@@ -1324,7 +1325,7 @@ export async function addReservationReview(data: {
 
 /* ------------------------------------------------------------------ reservations */
 
-export type ReservationError = "fillFields" | "invalidSlot" | "pastDate" | "prepaymentRequired";
+export type ReservationError = "fillFields" | "invalidSlot" | "pastDate" | "prepaymentRequired" | "soldOut";
 
 /** Format a sequential reservation number for display, e.g. 512 -> "RSV-512". */
 export function formatReservationNumber(n: number): string {
@@ -1355,9 +1356,6 @@ export async function createReservation(data: {
   const phone = data.phone.trim();
   if (!guestName || !phone || !data.date || !data.time) return { ok: false, error: "fillFields" };
 
-  // Christmas evenings are prepaid: those tables are created only by a paid checkout (christmasStore).
-  if (isChristmasDate(data.date) && currentUser?.role !== "admin") return { ok: false, error: "prepaymentRequired" };
-
   const slotMinutes = timeToMinutes(data.time);
   const slotDay = new Date(`${data.date}T00:00:00Z`).getUTCDay();
   if (Number.isNaN(slotMinutes) || !isOpenAt(slotDay, slotMinutes)) {
@@ -1372,6 +1370,16 @@ export async function createReservation(data: {
   }
 
   const guests = Math.min(40, Math.max(1, Math.round(data.guests)));
+
+  // Christmas evenings: guests either prepay online (christmasStore) or book "pay later" (Thali only,
+  // paid in the restaurant). Both count toward the seats of that evening. Admins can always add a table.
+  const christmas = isChristmasDate(data.date) && currentUser?.role !== "admin";
+  if (christmas) {
+    if (data.occasion !== CHRISTMAS_LATER_OCCASION || guests > CHRISTMAS_MAX_GUESTS) return { ok: false, error: "prepaymentRequired" };
+    await ensureChristmas();
+    const [row] = await sql.query(`SELECT (${CHRISTMAS_TAKEN_SQL})::integer AS taken`, [SITE_ID, data.date]) as { taken: number }[];
+    if ((row?.taken ?? 0) + guests > christmasSeats()) return { ok: false, error: "soldOut" };
+  }
   const email = (data.email ?? currentUser?.email ?? "").trim().toLowerCase();
 
   // The optional migration is applied separately with database-owner approval.
@@ -1405,6 +1413,7 @@ export async function createReservation(data: {
         guests: reservation.guests,
         note: reservation.note,
         lang: data.lang,
+        christmasLater: christmas ? { priceCents: CHRISTMAS_PRICE_CENTS } : undefined,
       });
       after(async () => {
         try {

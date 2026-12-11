@@ -192,6 +192,8 @@ export function reservationEmail(data: {
   guests: number;
   note?: string;
   lang?: EmailLang;
+  /** Christmas "book now, pay later": Thali Christmas Experience paid in the restaurant, drinks not included. */
+  christmasLater?: { priceCents: number };
 }): { subject: string; html: string } {
   const lang = data.lang ?? "en";
   const copy = lang === "ru"
@@ -247,7 +249,7 @@ export function reservationEmail(data: {
         <tr><td style="font-size:13px;color:${BRAND.muted};padding:4px 0;">${copy.guests}</td><td style="font-size:13px;text-align:right;font-weight:700;color:${BRAND.ink};">${data.guests}</td></tr>
         ${data.note ? `<tr><td style="font-size:13px;color:${BRAND.muted};padding:4px 0;">${copy.requests}</td><td style="font-size:13px;text-align:right;color:${BRAND.ink};">${escapeHtml(data.note)}</td></tr>` : ""}
       </table>
-    </div>`;
+    </div>${data.christmasLater ? christmasLaterNote(lang, data.christmasLater.priceCents, data.guests) : ""}`;
   return {
     subject: copy.subject,
     html: layout({
@@ -389,8 +391,8 @@ export function christmasConfirmationEmail(data: {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map(([label, value]) =>
         `<tr><td style="font-size:13px;color:${BRAND.muted};padding:4px 0;">${label}</td><td style="font-size:13px;text-align:right;font-weight:700;color:${BRAND.ink};">${value}</td></tr>`).join("")}
       </table></div>`;
-  const nl = card([["Reservering", data.number], ["Datum", day("nl-NL")], ["Tijd", data.time], ["Gasten", String(data.guests)], ["Menu", "Thali Christmas Experience + 1 drankje"], ["Betaald", money("nl-NL")]]);
-  const en = card([["Reservation", data.number], ["Date", day("en-GB")], ["Time", data.time], ["Guests", String(data.guests)], ["Menu", "Thali Christmas Experience + 1 drink"], ["Paid", money("en-GB")]]);
+  const nl = card([["Reservering", data.number], ["Datum", day("nl-NL")], ["Tijd", data.time], ["Gasten", String(data.guests)], ["Menu", "Thali Christmas Experience + Christmas Cocktail"], ["Betaald", money("nl-NL")]]);
+  const en = card([["Reservation", data.number], ["Date", day("en-GB")], ["Time", data.time], ["Guests", String(data.guests)], ["Menu", "Thali Christmas Experience + Christmas Cocktail"], ["Paid", money("en-GB")]]);
   const p = (text: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${BRAND.muted};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">${text}</p>`;
   const english = `${p(`Thank you, ${name}. We have received your payment and your Christmas table is confirmed. Want to change something? Call us at +31 20 341 2995 or reply to this email.`)}${en}`;
   const bodyHtml = data.lang === "en"
@@ -406,4 +408,12 @@ export function christmasConfirmationEmail(data: {
       lang: data.lang === "en" ? "en" : "nl",
     }),
   };
+}
+
+function christmasLaterNote(lang: EmailLang, priceCents: number, guests: number): string {
+  const euro = (value: number) => new Intl.NumberFormat(lang === "nl" ? "nl-NL" : "en-GB", { style: "currency", currency: "EUR" }).format(value / 100);
+  const text = lang === "nl"
+    ? `<strong>Thali Christmas Experience</strong> · ${euro(priceCents)} per persoon (${euro(priceCents * guests)} voor ${guests} gasten), te betalen in het restaurant. Drankjes zijn niet inbegrepen.`
+    : `<strong>Thali Christmas Experience</strong> · ${euro(priceCents)} per person (${euro(priceCents * guests)} for ${guests} guests), paid in the restaurant. Drinks are not included.`;
+  return `<p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#fff4dc;font-size:14px;line-height:22px;color:${BRAND.ink};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">🎄 ${text}</p>`;
 }

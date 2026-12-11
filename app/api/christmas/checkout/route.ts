@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { beginChristmasCheckout, christmasAvailability, ChristmasError } from "../../../lib/christmasStore";
+import { beginChristmasCheckout, ChristmasError } from "../../../lib/christmasStore";
+import { christmasAvailability } from "../../../lib/christmasSeats";
 import { publicOrigin } from "../../../lib/serverStore";
 import { enforceRateLimit } from "../../../lib/rateLimit";
 

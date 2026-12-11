@@ -57,7 +57,7 @@ export default function ChristmasReturn() {
     </div>
     {booking && <div className="mt-6 w-full max-w-sm rounded-2xl border border-amber-500/30 bg-amber-400/5 p-5 text-left text-sm">
       {booking.reservationNumber && <p className="lux-overline text-[0.6rem] text-emerald-600">{booking.reservationNumber}</p>}
-      <p className="font-display mt-1 text-lg font-bold text-slate-900 dark:text-white">{CHRISTMAS_TITLE} + 1 {pick3(lang, "drankje", "drink", "напиток")}</p>
+      <p className="font-display mt-1 text-lg font-bold text-slate-900 dark:text-white">{CHRISTMAS_TITLE} + Christmas Cocktail</p>
       <p className="mt-1 text-slate-600 dark:text-slate-300">{fmtDate(booking.date)} · {booking.time} · {booking.guests} {pick3(lang, "gasten", "guests", "гостей")}</p>
       <p className="mt-1 font-semibold text-slate-900 dark:text-white">{christmasEuro(booking.totalCents)} {paid ? pick3(lang, "betaald", "paid", "оплачено") : ""}</p>
     </div>}
