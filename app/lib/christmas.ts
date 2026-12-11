@@ -27,21 +27,31 @@ export const CHRISTMAS_DEFAULT_SEATS = 100;
  */
 export const CHRISTMAS_PHOTO = "";
 
+/** Photo of the decorated restaurant that opens the Christmas email (JPEG: every mail app shows it). */
+export const CHRISTMAS_EMAIL_PHOTO = "/brand/christmas-2026-v1/email-hero.jpg";
+
 export const christmasEuro = (cents: number) => `€ ${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 export const CHRISTMAS_RESERVE_URL = "https://shahrestaurant.nl/reserveren?kerst=2026-12-24";
 export const CHRISTMAS_RESERVE_URL_EN = "https://shahrestaurant.nl/en/reservations?kerst=2026-12-24";
 
-/** Ready-to-send campaign (Dutch first, English below). Editable in the admin before sending. */
+/**
+ * Ready-to-send campaign (Dutch first, English below). Editable in the admin before sending.
+ * "[kerst]" on the first line switches on the Christmas design (see campaignFormat.ts).
+ */
 export const CHRISTMAS_INVITATION = {
   subject: "🎄 Kerst bij Shah: Thali met bijna 20 gerechten, € 45 p.p. · Christmas at Shah",
-  body: `${CHRISTMAS_PHOTO ? `![Thali Christmas Experience](https://shahrestaurant.nl${CHRISTMAS_PHOTO})\n\n` : ""}Beste gast,
+  body: `[kerst]
+![Shah Restaurant in kerstsfeer](https://shahrestaurant.nl${CHRISTMAS_EMAIL_PHOTO})
+
+# Kerst bij Shah
+Beste gast,
 
 Heb je nog geen plek voor kerst? Vier het bij Shah Restaurant.
 
 Op donderdag 24 en vrijdag 25 december serveren we de Thali Christmas Experience: een indrukwekkende culinaire beleving met bijna 20 gerechten. Kaarsjes op tafel, warme kruiden in de lucht en de mensen van wie je houdt om je heen: zo voelt kerst bij Shah.
 
-✨ Wat kun je verwachten?
+${CHRISTMAS_PHOTO ? `![Thali Christmas Experience](https://shahrestaurant.nl${CHRISTMAS_PHOTO})\n\n` : ""}## ✨ Wat kun je verwachten?
 
 • Een feestelijke Thali met bijna 20 verschillende gerechten.
 • Een bijzondere selectie authentieke Indiase specialiteiten.
@@ -49,7 +59,7 @@ Op donderdag 24 en vrijdag 25 december serveren we de Thali Christmas Experience
 • Een warme, sfeervolle kerstambiance.
 • Een onvergetelijke culinaire ervaring met familie en vrienden.
 
-🎁 Twee manieren om te reserveren
+## 🎁 Twee manieren om te reserveren
 
 • Direct online betalen: € 45 per persoon voor de Thali Christmas Experience + een Christmas Cocktail. Je tafel is meteen bevestigd.
 • Nu reserveren, later betalen: € 45 per persoon voor de Thali Christmas Experience, te betalen in het restaurant. Drankjes zijn dan niet inbegrepen.
@@ -64,13 +74,14 @@ Klaprozenweg 36a, Amsterdam · +31 20 341 2995
 
 ────────────
 
+# Christmas at Shah
 Dear guest,
 
 Still looking for a place to celebrate Christmas? Join us at Shah Restaurant.
 
 On Thursday 24 and Friday 25 December we serve the Thali Christmas Experience: an impressive culinary journey with almost 20 dishes. Candlelight on the table, warm spices in the air and your loved ones around you: that is Christmas at Shah.
 
-✨ What can you expect?
+## ✨ What can you expect?
 
 • A festive Thali with almost 20 different dishes.
 • A special selection of authentic Indian specialities.
@@ -78,7 +89,7 @@ On Thursday 24 and Friday 25 December we serve the Thali Christmas Experience: a
 • A warm, cosy Christmas atmosphere.
 • An unforgettable culinary experience with family and friends.
 
-🎁 Two ways to book
+## 🎁 Two ways to book
 
 • Pay online now: € 45 per person for the Thali Christmas Experience + a Christmas Cocktail. Your table is confirmed straight away.
 • Book now, pay later: € 45 per person for the Thali Christmas Experience, paid in the restaurant. Drinks are not included.

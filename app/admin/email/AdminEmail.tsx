@@ -254,7 +254,7 @@ export default function AdminEmail() {
         </div>
         <label>{t.subject}<input required maxLength={160} value={subject} disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
         <label>{t.text}<textarea required maxLength={12000} rows={14} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>
-        <small>{t.templateHint} ![Foto](https://…) = {lang === "nl" ? "foto over de volle breedte" : "full-width photo"}.</small>
+        <small>{t.templateHint} ![Foto](https://…) = {lang === "nl" ? "foto over de volle breedte" : "full-width photo"}. # = {lang === "nl" ? "titel" : "title"}, ## = {lang === "nl" ? "tussenkop" : "subtitle"}. [kerst] {lang === "nl" ? "op de eerste regel = kerstontwerp" : "on the first line = Christmas design"}.</small>
         <div className={css.actions}>
           <label>{t.testTo} <input type="email" value={testTo} disabled={busy} placeholder="naam@example.com" onChange={event => setTestTo(event.target.value)} /></label>
           <button type="button" className={button} disabled={busy || !data?.sendingEnabled || !testTo.trim() || !subject.trim() || !body.trim()}
