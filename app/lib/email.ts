@@ -370,3 +370,40 @@ export function paidOrderEmail(data: {
     }),
   };
 }
+
+/** Paid Christmas table: Dutch first, English below (or English only when the guest booked in English). */
+export function christmasConfirmationEmail(data: {
+  base: string;
+  guestName: string;
+  number: string;
+  date: string;
+  time: string;
+  guests: number;
+  totalCents: number;
+  lang?: EmailLang;
+}): { subject: string; html: string } {
+  const name = escapeHtml(data.guestName);
+  const money = (locale: string) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(data.totalCents / 100);
+  const day = (locale: string) => new Date(`${data.date}T12:00:00Z`).toLocaleDateString(locale, { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const card = (rows: [string, string][]) => `<div style="border:1px solid ${BRAND.border};border-radius:14px;padding:20px;margin:0 0 20px;background:#fff9ef;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map(([label, value]) =>
+        `<tr><td style="font-size:13px;color:${BRAND.muted};padding:4px 0;">${label}</td><td style="font-size:13px;text-align:right;font-weight:700;color:${BRAND.ink};">${value}</td></tr>`).join("")}
+      </table></div>`;
+  const nl = card([["Reservering", data.number], ["Datum", day("nl-NL")], ["Tijd", data.time], ["Gasten", String(data.guests)], ["Menu", "Thali Christmas Experience + 1 drankje"], ["Betaald", money("nl-NL")]]);
+  const en = card([["Reservation", data.number], ["Date", day("en-GB")], ["Time", data.time], ["Guests", String(data.guests)], ["Menu", "Thali Christmas Experience + 1 drink"], ["Paid", money("en-GB")]]);
+  const p = (text: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${BRAND.muted};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">${text}</p>`;
+  const english = `${p(`Thank you, ${name}. We have received your payment and your Christmas table is confirmed. Want to change something? Call us at +31 20 341 2995 or reply to this email.`)}${en}`;
+  const bodyHtml = data.lang === "en"
+    ? english
+    : `${nl}${p("Wil je iets wijzigen? Bel ons op +31 20 341 2995 of beantwoord deze e-mail.")}<hr style="border:none;border-top:1px solid ${BRAND.border};margin:24px 0;">${english}`;
+  return {
+    subject: `${data.lang === "en" ? "Your Christmas table is confirmed" : "Je kersttafel is bevestigd · Your Christmas table is confirmed"} - ${data.number}`,
+    html: layout({
+      base: data.base,
+      heading: data.lang === "en" ? `Merry Christmas, ${name}!` : `Fijne kerst, ${name}!`,
+      intro: data.lang === "en" ? "See you at Shah Restaurant." : "Bedankt! We hebben je betaling ontvangen en je kersttafel staat vast. We zien je graag bij Shah Restaurant.",
+      bodyHtml,
+      lang: data.lang === "en" ? "en" : "nl",
+    }),
+  };
+}

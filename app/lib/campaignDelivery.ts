@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { campaignEmail } from "./campaignContacts";
+import { campaignDocument, campaignPlainTextWithImages, escapeHtml as escape } from "./campaignFormat";
 
 const origin = "https://shahrestaurant.nl";
-const escape = (text: string) => text.replace(/[&<>"']/g,c =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 export function campaignSender() {
   const sender = process.env.SHAH_CAMPAIGN_FROM;
   return process.env.SHAH_CAMPAIGN_EMAIL_ENABLED === "true" && process.env.RESEND_API_KEY &&
@@ -19,8 +18,8 @@ export async function deliverCampaign(input: { campaign: string; id: string; ema
     headers: { "Authorization": `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": "shah-campaign-" + key },
     body: JSON.stringify({
       from: "Shah Restaurant <" + from + ">", to: [input.email], subject: input.subject,
-      text: input.body + "\n\n" + footer,
-      html: '<div style="white-space:pre-wrap">' + escape(input.body) + '</div><hr><p>Shah Restaurant<br>Klaprozenweg 36a, Amsterdam<br><a href="' + escape(url) + '">Afmelden / Unsubscribe</a></p>',
+      text: campaignPlainTextWithImages(input.body) + "\n\n" + footer,
+      html: campaignDocument(input.subject, input.body, '<a href="' + escape(url) + '" style="color:#9a6b1f">Afmelden / Unsubscribe</a>'),
       headers: { "List-Unsubscribe": "<" + oneClick + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
     }),
   });
@@ -28,4 +27,18 @@ export async function deliverCampaign(input: { campaign: string; id: string; ema
   if (!response.ok) return response.status >= 500 || response.status === 409 || response.status === 408 ? "uncertain" : "not_sent";
   const result = await response.json() as { id?: unknown };
   return typeof result.id === "string" && result.id ? "accepted" : "uncertain";
+}
+
+/** One test email to a single address (admin review). No campaign record, no unsubscribe token. */
+export async function deliverCampaignTest(input: { email: string; subject: string; body: string }, from: string) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST", signal: AbortSignal.timeout(12000),
+    headers: { "Authorization": `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: "Shah Restaurant <" + from + ">", to: [input.email], subject: "[TEST] " + input.subject,
+      text: campaignPlainTextWithImages(input.body) + "\n\nShah Restaurant\nKlaprozenweg 36a, Amsterdam\nAfmelden / Unsubscribe: (personal link in the real email)",
+      html: campaignDocument(input.subject, input.body, '<span style="color:#9a6b1f;text-decoration:underline">Afmelden / Unsubscribe</span> <em>(test: personal link in the real email)</em>'),
+    }),
+  });
+  return response.ok;
 }

@@ -3,8 +3,8 @@ import type { NextRequest } from "next/server";
 import { eventAdminId } from "../../../lib/eventAccess";
 import { stockJson as json, readStockPayload, sameOriginJson, stockDatabaseCode } from "../../../lib/stockRequest";
 import { campaignAction } from "../../../lib/campaignContacts";
-import { campaignSummaries, claimCampaignRecipient, createCampaign, loadCampaignDirectory, permissionStillActive, recordPermission, setDelivery } from "../../../lib/campaignStore";
-import { campaignSender, deliverCampaign } from "../../../lib/campaignDelivery";
+import { addExtraContact, campaignSummaries, claimCampaignRecipient, createCampaign, deleteExtraContact, loadCampaignDirectory, permissionStillActive, recordPermission, setDelivery } from "../../../lib/campaignStore";
+import { campaignSender, deliverCampaign, deliverCampaignTest } from "../../../lib/campaignDelivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const page = z.coerce.number().int().min(0).max(100_000).safeParse(params.get("page") ?? 0);
     if (!page.success) return json({ error: "invalid_input" }, 400);
     const [directory, campaigns] = await Promise.all([
-      loadCampaignDirectory(search, page.data, params.get("subscribed") === "1"),
+      loadCampaignDirectory(search, page.data, params.get("subscribed") === "1", params.get("withEmail") !== "0"),
       campaignSummaries(),
     ]);
     return json({ ...directory, campaigns, sendingEnabled: !!campaignSender() });
@@ -38,8 +38,13 @@ export async function POST(request: NextRequest) {
     if (action.action === "consent") {
       return await recordPermission(action.email, action.evidence, admin) ? json({ ok: true }) : json({ error: "permission_not_added" }, 409);
     }
+    if (action.action === "addContact") { await addExtraContact(action, admin); return json({ ok: true }); }
+    if (action.action === "deleteContact") { await deleteExtraContact(action.id); return json({ ok: true }); }
     const sender = campaignSender();
     if (!sender) return json({ error: "sender_not_configured" }, 503);
+    if (action.action === "test") {
+      return await deliverCampaignTest(action, sender) ? json({ ok: true }) : json({ error: "provider_unavailable" }, 503);
+    }
     if (action.action === "create") {
       if (!await createCampaign(action, admin)) return json({ error: "audience_changed" }, 409);
     } else {

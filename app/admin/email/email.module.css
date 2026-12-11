@@ -3,7 +3,7 @@
 .panel h2 { font-size: 1.16rem; font-weight: 650; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .8rem; }
 .actions label { display: inline-flex; gap: .4rem; align-items: center; min-height: 2.5rem; }
-.search, .form input:not([type=checkbox]), .form textarea { min-height: 2.7rem; padding: .5rem .7rem; border: 1px solid var(--line, #84755a88); border-radius: .5rem; background: transparent; color: inherit; }
+.search, .form input:not([type=checkbox]), .form textarea, .addForm input { min-height: 2.7rem; padding: .5rem .7rem; border: 1px solid var(--line, #84755a88); border-radius: .5rem; background: transparent; color: inherit; }
 .search { flex: 1 1 18rem; min-width: 0; }
 .tableWrap { overflow: auto; border: 1px solid var(--line, #84755a66); border-radius: .5rem; }
 .tableWrap table { width: 100%; border-collapse: collapse; text-align: start; }
@@ -16,7 +16,12 @@
 .form label { display: block; }
 .form label input:not([type=checkbox]), .form label textarea { width: 100%; display: block; margin-block-start: .3rem; }
 .form textarea { resize: vertical; }
-.preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: .7rem; border: 1px solid var(--line, #84755a66); border-radius: .5rem; }
+.preview { white-space: normal; overflow-wrap: anywhere; padding: 0; border: 1px solid var(--line, #84755a66); border-radius: .5rem; overflow: hidden; }
 .notice { border-inline-start: 3px solid #b38b40; padding-inline-start: .7rem; }
 .statusLine { font-size: .9rem; }
 .history { padding-block: .7rem; border-top: 1px solid var(--line, #84755a55); justify-items: start; }
+.addForm { display: grid; gap: .55rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); padding: .8rem; border: 1px dashed var(--line, #84755a88); border-radius: .6rem; }
+.addForm p, .addForm .actions { grid-column: 1 / -1; }
+.addForm label { display: grid; gap: .3rem; }
+.selectedRow { background: #b38b401a; }
+.tableWrap th input { width: 1.05rem; height: 1.05rem; }

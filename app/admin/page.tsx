@@ -1,5 +1,6 @@
 "use client";
 import workspace from "../components/Workspace.module.css";
+import { CHRISTMAS_DATES, isChristmasDate } from "../lib/christmas";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
 import { OrderTotals } from "../components/OrderTotals";
@@ -70,18 +71,28 @@ export default function AdminPage() {
   };
 
   /** Reservation list filter: upcoming (pending/confirmed, today onwards) or all. */
-  const [resFilter, setResFilter] = useState<"upcoming" | "all">("upcoming");
+  const [resFilter, setResFilter] = useState<"upcoming" | "all" | "event">("upcoming");
   const [resView, setResView] = useState<"list" | "calendar">("list");
   const [calendarMonth, setCalendarMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const visibleReservations = useMemo(() => {
     const d = new Date();
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (resFilter === "event") return reservations.filter((r) => isChristmasDate(r.date)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     const list =
       resFilter === "upcoming"
         ? reservations.filter((r) => r.date >= today && (r.status === "pending" || r.status === "confirmed"))
         : [...reservations].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
     return list;
   }, [reservations, resFilter]);
+  /** Christmas (24 + 25 Dec, prepaid): every table that is still expected (not cancelled/declined). */
+  const eventStats = useMemo(() => {
+    const active = reservations.filter((r) => isChristmasDate(r.date) && !["cancelled", "declined", "no_show"].includes(r.status));
+    return {
+      bookings: active.length,
+      guests: active.reduce((sum, r) => sum + r.guests, 0),
+      perDay: CHRISTMAS_DATES.map((day) => ({ day, guests: active.filter((r) => r.date === day).reduce((sum, r) => sum + r.guests, 0) })),
+    };
+  }, [reservations]);
   const calendarReservations = useMemo(() => reservations.filter((reservation) => reservation.date.startsWith(calendarMonth)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)), [calendarMonth, reservations]);
   const calendarDays = useMemo(() => Array.from({ length: new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate() }, (_, index) => {
     const date = `${calendarMonth}-${String(index + 1).padStart(2, "0")}`;
@@ -714,11 +725,24 @@ export default function AdminPage() {
             >
               {t.admin.resAll}
             </button>
+            <button
+              onClick={() => setResFilter("event")}
+              className={`rounded-full px-3 py-1.5 transition ${resFilter === "event" ? "bg-amber-500 text-white" : "text-slate-500 dark:text-slate-400"}`}
+            >
+              {lang === "nl" ? "Kerst" : "Christmas"}
+            </button>
           </div>
           <div className="flex rounded-full border border-slate-200 p-0.5 text-xs font-bold dark:border-white/10">
             <button type="button" onClick={() => setResView("list")} className={`rounded-full px-3 py-1.5 ${resView === "list" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}>List</button>
             <button type="button" onClick={() => setResView("calendar")} className={`rounded-full px-3 py-1.5 ${resView === "calendar" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}>Calendar</button>
           </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
+          <span className="text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">{lang === "nl" ? "Kerst (vooraf betaald)" : "Christmas (prepaid)"} · {eventStats.perDay.map(({ day, guests }) => `${Number(day.slice(8))} dec: ${guests}`).join(" · ")}</span>
+          <span><strong className="text-xl text-slate-900 dark:text-white">{eventStats.guests}</strong> {lang === "nl" ? "gasten in totaal" : "guests in total"}</span>
+          <span><strong className="text-slate-900 dark:text-white">{eventStats.bookings}</strong> {lang === "nl" ? "reserveringen" : "reservations"}</span>
+          <button type="button" onClick={() => { setResView("list"); setResFilter("event"); }} className="ml-auto rounded-full border border-amber-500/60 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">{lang === "nl" ? "Bekijk lijst" : "View list"}</button>
         </div>
 
         {resView === "calendar" ? (

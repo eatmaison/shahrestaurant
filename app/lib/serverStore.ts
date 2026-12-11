@@ -32,6 +32,7 @@ import {
 } from "./data";
 import { createMolliePayment, getMolliePayment, mollieEnabled } from "./mollie";
 import { amsterdamNow, isOpenAt, isScheduleSlotOpen, restaurantStatus as getRestaurantStatus, timeToMinutes, type RestaurantOpenOverride, type RestaurantStatus } from "./openingHours";
+import { isChristmasDate } from "./christmas";
 import { companyInvoiceEmail, emailEnabled, paidOrderEmail, passwordResetEmail, reservationEmail, sendMail, verificationEmail } from "./email";
 import { signToken, verifyToken } from "./tokens";
 import { deleteStoredImage, storeImage } from "./spaces";
@@ -1323,7 +1324,7 @@ export async function addReservationReview(data: {
 
 /* ------------------------------------------------------------------ reservations */
 
-export type ReservationError = "fillFields" | "invalidSlot" | "pastDate";
+export type ReservationError = "fillFields" | "invalidSlot" | "pastDate" | "prepaymentRequired";
 
 /** Format a sequential reservation number for display, e.g. 512 -> "RSV-512". */
 export function formatReservationNumber(n: number): string {
@@ -1353,6 +1354,9 @@ export async function createReservation(data: {
   const guestName = data.guestName.trim();
   const phone = data.phone.trim();
   if (!guestName || !phone || !data.date || !data.time) return { ok: false, error: "fillFields" };
+
+  // Christmas evenings are prepaid: those tables are created only by a paid checkout (christmasStore).
+  if (isChristmasDate(data.date) && currentUser?.role !== "admin") return { ok: false, error: "prepaymentRequired" };
 
   const slotMinutes = timeToMinutes(data.time);
   const slotDay = new Date(`${data.date}T00:00:00Z`).getUTCDay();

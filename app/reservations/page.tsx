@@ -18,6 +18,7 @@ import {
   FaCircleXmark,
   FaClock,
   FaEnvelope,
+  FaGift,
   FaHourglassHalf,
   FaLocationDot,
   FaPhone,
@@ -32,6 +33,7 @@ import { isPersonalReservation } from "../lib/reservationOwnership";
 import { OPEN_FROM_MIN, OPEN_UNTIL_MIN } from "../lib/openingHours";
 import styles from "./reservations.module.css";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
+import { CHRISTMAS_DATES, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PHOTO, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate } from "../lib/christmas";
 import "../cinematic.css";
 
 /** Selectable arrival times: every 30 min within opening hours (last seating 30 min before close). */
@@ -73,6 +75,27 @@ export default function ReservationsPage() {
   const reviewLock = useRef(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  // Christmas (24 + 25 December): a fixed prepaid menu. The table is booked only after online payment.
+  const christmasSelected = isChristmasDate(date);
+  const christmasUpcoming = !nowLocal || nowLocal.slice(0, 10) <= CHRISTMAS_DATES[CHRISTMAS_DATES.length - 1];
+  const christmasLabel = pick3(lang, "Kerst", "Christmas", "Рождество");
+  const christmasTotal = christmasSelected && Number.isInteger(guests) && guests > 0 ? guests * CHRISTMAS_PRICE_CENTS : 0;
+  const [christmasSeats, setChristmasSeats] = useState<Record<string, number> | null>(null);
+  const chooseChristmas = (day: string) => { setDate(day); setTime(""); setOccasion(""); };
+  // Campaign links open this page with ?kerst=2026-12-24 (or 25): preselect that evening.
+  useEffect(() => {
+    const day = new URLSearchParams(window.location.search).get("kerst") ?? "";
+    if (isChristmasDate(day)) queueMicrotask(() => setDate(day));
+  }, []);
+  useEffect(() => {
+    if (!christmasUpcoming) return;
+    let active = true;
+    fetch("/api/christmas/checkout", { cache: "no-store" }).then(res => res.ok ? res.json() : null)
+      .then((data: { available?: Record<string, number> } | null) => { if (active && data?.available) setChristmasSeats(data.available); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [christmasUpcoming]);
+  const christmasSoldOut = christmasSelected && christmasSeats !== null && (christmasSeats[date] ?? 0) <= 0;
   const isClosedDay = date !== "" && new Date(`${date}T00:00:00Z`).getUTCDay() === 1;
   const availableSlots = useMemo(() => {
     if (isClosedDay) return [];
@@ -110,6 +133,7 @@ export default function ReservationsPage() {
     romantic: t.reservations.occasionRomantic,
     family: t.reservations.occasionFamily,
     other: t.reservations.occasionOther,
+    [CHRISTMAS_OCCASION]: christmasLabel,
   };
 
   const statusMeta: Record<ReservationStatus, { label: string; cls: string; Icon: typeof FaClock }> = {
@@ -146,12 +170,36 @@ export default function ReservationsPage() {
   const trapRef = useRef<HTMLInputElement>(null);
   const formStartedAt = useRef(0);
   useEffect(() => { formStartedAt.current = performance.now(); }, []);
+  /** Christmas: reserve the places for 30 minutes and send the guest to Mollie. */
+  const startChristmasCheckout = async () => {
+    if (!Number.isInteger(guests) || guests < 1 || guests > CHRISTMAS_MAX_GUESTS) { setError(pick3(lang, `Online kun je voor 1 tot ${CHRISTMAS_MAX_GUESTS} gasten boeken. Bel ons voor een grotere groep.`, `Online booking is for 1 to ${CHRISTMAS_MAX_GUESTS} guests. Call us for a larger group.`, `Онлайн можно забронировать на 1–${CHRISTMAS_MAX_GUESTS} гостей. Для большей группы позвоните нам.`)); return; }
+    reservationBusy.current = true;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/christmas/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        guestName: name.trim(), email: email.trim(), phone: phone.trim(), date, time, guests, note: note.trim() || undefined, lang,
+        expectedPriceCents: CHRISTMAS_PRICE_CENTS, trap: trapRef.current?.value || undefined, elapsedMs: Math.round(performance.now() - formStartedAt.current),
+      }) });
+      const data = await res.json().catch(() => null) as { checkoutUrl?: string; error?: string } | null;
+      if (res.ok && data?.checkoutUrl) { window.location.assign(data.checkoutUrl); return; }
+      const messages: Record<string, string> = {
+        soldOut: pick3(lang, "Er zijn niet genoeg plaatsen meer op deze avond. Kies de andere kerstavond of minder gasten, of bel ons.", "There are not enough places left that evening. Choose the other Christmas evening or fewer guests, or call us.", "На этот вечер недостаточно мест. Выберите другой вечер или меньше гостей, или позвоните нам."),
+        invalidInput: pick3(lang, "Controleer je naam, e-mail en telefoonnummer.", "Please check your name, email and phone number.", "Проверьте имя, e-mail и телефон."),
+        invalidSlot: t.reservations.errorInvalidSlot, pastDate: t.reservations.errorPastDate,
+        paymentUnavailable: pick3(lang, "Online betalen lukt nu even niet. Probeer het later opnieuw of bel ons.", "Online payment is not available right now. Please try again later or call us.", "Онлайн-оплата сейчас недоступна. Попробуйте позже или позвоните нам."),
+      };
+      setError(messages[data?.error ?? ""] ?? t.reservations.errorGeneric);
+    } catch { setError(t.reservations.errorGeneric); }
+    finally { reservationBusy.current = false; setSubmitting(false); }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (reservationBusy.current) return;
     setError(null);
     if (!name.trim() || !phone.trim() || !email.trim() || !date || !time) { setError(t.reservations.errorFillFields); return; }
     if (isClosedDay || !availableSlots.includes(time)) { setError(t.reservations.errorInvalidSlot); return; }
+    if (christmasSelected) { await startChristmasCheckout(); return; }
     if (!Number.isInteger(guests) || guests < 1 || guests > 40) { setError(pick3(lang, "Kies 1 tot 40 gasten. Bel ons voor een grotere groep.", "Choose 1 to 40 guests. Call us for a larger group.", "Выберите от 1 до 40 гостей. Для большей группы позвоните нам.")); return; }
     reservationBusy.current = true;
     setSubmitting(true);
@@ -221,6 +269,7 @@ export default function ReservationsPage() {
                     <p className="lux-overline text-[0.6rem] text-emerald-600 dark:text-emerald-400">RSV-{done.reservationNumber}</p>
                     <span className="ornament-gem" aria-hidden />
                   </div>
+                  {done.occasion === CHRISTMAS_OCCASION && <p className="mt-2 inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-white">{christmasLabel}</p>}
                   <p className="font-display mt-2 text-lg font-bold text-slate-900 dark:text-white">{fmtDate(done.date)}</p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                     {done.time} · {done.guests} {t.reservations.guestsSuffix}
@@ -251,18 +300,48 @@ export default function ReservationsPage() {
                   <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{t.reservations.formTitle}</h2>
                 </div>
 
+                {christmasUpcoming && (
+                  <div data-christmas className={`mt-6 overflow-hidden rounded-2xl border ${christmasSelected ? "border-amber-500 bg-amber-400/15" : "border-amber-400/50 bg-amber-400/5"}`}>
+                    {/* Thali photo: set CHRISTMAS_PHOTO in app/lib/christmas.ts once the picture is ready. */}
+                    {CHRISTMAS_PHOTO && <figure className="relative aspect-[16/9] w-full"><RestaurantPhoto src={CHRISTMAS_PHOTO} alt={CHRISTMAS_TITLE} fill sizes="(max-width: 1023px) 100vw, 50vw" /></figure>}
+                    <div className="p-4 sm:p-5">
+                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                        <FaGift aria-hidden="true" /> {pick3(lang, "Kerst · 24 en 25 december", "Christmas · 24 and 25 December", "Рождество · 24 и 25 декабря")}
+                      </p>
+                      <p className="font-display mt-2 text-lg font-semibold text-slate-900 dark:text-white">{CHRISTMAS_TITLE} + {pick3(lang, "1 drankje", "1 drink", "1 напиток")}</p>
+                      <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{pick3(lang,
+                        `Vier kerst bij Shah met een feestelijke thali en een drankje naar keuze, voor ${christmasEuro(CHRISTMAS_PRICE_CENTS)} per persoon. Je betaalt online bij het reserveren; zodra de betaling binnen is, staat je tafel vast.`,
+                        `Celebrate Christmas at Shah with a festive thali and a drink of your choice, for ${christmasEuro(CHRISTMAS_PRICE_CENTS)} per person. You pay online when you book; as soon as the payment is in, your table is confirmed.`,
+                        `Отпразднуйте Рождество в Shah: праздничный тали и напиток на выбор, ${christmasEuro(CHRISTMAS_PRICE_CENTS)} с человека. Оплата онлайн при бронировании; после оплаты столик подтверждён.`)}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {CHRISTMAS_DATES.filter(day => !nowLocal || day >= nowLocal.slice(0, 10)).map(day => {
+                          const left = christmasSeats?.[day];
+                          const full = left !== undefined && left <= 0;
+                          return <button key={day} type="button" disabled={full} onClick={() => chooseChristmas(day)} aria-pressed={date === day}
+                            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${date === day ? "btn-ember text-white" : "border border-amber-500/60 text-amber-800 dark:text-amber-200"}`}>
+                            <FaCalendarCheck aria-hidden="true" /> {new Date(`${day}T12:00:00Z`).toLocaleDateString(pick3(lang, "nl-NL", "en-GB", "ru-RU"), { timeZone: "Europe/Amsterdam", weekday: "short", day: "numeric", month: "long" })}
+                            {full ? ` · ${pick3(lang, "vol", "full", "мест нет")}` : left !== undefined && left <= 10 ? ` · ${pick3(lang, `nog ${left} plaatsen`, `${left} places left`, `осталось ${left}`)}` : ""}
+                          </button>;
+                        })}
+                      </div>
+                      {christmasSelected && <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300"><FaCircleCheck aria-hidden="true" /> {pick3(lang, "Kerst gekozen. Kies je tijd en aantal gasten, daarna betaal je online.", "Christmas selected. Choose your time and number of guests, then pay online.", "Выбрано Рождество. Выберите время и количество гостей, затем оплатите онлайн.")}</p>}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   {/* Date */}
                   <label className="block min-w-0">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <FaCalendarCheck className="text-emerald-500" /> {t.reservations.date} *
+                      {christmasSelected && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white">{christmasLabel}</span>}
                     </span>
                     <input
                       type="date"
                       required
                       min={nowLocal.slice(0, 10) || undefined}
                       value={date}
-                      onChange={(e) => { setDate(e.target.value); setTime(""); }}
+                      onChange={(e) => { setDate(e.target.value); setTime(""); if (isChristmasDate(e.target.value)) setOccasion(""); }}
                       className="block w-full min-w-0 max-w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition [-webkit-appearance:none] focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
                     />
                   </label>
@@ -317,7 +396,7 @@ export default function ReservationsPage() {
                     <input
                       type="number"
                       min={1}
-                      max={40} required step={1} inputMode="numeric"
+                      max={christmasSelected ? CHRISTMAS_MAX_GUESTS : 40} required step={1} inputMode="numeric"
                       value={guests || ""}
                       onChange={e => setGuests(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0)}
                       aria-label={t.reservations.guests}
@@ -375,8 +454,8 @@ export default function ReservationsPage() {
                   <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">{t.reservations.emailHint}</span>
                 </label>
 
-                {/* Occasion */}
-                <div className="mt-4">
+                {/* Occasion (Christmas books the Christmas menu itself) */}
+                {!christmasSelected && <div className="mt-4">
                   <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t.reservations.occasion}
                   </span>
@@ -397,7 +476,7 @@ export default function ReservationsPage() {
                       </button>
                     ))}
                   </div>
-                </div>
+                </div>}
 
                 {/* Note */}
                 <label className="mt-4 block">
@@ -415,7 +494,7 @@ export default function ReservationsPage() {
                 </label>
 
                 <p className="mt-1 text-right text-xs text-slate-500" aria-live="off">{note.length}/500</p>
-                {date && time && availableSlots.includes(time) && <output className="mt-4 block rounded-xl border border-emerald-500/20 p-4 text-sm" aria-live="polite">{fmtDate(date)} · {time} · {guests || "—"} {t.reservations.guestsSuffix}</output>}
+                {date && time && availableSlots.includes(time) && <output className="mt-4 block rounded-xl border border-emerald-500/20 p-4 text-sm" aria-live="polite">{fmtDate(date)} · {time} · {guests || "—"} {t.reservations.guestsSuffix}{christmasSelected && <><br /><strong>{CHRISTMAS_TITLE} + {pick3(lang, "1 drankje", "1 drink", "1 напиток")}: {guests || "—"} × {christmasEuro(CHRISTMAS_PRICE_CENTS)} = {christmasEuro(christmasTotal)}</strong><br /><span className="text-xs">{pick3(lang, "Je tafel is pas gereserveerd na de online betaling (iDEAL, kaart e.a. via Mollie).", "Your table is only booked after the online payment (iDEAL, card and more via Mollie).", "Столик бронируется только после онлайн-оплаты (iDEAL, карта и др. через Mollie).")}</span></>}</output>}
                 {error && (
                   <p id="reservation-error" ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400">
                     {error}
@@ -425,11 +504,11 @@ export default function ReservationsPage() {
                 <button
                   type="submit"
                   aria-busy={submitting}
-                  disabled={submitting || isClosedDay || availableSlots.length === 0}
+                  disabled={submitting || isClosedDay || availableSlots.length === 0 || christmasSoldOut}
                   className="btn-ember btn-shine mt-6 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FaCalendarCheck />
-                  {submitting ? t.reservations.submitting : t.reservations.submit}
+                  {submitting ? t.reservations.submitting : christmasSelected ? `${pick3(lang, "Betaal", "Pay", "Оплатить")} ${christmasEuro(christmasTotal)} ${pick3(lang, "en bevestig", "and confirm", "и подтвердить")}` : t.reservations.submit}
                 </button>
               </form>
             )}

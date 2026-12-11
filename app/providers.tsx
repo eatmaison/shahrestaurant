@@ -198,7 +198,7 @@ interface StoreCtx {
     /** Spam guards: a field people never see, and the time spent on the form. */
     trap?: string;
     elapsedMs?: number;
-  }) => Promise<{ ok: boolean; error?: "fillFields" | "invalidSlot" | "pastDate" | "invalidInput"; reservation?: Reservation }>;
+  }) => Promise<{ ok: boolean; error?: "fillFields" | "invalidSlot" | "pastDate" | "invalidInput" | "prepaymentRequired"; reservation?: Reservation }>;
   /** Customer: cancel an upcoming reservation. Admin: cancel any. */
   cancelReservation: (id: string) => Promise<{ ok: boolean }>;
   /** Admin: confirm or decline a pending reservation. */

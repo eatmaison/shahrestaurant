@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLang } from "../../providers";
 import { fetchJSON } from "../../lib/clientFetch";
 import type { CampaignSummary, EmailContact } from "../../lib/campaignContacts";
+import { campaignBranded } from "../../lib/campaignFormat";
+import { CHRISTMAS_INVITATION } from "../../lib/christmas";
 import admin from "../admin.module.css";
 import css from "./email.module.css";
 
@@ -31,6 +33,13 @@ const messages = {
     proof: "Where and when did this customer explicitly agree to receive Shah marketing emails? Do not include sensitive information.",
     declaration: "I have evidence that this person gave explicit consent for Shah email marketing.",
     savePermission: "Save consent", close: "Close", reload: "Refresh contacts",
+    withEmail: "Show only contacts with email", manual: "Added by admin", existing: "Existing contact (unsubscribe link included)",
+    selectPage: "Select all on this page", addTitle: "Add contact", addHint: "Enter an email, a phone number or both.",
+    email: "Email", note: "Note (optional)", add: "Add contact", added: "Contact added.", remove: "Remove",
+    removeConfirm: "Remove this contact you added?", template: "Use template: Christmas 24 + 25 December (€ 45)",
+    testTo: "Send a test to", testSend: "Send test email", testSent: "Test email sent. Check the inbox (and spam folder).", testPreview: "Preview",
+    templateHint: "Write [Button text](https://link) on its own line to show a button in the email.",
+    chooseFirst: "Select recipients in the table above first.",
   },
   nl: {
     directory: "Klantcontacten", search: "Zoek op naam, e-mail, telefoon of adres", searchButton: "Zoeken",
@@ -50,6 +59,13 @@ const messages = {
     proof: "Waar en wanneer gaf de klant expliciet toestemming voor Shah-reclame per e-mail? Vermeld geen gevoelige gegevens.",
     declaration: "Ik kan aantonen dat deze persoon expliciet toestemming gaf voor Shah-marketingmails.",
     savePermission: "Toestemming opslaan", close: "Sluiten", reload: "Contacten vernieuwen",
+    withEmail: "Alleen contacten met e-mail", manual: "Handmatig toegevoegd", existing: "Bestaand contact (met afmeldlink)",
+    selectPage: "Alles op deze pagina selecteren", addTitle: "Contact toevoegen", addHint: "Vul een e-mailadres, telefoonnummer of beide in.",
+    email: "E-mail", note: "Notitie (optioneel)", add: "Contact toevoegen", added: "Contact toegevoegd.", remove: "Verwijderen",
+    removeConfirm: "Dit handmatig toegevoegde contact verwijderen?", template: "Sjabloon gebruiken: kerst 24 + 25 december (€ 45)",
+    testTo: "Test versturen naar", testSend: "Testmail versturen", testSent: "Testmail verstuurd. Kijk in de inbox (en de spammap).", testPreview: "Voorbeeld",
+    templateHint: "Zet [Knoptekst](https://link) op een eigen regel om een knop in de e-mail te tonen.",
+    chooseFirst: "Selecteer eerst ontvangers in de tabel hierboven.",
   },
 };
 
@@ -61,6 +77,7 @@ export default function AdminEmail() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [only, setOnly] = useState(false);
+  const [withEmail, setWithEmail] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
@@ -68,17 +85,17 @@ export default function AdminEmail() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [proofFor, setProofFor] = useState<string | null>(null);
-  const [evidence, setEvidence] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [contact, setContact] = useState({ name: "", email: "", phone: "", note: "" });
   const [active, setActive] = useState<CampaignSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testTo, setTestTo] = useState("");
   const run = useRef(false);
   const pause = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: query, page: String(page), subscribed: only ? "1" : "0" });
+    const params = new URLSearchParams({ q: query, page: String(page), subscribed: only ? "1" : "0", withEmail: withEmail ? "1" : "0" });
     fetchJSON<Directory & { error?: string }>("/api/admin/email?" + params, { signal: controller.signal, cache: "no-store" }).then(({ response, data }) => {
       if (controller.signal.aborted) return;
       if (!response.ok) { setProblem(data.error === "migration_required" ? t.setup : t.failed); return; }
@@ -86,31 +103,47 @@ export default function AdminEmail() {
     }).catch(() => { if (!controller.signal.aborted) setProblem(t.failed); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, page, only, refresh, t.failed, t.setup]);
+  }, [query, page, only, withEmail, refresh, t.failed, t.setup]);
 
   useEffect(() => () => { pause.current = true; }, []);
 
   function reload() { setLoading(true); setRefresh(x => x + 1); }
-  function select(id: string) {
-    setSelected(old => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const canEmail = (c: EmailContact) => !!c.email && !c.optedOut;
+  function select(email: string) {
+    setSelected(old => { const next = new Set(old); if (next.has(email)) next.delete(email); else next.add(email); return next; });
+  }
+  const pageEmails = (data?.items ?? []).filter(canEmail).map(c => c.email as string);
+  const pageAllSelected = pageEmails.length > 0 && pageEmails.every(email => selected.has(email));
+  function togglePage() {
+    setSelected(old => {
+      const next = new Set(old);
+      for (const email of pageEmails) { if (pageAllSelected) next.delete(email); else next.add(email); }
+      return next;
+    });
   }
   async function post(input: object) {
     return await fetchJSON<{ campaign?: CampaignSummary; error?: string }>("/api/admin/email", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
     }, 30_000);
   }
-  async function savePermission() {
-    if (run.current || !proofFor || !confirmed) return;
+  async function simpleAction(input: object, success = "") {
+    if (run.current) return false;
     run.current = true;
     setBusy(true);
     setProblem("");
     try {
-      const { response } = await post({ action: "consent", email: proofFor, evidence, confirmed: true });
+      const { response } = await post(input);
       if (!response.ok) throw new Error();
-      setProofFor(null);
+      setProblem(success);
       reload();
-    } catch { setProblem(t.failed); }
+      return true;
+    } catch { setProblem(t.failed); return false; }
     finally { run.current = false; setBusy(false); }
+  }
+  async function addContact() {
+    const input = { action: "addContact", name: contact.name.trim(), email: contact.email.trim(), phone: contact.phone.trim(), note: contact.note.trim() };
+    if (!input.email && !input.phone) { setProblem(t.addHint); return; }
+    if (await simpleAction(input, t.added)) setContact({ name: "", email: "", phone: "", note: "" });
   }
   async function sendCampaign(campaign: Draft | CampaignSummary) {
     if (run.current) return;
@@ -148,35 +181,50 @@ export default function AdminEmail() {
     {t.pending}: {c.pending} · {t.sending}: {c.sending} · {t.accepted}: {c.accepted} · {t.notSent}: {c.notSent} · {t.uncertainty}: {c.uncertain}
   </span>;
   const button = admin.button;
+  const filterChanged = () => { setPage(0); setSelected(new Set()); setLoading(true); };
   return <div className={css.workspace}>
     <p role="status" className={css.statusLine}>{problem}</p>
     {data && !data.sendingEnabled && <p className={css.notice}>{t.noSender}</p>}
     <section className={css.panel} aria-labelledby="email-directory">
       <h2 id="email-directory">{t.directory}</h2>
-      <form className={css.actions} onSubmit={event => { event.preventDefault(); setPage(0); setQuery(search.trim()); setSelected(new Set()); reload(); }}>
+      <form className={css.actions} onSubmit={event => { event.preventDefault(); setPage(0); setQuery(search.trim()); reload(); }}>
         <input className={css.search} value={search} onChange={event => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} maxLength={160} />
         <button className={button} disabled={busy}>{t.searchButton}</button>
-        <label><input type="checkbox" checked={only} disabled={busy} onChange={event => {
-          setOnly(event.target.checked); setPage(0); setSelected(new Set()); setLoading(true);
-        }} /> {t.only}</label>
+        <label><input type="checkbox" checked={withEmail} disabled={busy} onChange={event => { setWithEmail(event.target.checked); filterChanged(); }} /> {t.withEmail}</label>
+        <label><input type="checkbox" checked={only} disabled={busy} onChange={event => { setOnly(event.target.checked); filterChanged(); }} /> {t.only}</label>
         <button type="button" className={button} onClick={reload} disabled={busy}>{t.reload}</button>
+        <button type="button" className={button} onClick={() => setAdding(value => !value)} disabled={busy}>{t.addTitle}</button>
       </form>
+      {adding && <form className={css.addForm} onSubmit={event => { event.preventDefault(); void addContact(); }}>
+        <p>{t.addHint}</p>
+        <label>{t.name}<input maxLength={100} value={contact.name} onChange={event => setContact({ ...contact, name: event.target.value })} autoComplete="off" /></label>
+        <label>{t.email}<input type="email" maxLength={254} value={contact.email} onChange={event => setContact({ ...contact, email: event.target.value })} autoComplete="off" /></label>
+        <label>{t.phone}<input type="tel" maxLength={30} value={contact.phone} onChange={event => setContact({ ...contact, phone: event.target.value })} autoComplete="off" /></label>
+        <label>{t.note}<input maxLength={300} value={contact.note} onChange={event => setContact({ ...contact, note: event.target.value })} autoComplete="off" /></label>
+        <div className={css.actions}>
+          <button className={button + " " + admin.primary} disabled={busy || (!contact.email.trim() && !contact.phone.trim())}>{t.add}</button>
+          <button type="button" className={button} disabled={busy} onClick={() => setAdding(false)}>{t.close}</button>
+        </div>
+      </form>}
       <div className={css.actions}>
-        <span>{data?.total ?? 0} {t.customers} · {selected.size} {t.chosen}</span>
-        <button className={button} type="button" disabled={!choosing || !data?.eligible.length} onClick={() => setSelected(new Set(data?.eligible ?? []))}>{t.selectAll}</button>
+        <span><strong>{data?.total ?? 0}</strong> {t.customers} · <strong>{selected.size}</strong> {t.chosen}</span>
+        <button className={button} type="button" disabled={!choosing || !data?.eligible.length} onClick={() => setSelected(new Set(data?.eligible ?? []))}>{t.selectAll} ({data?.eligible.length ?? 0})</button>
         <button className={button} type="button" disabled={!choosing || !selected.size} onClick={() => setSelected(new Set())}>{t.clear}</button>
       </div>
       <div className={css.tableWrap} aria-busy={loading} tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">✓</th><th scope="col">{t.name}</th><th scope="col">Email</th><th scope="col">{t.phone}</th><th scope="col">{t.address}</th><th scope="col">{t.source}</th><th scope="col">{t.permission}</th></tr></thead>
-          <tbody>{data?.items.map(contact => <tr key={contact.key}>
-            <td><input type="checkbox" aria-label={contact.email ?? contact.name ?? t.permission} disabled={!choosing || !contact.permissionId}
-              checked={!!contact.permissionId && selected.has(contact.permissionId)} onChange={() => contact.permissionId && select(contact.permissionId)} /></td>
+          <thead><tr>
+            <th scope="col"><input type="checkbox" aria-label={t.selectPage} title={t.selectPage} disabled={!choosing || !pageEmails.length} checked={pageAllSelected} onChange={togglePage} /></th>
+            <th scope="col">{t.name}</th><th scope="col">{t.email}</th><th scope="col">{t.phone}</th><th scope="col">{t.address}</th><th scope="col">{t.source}</th><th scope="col">{t.permission}</th>
+          </tr></thead>
+          <tbody>{data?.items.map(contact => <tr key={contact.key} className={contact.email && selected.has(contact.email) ? css.selectedRow : undefined}>
+            <td><input type="checkbox" aria-label={contact.email ?? contact.name ?? t.permission} disabled={!choosing || !canEmail(contact)}
+              checked={!!contact.email && selected.has(contact.email)} onChange={() => contact.email && select(contact.email)} /></td>
             <td>{contact.name}</td><td>{contact.email}</td><td>{contact.phone}</td><td>{contact.address}</td>
-            <td>{contact.sources.map(source => t[source]).join(", ")}</td>
-            <td>{contact.permissionId ? t.allowed : contact.optedOut ? t.blocked : t.unknown}
-              {contact.email && !contact.permissionId && !contact.optedOut && <button type="button" className={button} disabled={busy}
-                onClick={() => { setProofFor(contact.email); setEvidence(""); setConfirmed(false); }}>{t.addConsent}</button>}</td>
+            <td>{contact.sources.map(source => t[source]).join(", ")}
+              {contact.manualId && <button type="button" className={button} disabled={busy}
+                onClick={() => { if (window.confirm(t.removeConfirm)) void simpleAction({ action: "deleteContact", id: contact.manualId }); }}>{t.remove}</button>}</td>
+            <td>{contact.optedOut ? t.blocked : contact.permissionId ? t.allowed : contact.email ? t.existing : "—"}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -187,19 +235,11 @@ export default function AdminEmail() {
         <button type="button" className={button} disabled={page + 1 >= pages || loading || busy} onClick={() => { setLoading(true); setPage(page + 1); }}>{t.next}</button>
       </div>
     </section>
-    {proofFor && <section className={css.panel} aria-label={t.addConsent}>
-      <h2>{t.addConsent}: {proofFor}</h2>
-      <form className={css.form} onSubmit={event => { event.preventDefault(); void savePermission(); }}>
-        <label>{t.proof}<textarea value={evidence} onChange={event => setEvidence(event.target.value)} required minLength={12} maxLength={500} rows={3} /></label>
-        <label><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t.declaration}</label>
-        <div className={css.actions}><button className={button} disabled={busy || !confirmed}>{t.savePermission}</button>
-          <button type="button" className={button} disabled={busy} onClick={() => setProofFor(null)}>{t.close}</button></div>
-      </form>
-    </section>}
     <section className={css.panel} aria-labelledby="email-compose">
       <h2 id="email-compose">{t.compose}</h2>
       {draft ? <div className={css.form}>
-        <strong>{draft.subject}</strong><p className={css.preview}>{draft.body}</p>
+        <strong>{draft.subject}</strong>
+        <div className={css.preview} dangerouslySetInnerHTML={{ __html: campaignBranded(draft.body) }} />
         <p>{draft.recipients.length} {t.chosen}. {t.privacy} {t.footer}</p>
         <div className={css.actions}>
           <button type="button" className={button + " " + admin.primary} disabled={busy || !data?.sendingEnabled} onClick={() => void sendCampaign(draft)}>{t.send}</button>
@@ -209,9 +249,20 @@ export default function AdminEmail() {
         event.preventDefault();
         if (selected.size && subject.trim() && body.trim() && !run.current) setDraft({ action: "create", id: crypto.randomUUID(), subject: subject.trim(), body: body.trim(), recipients: [...selected] });
       }}>
+        <div className={css.actions}>
+          <button type="button" className={button} disabled={busy} onClick={() => { setSubject(CHRISTMAS_INVITATION.subject); setBody(CHRISTMAS_INVITATION.body); }}>{t.template}</button>
+        </div>
         <label>{t.subject}<input required maxLength={160} value={subject} disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
-        <label>{t.text}<textarea required maxLength={12000} rows={8} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>
-        <div className={css.actions}><button className={button} disabled={busy || !selected.size || !subject.trim() || !body.trim()}>{t.review}</button><span>{selected.size} {t.chosen}</span></div>
+        <label>{t.text}<textarea required maxLength={12000} rows={14} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>
+        <small>{t.templateHint} ![Foto](https://…) = {lang === "nl" ? "foto over de volle breedte" : "full-width photo"}.</small>
+        <div className={css.actions}>
+          <label>{t.testTo} <input type="email" value={testTo} disabled={busy} placeholder="naam@example.com" onChange={event => setTestTo(event.target.value)} /></label>
+          <button type="button" className={button} disabled={busy || !data?.sendingEnabled || !testTo.trim() || !subject.trim() || !body.trim()}
+            onClick={() => void simpleAction({ action: "test", email: testTo.trim(), subject: subject.trim(), body: body.trim() }, t.testSent)}>{t.testSend}</button>
+        </div>
+        {body.trim() && <details><summary>{t.testPreview}</summary><div className={css.preview} dangerouslySetInnerHTML={{ __html: campaignBranded(body) }} /></details>}
+        <div className={css.actions}><button className={button} disabled={busy || !selected.size || !subject.trim() || !body.trim()}>{t.review}</button>
+          <span>{selected.size ? `${selected.size} ${t.chosen}` : t.chooseFirst}</span></div>
       </form>}
     </section>
     <section className={css.panel} aria-labelledby="email-history">

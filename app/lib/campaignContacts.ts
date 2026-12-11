@@ -8,14 +8,32 @@ export const campaignConsent = z.strictObject({
 export const campaignDraft = z.strictObject({
   action: z.literal("create"), id: z.uuid(), subject: z.string().trim().min(1).max(160).refine(s => !/[\r\n\u0000]/.test(s)),
   body: z.string().trim().min(1).max(12000).refine(s => !s.includes("\u0000")),
-  recipients: z.array(z.uuid()).min(1).max(20_000).refine(ids => ids.length === new Set(ids).size),
+  // Recipients are chosen by email address; contacts that unsubscribed are refused on the server.
+  recipients: z.array(campaignEmail).min(1).max(20_000).refine(list => list.length === new Set(list).size),
 });
 export const campaignDispatch = z.strictObject({ action: z.literal("dispatch"), id: z.uuid() });
-export const campaignAction = z.discriminatedUnion("action", [campaignConsent, campaignDraft, campaignDispatch]);
+const optionalText = (max: number) => z.string().trim().max(max).optional().transform(value => value || null);
+export const campaignAddContact = z.strictObject({
+  action: z.literal("addContact"),
+  name: optionalText(100),
+  email: z.union([campaignEmail, z.literal("")]).optional().transform(value => value || null),
+  phone: z.string().trim().max(30).regex(/^[+0-9 ()./-]*$/).optional().transform(value => value || null),
+  note: optionalText(300),
+}).refine(contact => contact.email || (contact.phone && contact.phone.replace(/\D/g, "").length >= 6), { message: "Email or phone required" });
+export const campaignDeleteContact = z.strictObject({ action: z.literal("deleteContact"), id: z.uuid() });
+/** A single test email to one address, so the admin can review the real email before sending a campaign. */
+export const campaignTest = z.strictObject({
+  action: z.literal("test"), email: campaignEmail,
+  subject: z.string().trim().min(1).max(160).refine(s => !/[\r\n\u0000]/.test(s)),
+  body: z.string().trim().min(1).max(12000).refine(s => !s.includes("\u0000")),
+});
+export const campaignAction = z.union([campaignConsent, campaignDraft, campaignDispatch, campaignAddContact, campaignDeleteContact, campaignTest]);
 
 export type EmailContact = {
   key: string; name: string | null; email: string | null; phone: string | null; address: string | null;
-  sources: ("account" | "order" | "reservation")[];
+  sources: ("account" | "order" | "reservation" | "manual")[];
+  /** Id of the admin-added row, when this contact was added by hand (lets the admin remove it). */
+  manualId: string | null;
   permissionId: string | null; optedOut: boolean;
 };
 export type CampaignSummary = {
