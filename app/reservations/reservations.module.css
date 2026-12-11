@@ -62,3 +62,7 @@
 @media (prefers-reduced-motion: reduce) {
   .page *, .page *::before, .page *::after { animation: none !important; transition: none !important; }
 }
+/* Christmas booking options: a plain radio and plain text inside the cards, not form-field styling. */
+.page.page :global(.form-lux) label[data-christmas-plan] input[type="radio"] { flex: none; align-self: flex-start; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; transform: none; }
+.page.page :global(.form-lux) label[data-christmas-plan] :is(span, strong) { letter-spacing: normal; }
+.page.page :global(.form-lux) label[data-christmas-plan] > [data-christmas-badge] { color: #fff; letter-spacing: .04em; }

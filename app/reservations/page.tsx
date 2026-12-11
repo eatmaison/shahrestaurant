@@ -26,6 +26,7 @@ import {
   FaUser,
   FaUserGroup,
   FaWandMagicSparkles,
+  FaCheck,
 } from "../components/icons/fa6";
 import { useLang, useStore } from "../providers";
 import type { Reservation, ReservationStatus } from "../lib/types";
@@ -330,17 +331,29 @@ export default function ReservationsPage() {
                           </button>;
                         })}
                       </div>
-                      {christmasSelected && <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
-                        <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{pick3(lang, "Hoe wil je reserveren?", "How would you like to book?", "Как вы хотите забронировать?")}</legend>
+                      {christmasSelected && <fieldset className="mt-5 grid gap-x-3 gap-y-5 sm:grid-cols-2">
+                        <legend className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{pick3(lang, "Hoe wil je reserveren?", "How would you like to book?", "Как вы хотите забронировать?")}</legend>
                         {([
-                          ["pay", pick3(lang, "Nu online betalen", "Pay online now", "Оплатить онлайн сейчас"), `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}`, pick3(lang, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} p.p. · cocktail inbegrepen · tafel direct bevestigd`, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} pp · cocktail included · table confirmed at once`, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} с человека · коктейль включён · столик сразу подтверждён`)],
-                          ["later", pick3(lang, "Nu reserveren, later betalen", "Book now, pay later", "Забронировать, оплатить позже"), CHRISTMAS_TITLE, pick3(lang, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} p.p. · betalen in het restaurant · drankjes niet inbegrepen`, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} pp · pay in the restaurant · drinks not included`, `${christmasEuro(CHRISTMAS_PRICE_CENTS)} с человека · оплата в ресторане · напитки не включены`)],
-                        ] as const).map(([value, label, menu, detail]) => (
-                          <label key={value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition ${christmasPlan === value ? "border-amber-500 bg-white shadow-md dark:bg-white/10" : "border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/5"}`}>
-                            <input type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => setChristmasPlan(value)} className="mt-1 accent-amber-600" />
-                            <span><strong className="block text-slate-900 dark:text-white">{label}{value === "pay" && <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[0.6rem] uppercase tracking-wide text-white">🍸 {pick3(lang, "incl. cocktail", "incl. cocktail", "с коктейлем")}</span>}</strong>
-                              <span className="block text-slate-700 dark:text-slate-200">{menu}</span>
-                              <span className="block text-xs text-slate-500 dark:text-slate-400">{detail}</span></span>
+                          { value: "pay", label: pick3(lang, "Nu online betalen", "Pay online now", "Оплатить онлайн"), menu: `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}`, included: true,
+                            badge: pick3(lang, "Incl. cocktail", "Incl. cocktail", "С коктейлем"),
+                            points: [pick3(lang, "Cocktail inbegrepen", "Cocktail included", "Коктейль включён"), pick3(lang, "Tafel direct bevestigd", "Table confirmed at once", "Столик сразу подтверждён")] },
+                          { value: "later", label: pick3(lang, "Nu reserveren, later betalen", "Book now, pay later", "Бронь сейчас, оплата позже"), menu: CHRISTMAS_TITLE, included: false,
+                            badge: "",
+                            points: [pick3(lang, "Betalen in het restaurant", "Pay in the restaurant", "Оплата в ресторане"), pick3(lang, "Drankjes niet inbegrepen", "Drinks not included", "Напитки не включены")] },
+                        ] as const).map(({ value, label, menu, badge, points, included }) => (
+                          <label key={value} data-christmas-plan={value} className={`relative flex min-w-0 cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${christmasPlan === value ? "border-amber-500 bg-white shadow-md dark:bg-white/10" : "border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/5"}`}>
+                            {/* The badge sits on the card's top edge, so it never pushes the title onto a second line. */}
+                            {badge && <span data-christmas-badge className="absolute -top-2.5 right-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-2.5 py-1 text-[0.65rem] font-bold uppercase leading-none tracking-wide text-white shadow-sm"><span aria-hidden="true">🍸</span>{badge}</span>}
+                            <input type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => setChristmasPlan(value)} className="accent-amber-600" />
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <strong className="block text-balance text-[0.95rem] leading-snug text-slate-900 dark:text-white">{label}</strong>
+                              <span className="mt-1 block leading-snug text-slate-700 dark:text-slate-200">{menu}</span>
+                              {/* Price and points sit at the bottom, so both cards line up when a title or menu takes two lines. */}
+                              <span className="mt-auto block whitespace-nowrap pt-3 text-base font-bold leading-none text-amber-700 dark:text-amber-300">{christmasEuro(CHRISTMAS_PRICE_CENTS)} <span className="text-xs font-semibold">{pick3(lang, "p.p.", "pp", "с человека")}</span></span>
+                              <span className="mt-3 grid gap-1.5 border-t border-slate-200 pt-3 text-xs leading-snug text-slate-600 dark:border-white/10 dark:text-slate-300">
+                                {points.map(point => <span key={point} className="flex items-start gap-2"><FaCheck aria-hidden="true" className={`mt-0.5 shrink-0 text-[0.7rem] ${included ? "text-amber-500" : "text-slate-400"}`} />{point}</span>)}
+                              </span>
+                            </span>
                           </label>
                         ))}
                       </fieldset>}
@@ -353,7 +366,8 @@ export default function ReservationsPage() {
                   <label className="block min-w-0">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <FaCalendarCheck className="text-emerald-500" /> {t.reservations.date} *
-                      {christmasSelected && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white">{christmasLabel}</span>}
+                      {/* Shown from tablet width up: on a phone it pushed the "Date *" label onto two lines. */}
+                      {christmasSelected && <span className="hidden whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white sm:inline-block">{christmasLabel}</span>}
                     </span>
                     <input
                       type="date"
