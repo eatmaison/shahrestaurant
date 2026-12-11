@@ -100,9 +100,9 @@ export async function beginChristmasCheckout(raw: unknown, origin: string): Prom
   const [, rows] = await sql.transaction([
     sql.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`christmas:${SITE_ID}:${details.date}`]),
     sql.query(`INSERT INTO christmas_bookings(site,access_token_hash,user_id,guest_name,email,phone,date,time,guests,note,lang,price_cents)
-    SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
-    WHERE (SELECT COALESCE(sum(guests),0) FROM christmas_bookings WHERE site=$1 AND date=$7
-      AND (status='confirmed' OR (status='pending' AND created_at > now() - interval '30 minutes'))) + $9 <= $13
+    SELECT $1::text,$2::text,$3::uuid,$4::text,$5::text,$6::text,$7::text,$8::text,$9::integer,$10::text,$11::text,$12::integer
+    WHERE (SELECT COALESCE(sum(guests),0) FROM christmas_bookings WHERE site=$1::text AND date=$7::text
+      AND (status='confirmed' OR (status='pending' AND created_at > now() - interval '30 minutes'))) + $9::integer <= $13::integer
     RETURNING id,total_cents`,
     [SITE_ID, tokenHash(token), user?.id ?? null, details.guestName, details.email, details.phone, details.date, details.time, details.guests, details.note || null, details.lang ?? "nl", CHRISTMAS_PRICE_CENTS, seats()]),
   ]) as [unknown, { id: string; total_cents: number }[]];
