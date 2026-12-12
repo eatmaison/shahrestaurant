@@ -4,40 +4,33 @@ import { formatEuro } from "../lib/money";
 
 import Link from "next/link";
 import { fetchJSON } from "../lib/clientFetch";
-import { OrderTotals } from "../components/OrderTotals";
+import { Visits } from "./Visits";
+import { OrderHistory } from "./OrderHistory";
+import { localDate } from "./activity";
+import { pick3 } from "../lib/locale";
+import dashboard from "./dashboard.module.css";
 import { useEffect, useRef, useState } from "react";
 import {
   FaArrowRightFromBracket,
   FaAward,
-  FaBoxOpen,
   FaBuilding,
   FaCircleCheck,
-  FaClock,
   FaCloudArrowUp,
   FaCrown,
   FaEnvelope,
   FaGift,
   FaHourglassHalf,
-  FaMoneyBillWave,
   FaReceipt,
-  FaStar,
   FaTruck,
   FaUser,
 } from "react-icons/fa6";
 import { useLang, useStore } from "../providers";
-import { COMPANY_DISCOUNT_PCT, formatOrderNumber, ORDER_STATUS_FLOW, VIP_DISCOUNT_PCT, VIP_PRICE, VIP_SALE_PRICE } from "../lib/data";
-import type { AccountType, OrderStatus } from "../lib/types";
-
-const statusIcons: Record<OrderStatus, typeof FaClock> = {
-  new: FaClock,
-  preparing: FaBoxOpen,
-  delivery: FaTruck,
-  delivered: FaCircleCheck,
-};
+import { COMPANY_DISCOUNT_PCT, VIP_DISCOUNT_PCT, VIP_PRICE, VIP_SALE_PRICE } from "../lib/data";
+import type { AccountType } from "../lib/types";
 
 export default function AccountPage() {
   const { t, lang } = useLang();
-  const { currentUser, orders, register, login, logout, buyVip, vipRequests, requestVip, reviews, addReview, hydrated } = useStore();
+  const { currentUser, register, login, logout, buyVip, vipRequests, requestVip, hydrated, catalogStatus, dataUpdatedAt, refresh } = useStore();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   useEffect(() => {
@@ -68,8 +61,6 @@ export default function AccountPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [actionError, setActionError] = useState("");
-  const [reviewBusy, setReviewBusy] = useState(false);
-  const reviewLock = useRef(false);
   const verifyLock = useRef(false);
   const vipLock = useRef(false);
   const [vipBusy, setVipBusy] = useState(false);
@@ -102,11 +93,6 @@ export default function AccountPage() {
       setVerifySending(false);
     }
   };
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
-  const [showAllOrders, setShowAllOrders] = useState(false);
-  const [rating, setRating] = useState(5);
-  const [reviewText, setReviewText] = useState("");
-
   const errorText = (code?: string) => {
     switch (code) {
       case "emailTaken": return t.auth.emailTaken;
@@ -125,31 +111,12 @@ export default function AccountPage() {
     }
   };
 
-  const statusLabel = (s: OrderStatus): string =>
-    s === "new"
-      ? t.fulfillment.statusNew
-      : s === "preparing"
-        ? t.fulfillment.statusPreparing
-        : s === "delivery"
-          ? t.fulfillment.statusDelivery
-          : t.fulfillment.statusDelivered;
-
-  const paymentLabel = (o: { accountType: AccountType; paid: boolean; paymentStatus?: string }): string => {
-    if (o.paid) return t.fulfillment.paid;
-    if (o.accountType === "company") return t.fulfillment.invoiced;
-    if (o.paymentStatus === "failed") return t.fulfillment.paymentFailed;
-    if (o.paymentStatus === "canceled") return t.fulfillment.paymentCanceled;
-    if (o.paymentStatus === "expired") return t.fulfillment.paymentExpired;
-    if (o.paymentStatus === "pending" || o.paymentStatus === "authorized") return t.fulfillment.paymentPending;
-    return t.fulfillment.paymentOpen;
-  };
-
   // Upload a photo of an existing physical VIP card for admin approval.
   const onVipCardFile = (file?: File) => {
     if (!file || vipLock.current) return;
     setActionError("");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setActionError(lang === "nl" ? "Kies een JPG-, PNG- of WebP-foto van maximaal 5 MB." : "Choose a JPG, PNG or WebP photo up to 5 MB.");
+      setActionError(pick3(lang, "Kies een JPG-, PNG- of WebP-foto van maximaal 5 MB.", "Choose a JPG, PNG or WebP photo up to 5 MB.", "Выберите JPG, PNG или WebP размером до 5 МБ."));
       if (vipCardRef.current) vipCardRef.current.value = "";
       return;
     }
@@ -177,16 +144,6 @@ export default function AccountPage() {
     try { await logout(); } catch { setActionError(errorText("server")); }
     finally { signOutLock.current = false; setSigningOut(false); }
   };
-  const sendReview = async (orderId: string) => {
-    if (reviewLock.current) return;
-    reviewLock.current = true; setReviewBusy(true); setActionError("");
-    try {
-      const result = await addReview({ orderId, rating, text: reviewText });
-      if (result.ok) { setReviewingId(null); setReviewText(""); setRating(5); }
-      else setActionError(errorText("server"));
-    } finally { reviewLock.current = false; setReviewBusy(false); }
-  };
-
   const submit = async () => {
     if (authLock.current) return;
     if (mode === "register" && form.password !== confirmPassword) { setError(t.email.passwordMismatch); return; }
@@ -224,15 +181,30 @@ export default function AccountPage() {
 
   /* Logged-in dashboard */
   if (currentUser) {
-    const myOrders = orders.filter((o) => o.userId === currentUser.id);
     const isCompany = currentUser.accountType === "company";
     const discount = isCompany ? COMPANY_DISCOUNT_PCT : currentUser.isVip ? VIP_DISCOUNT_PCT : 0;
     const pendingVipRequest = vipRequests.find((r) => r.userId === currentUser.id && r.status === "pending");
 
     return (
-      <div data-workspace="account" className={`${workspace.page} ${workspace.accountDashboard} page-stage mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8`}>
-        <p className={workspace.eyebrow}>SHAH / {t.nav.account}</p>
-        <nav className={workspace.accountNav} aria-label={lang === "nl" ? "Accountsecties" : "Account sections"}><a href="#account-overview">{lang === "nl" ? "Overzicht" : "Overview"}</a><a href="#account-membership">{lang === "nl" ? "Voordelen" : "Benefits"}</a><a href="#account-orders">{t.admin.recentOrders}</a></nav>
+      <div data-workspace="account" className={`${workspace.page} ${workspace.accountDashboard} ${dashboard.dashboard} page-stage mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8`}>
+        <div className={dashboard.bar}>
+          <p className={workspace.eyebrow}>Shah / {t.nav.account}</p>
+          <div className={dashboard.sync}>
+            <p role="status">{catalogStatus === "error"
+              ? pick3(lang, "Bijwerken mislukt. Gegevens kunnen verouderd zijn.", "Refresh failed. Details may be out of date.", "Обновление не удалось. Данные могут быть устаревшими.")
+              : catalogStatus === "loading" ? pick3(lang, "Bijwerken…", "Updating…", "Обновление…")
+              : dataUpdatedAt > 0 && <>{pick3(lang, "Bijgewerkt", "Updated", "Обновлено")} {localDate(dataUpdatedAt, lang, true)} · Amsterdam</>}</p>
+            <button type="button" className={dashboard.textButton} disabled={catalogStatus === "loading"} onClick={() => void refresh()}>
+              {pick3(lang, "Vernieuwen", "Refresh", "Обновить")}
+            </button>
+          </div>
+        </div>
+        <nav className={dashboard.nav} aria-label={pick3(lang, "Accountsecties", "Account sections", "Разделы аккаунта")}>
+          <a href="#account-overview">{pick3(lang, "Overzicht", "Overview", "Обзор")}</a>
+          <a href="#account-visits">{pick3(lang, "Reserveringen", "Reservations", "Бронирования")}</a>
+          <a href="#account-orders">{pick3(lang, "Bestellingen", "Orders", "Заказы")}</a>
+          <a href="#account-membership">{pick3(lang, "Voordelen", "Benefits", "Привилегии")}</a>
+        </nav>
         <div id="account-overview" tabIndex={-1} className={`${workspace.hero} premium-panel ember-border lux-sweep flex flex-wrap items-center justify-between gap-4 rounded-[2rem] p-5 sm:p-7`}>
           <div className="flex items-center gap-4">
             <span
@@ -252,7 +224,7 @@ export default function AccountPage() {
                 <h1 className="text-2xl font-black text-slate-900 dark:text-white">{currentUser.name}</h1>
                 {isCompany ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3 py-1 text-xs font-black uppercase tracking-wide text-white shadow-md shadow-sky-500/30">
-                    <FaBuilding className="text-[0.65rem]" /> {t.company.badge} −20%
+                    <FaBuilding className="text-[0.65rem]" /> {t.company.badge} −{COMPANY_DISCOUNT_PCT}%
                   </span>
                 ) : currentUser.isVip ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 px-3 py-1 text-xs font-black uppercase tracking-wide text-white shadow-md shadow-amber-500/30">
@@ -260,7 +232,10 @@ export default function AccountPage() {
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{currentUser.email}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{currentUser.email}</p>
+              {currentUser.emailVerified && <p className={dashboard.verified}><FaCircleCheck aria-hidden="true" />
+                {pick3(lang, "E-mailadres bevestigd", "Email verified", "Почта подтверждена")}
+              </p>}
               {isCompany && (
                 <p className="text-xs text-slate-400 dark:text-slate-500">
                   {t.company.btw}: {currentUser.btw} · {t.company.kvk}: {currentUser.kvk}
@@ -294,14 +269,14 @@ export default function AccountPage() {
               </div>
             </div>
             {verifyResent ? (
-              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                <FaCircleCheck /> {t.email.resendSent}
+              <span role="status" className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                <FaCircleCheck aria-hidden="true" /> {t.email.resendSent}
               </span>
             ) : (
               <div className="flex flex-col items-end gap-1">
                 {verifyError && (
                   <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">
-                    {lang === "nl" ? "E-mail versturen mislukt. Probeer het opnieuw." : "Could not send the email. Please try again."}
+                    {pick3(lang, "E-mail versturen mislukt. Probeer het opnieuw.", "Could not send the email. Please try again.", "Не удалось отправить письмо. Повторите попытку.")}
                   </p>
                 )}
                 <button
@@ -309,13 +284,15 @@ export default function AccountPage() {
                   disabled={verifySending}
                   className="rounded-full border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50 dark:bg-white/5 dark:text-amber-300 dark:hover:bg-white/10"
                 >
-                  {verifySending ? (lang === "nl" ? "Versturen..." : "Sending...") : t.email.resend}
+                  {verifySending ? pick3(lang, "Versturen…", "Sending…", "Отправляем…") : t.email.resend}
                 </button>
               </div>
             )}
           </div>
         )}
 
+        <Visits user={currentUser} key={`visits-${currentUser.id}`} />
+        <OrderHistory userId={currentUser.id} key={`orders-${currentUser.id}`} />
         <div data-account-metrics className="stagger-rise mt-8 grid gap-4 sm:grid-cols-3">
           <div className="premium-panel magnetic-card lux-sweep rounded-3xl p-5">
             <FaReceipt className="text-xl text-emerald-600 dark:text-emerald-400" />
@@ -414,12 +391,13 @@ export default function AccountPage() {
               <div>
                 <p className="text-sm font-black text-slate-900 dark:text-white">{t.vip.haveCard}</p>
                 <p className="mt-0.5 max-w-md text-xs text-slate-600 dark:text-slate-400">{t.vip.haveCardDesc}</p>
+                <p className={dashboard.detail} id="vip-file-info">JPG, PNG, WebP · {pick3(lang, "tot 5 MB", "up to 5 MB", "до 5 МБ")}</p>
               </div>
               <button
-                onClick={() => vipCardRef.current?.click()}
+                aria-describedby="vip-file-info" disabled={vipBusy} aria-busy={vipBusy} onClick={() => vipCardRef.current?.click()}
                 className="inline-flex items-center gap-2 rounded-full border border-amber-400 bg-white px-5 py-2.5 text-sm font-bold text-amber-700 transition hover:bg-amber-50 dark:bg-white/5 dark:text-amber-300 dark:hover:bg-white/10"
               >
-                <FaCloudArrowUp /> {t.vip.uploadCard}
+                <FaCloudArrowUp aria-hidden="true" /> {t.vip.uploadCard}
               </button>
               <input ref={vipCardRef} type="file" accept="image/jpeg,image/png,image/webp" disabled={vipBusy} className="hidden" onChange={(e) => onVipCardFile(e.target.files?.[0])} />
             </div>
@@ -431,163 +409,9 @@ export default function AccountPage() {
           <p className="mt-1 text-sm leading-7 text-slate-600 dark:text-slate-400">{t.auth.loyaltyExplain}</p>
         </div>
 
-        <div className="premium-panel lux-sweep mt-4 rounded-3xl p-5">
-          <h2 id="account-orders" tabIndex={-1} className="text-lg font-black text-slate-900 dark:text-white">{t.admin.recentOrders}</h2>
-          {myOrders.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.admin.noOrders}</p>
-          ) : (
-            <>
-            <ul id="account-order-list" className="mt-3 space-y-2">
-              {(showAllOrders ? myOrders : myOrders.slice(0, 8)).map((o) => {
-                const existing = reviews.find((r) => r.orderId === o.id);
-                return (
-                  <li key={o.id} className="magnetic-card rounded-2xl border border-emerald-500/10 bg-white/65 px-4 py-3 backdrop-blur dark:border-white/5 dark:bg-white/5">
-                    <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="flex flex-col text-slate-600 dark:text-slate-300">
-                        <span className="font-black text-slate-900 dark:text-white">{formatOrderNumber(o.orderNumber)}</span>
-                        <span className="text-xs">
-                          {new Date(o.createdAt).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB")} · {o.items.reduce((s, i) => s + i.qty, 0)} {t.common.items}
-                        </span>
-                      </span>
-                      <span className="font-bold text-slate-900 dark:text-white">{formatEuro(o.total, lang)}</span>
-                    </div>
-
-                    <span
-                      className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                        o.fulfillment === "pickup"
-                          ? "bg-amber-400/15 text-amber-700 dark:text-amber-300"
-                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      }`}
-                    >
-                      {o.fulfillment === "pickup" ? "🛍️ " : "🚚 "}
-                      {o.fulfillment === "pickup" ? t.order.methodPickup : t.order.methodDelivery}
-                    </span>
-
-                    <OrderTotals order={o} />
-
-                    {/* Live order status tracker */}
-                    <div className="mt-3 rounded-xl bg-white p-3 dark:bg-white/5">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t.fulfillment.trackOrder}</p>
-                        {o.paid ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            <FaCircleCheck /> {t.fulfillment.paid}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                            <FaMoneyBillWave /> {paymentLabel(o)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-3 flex items-center">
-                        {ORDER_STATUS_FLOW.map((s, i) => {
-                          const StepIcon = statusIcons[s];
-                          const currentStep = ORDER_STATUS_FLOW.indexOf(o.status);
-                          const reached = i <= currentStep;
-                          return (
-                            <div key={s} className="flex flex-1 items-center last:flex-none">
-                              <div className="flex flex-col items-center">
-                                <span
-                                  className={`grid h-8 w-8 place-items-center rounded-full text-xs transition ${
-                                    reached
-                                      ? "bg-emerald-600 text-white"
-                                      : "bg-slate-200 text-slate-400 dark:bg-white/10 dark:text-slate-500"
-                                  } ${i === currentStep && o.status !== "delivered" ? "ring-4 ring-emerald-500/20" : ""}`}
-                                >
-                                  <StepIcon />
-                                </span>
-                                <span
-                                  className={`mt-1 hidden text-[10px] font-semibold sm:block ${
-                                    reached ? "text-emerald-700 dark:text-emerald-300" : "text-slate-400"
-                                  }`}
-                                >
-                                  {statusLabel(s)}
-                                </span>
-                              </div>
-                              {i < ORDER_STATUS_FLOW.length - 1 && (
-                                <div
-                                  className={`mx-1 h-0.5 flex-1 rounded-full transition ${
-                                    i < currentStep ? "bg-emerald-600" : "bg-slate-200 dark:bg-white/10"
-                                  }`}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <p className="mt-2 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300 sm:hidden">
-                        {statusLabel(o.status)}
-                      </p>
-                    </div>
-
-                    {o.schedule && (
-                      <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
-                        📅{" "}
-                        {o.schedule.type === "workdays"
-                          ? `${t.schedule.everyWorkday} ${o.schedule.time}`
-                          : `${t.schedule.scheduledFor} ${o.schedule.date} ${o.schedule.time}`}
-                      </p>
-                    )}
-
-                    {existing ? (
-                      <div className="mt-2 rounded-xl bg-white p-3 dark:bg-white/5">
-                        <div className="flex items-center gap-2">
-                          <span className="flex text-amber-400">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <FaStar key={s} className={s <= existing.rating ? "" : "opacity-25"} />
-                            ))}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.reviews.reviewed}</span>
-                        </div>
-                        {existing.text && (
-                          <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">{existing.text}</p>
-                        )}
-                      </div>
-                    ) : reviewingId === o.id ? (
-                      <div className="mt-3 space-y-2">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.reviews.yourRating}</p>
-                        <div className="flex gap-1">
-                          {[1, 2, 3, 4, 5].map((s) => (
-                            <button
-                              key={s}
-                              onClick={() => setRating(s)} aria-pressed={rating === s}
-                              className={`text-2xl transition hover:scale-110 ${s <= rating ? "text-amber-400" : "text-slate-300 dark:text-slate-600"}`}
-                              aria-label={`${s}/5`}
-                            >
-                              <FaStar />
-                            </button>
-                          ))}
-                        </div>
-                        <textarea maxLength={500} aria-label={lang === "nl" ? "Je ervaring" : "Your experience"}
-                          value={reviewText}
-                          onChange={(e) => setReviewText(e.target.value)}
-                          placeholder={t.reviews.placeholder}
-                          rows={3}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                        />
-                        <button
-                          type="button" onClick={() => void sendReview(o.id)} disabled={reviewBusy} aria-busy={reviewBusy}
-                          className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
-                        >
-                          {t.reviews.submit}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => { setReviewingId(o.id); setActionError(""); setRating(5); setReviewText(""); }}
-                        className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-400/20 dark:text-amber-300"
-                      >
-                        <FaStar /> {t.reviews.leaveReview}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {myOrders.length > 8 && <button type="button" className="mt-4 rounded-full border border-emerald-500/30 px-5 py-3 text-sm font-semibold" aria-controls="account-order-list" aria-expanded={showAllOrders} onClick={() => setShowAllOrders(value => !value)}>{showAllOrders ? (lang === "nl" ? "Minder tonen" : "Show fewer") : (lang === "nl" ? `Toon nog ${myOrders.length - 8} bestellingen` : `Show ${myOrders.length - 8} more orders`)}</button>}
-            </>
-          )}
-        </div>
+        <a className={dashboard.back} href="#account-overview">
+          {pick3(lang, "Terug naar overzicht", "Back to overview", "Вернуться к обзору")} ↑
+        </a>
       </div>
     );
   }

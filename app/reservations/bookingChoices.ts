@@ -1,5 +1,5 @@
 import { CLOSED_DAY, OPEN_FROM_MIN, OPEN_UNTIL_MIN } from "../lib/openingHours";
-import { isChristmasDate } from "../lib/christmas";
+import { CHRISTMAS_MAX_GUESTS, isChristmasDate } from "../lib/christmas";
 import { pick3, type SiteLocale } from "../lib/locale";
 
 const slots: string[] = [];
@@ -52,10 +52,34 @@ export function guestCount(lang: SiteLocale, count: number) {
   return `${count} ${noun}`;
 }
 
-/** Only accept the single small integer used by the home-page party selector. */
+
+/** Dates on the home planner describe the published schedule, never inventory. */
+export function dinnerWeek(local: string) {
+  const start = new Date(local.slice(0, 10) + "T12:00:00Z");
+  if (!Number.isFinite(start.getTime())) return [];
+  return Array.from({ length: 7 }, (_, index) => {
+    const current = new Date(start.getTime() + index * 86400000);
+    const date = current.toISOString().slice(0, 10);
+    const times = arrivalTimes(date, local);
+    return { date, times, closed: isClosed(date), festive: isChristmasDate(date) };
+  });
+}
+
+/** Accept only current planner links. Old links must never be reassigned to another day. */
+export function initialVisit(params: URLSearchParams, local: string) {
+  const values = params.getAll("visit");
+  if (params.has("kerst") || values.length !== 1) return null;
+  const day = dinnerWeek(local).find(item => item.date === values[0]);
+  return day && day.times.length && !day.festive ? day.date : null;
+}
+
+/** Only a single matching dinner date supports the larger online Christmas party. */
 export function initialPartySize(params: URLSearchParams) {
   const values = params.getAll("guests");
-  return values.length === 1 && /^[1-8]$/.test(values[0]) ? Number(values[0]) : null;
+  const dates = params.getAll("kerst");
+  if (values.length !== 1 || !/^[1-9]\d?$/.test(values[0])) return null;
+  const max = dates.length === 1 && isChristmasDate(dates[0]) ? CHRISTMAS_MAX_GUESTS : 8;
+  return Number(values[0]) <= max ? Number(values[0]) : null;
 }
 
 export function contactIssues(lang: SiteLocale, name: string, phone: string, email: string, online: boolean) {

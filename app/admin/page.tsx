@@ -1,8 +1,6 @@
 "use client";
 import workspace from "../components/Workspace.module.css";
-import { CHRISTMAS_DATES, CHRISTMAS_DRINK } from "../lib/christmas";
-import { AdminChristmas } from "./AdminChristmas";
-import { christmasPackage, filterReservations, shiftReservationMonth, type ReservationFilter } from "./adminReservations";
+import { ServiceDesk } from "./ServiceDesk";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
 import { OrderTotals } from "../components/OrderTotals";
@@ -11,7 +9,7 @@ import { OrderTotals } from "../components/OrderTotals";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { FaBagShopping, FaBoxOpen, FaBuilding, FaCalendarCheck, FaChevronDown, FaClock, FaCrown, FaEnvelope, FaFileInvoice, FaLocationDot, FaLock, FaMagnifyingGlass, FaMoneyBillWave, FaNoteSticky, FaPhone, FaReceipt, FaCircleCheck, FaCircleExclamation, FaShareNodes, FaSpinner, FaStore, FaTrash, FaTruck, FaUser, FaUserGroup, FaUtensils, FaXmark } from "react-icons/fa6";
+import { FaBagShopping, FaBoxOpen, FaBuilding, FaChevronDown, FaClock, FaCrown, FaEnvelope, FaFileInvoice, FaLocationDot, FaLock, FaMagnifyingGlass, FaMoneyBillWave, FaNoteSticky, FaPhone, FaReceipt, FaCircleCheck, FaCircleExclamation, FaShareNodes, FaSpinner, FaStore, FaTrash, FaTruck, FaUser, FaUtensils, FaXmark } from "react-icons/fa6";
 import { useLang, useStore } from "../providers";
 import { formatOrderNumber, ORDER_STATUS_FLOW } from "../lib/data";
 import { SOCIAL_PLATFORMS } from "../components/socialIcons";
@@ -38,7 +36,7 @@ const ADMIN_INITIAL_NOW = Date.now();
 
 export default function AdminPage() {
   const { t, lang } = useLang();
-  const { currentUser, orders, users, brands, updateOrderStatus, setOrderPaid, setInvoiceSent, deleteOrder, vipRequests, vipPurchases, approveVipRequest, rejectVipRequest, socialLinks, updateSocialLink, reservations, restaurantStatus, updateRestaurantOpenOverride, setReservationStatus, cancelReservation, deleteReservation, recentVisitors, hydrated } = useStore();
+  const { currentUser, orders, users, brands, updateOrderStatus, setOrderPaid, setInvoiceSent, deleteOrder, vipRequests, vipPurchases, approveVipRequest, rejectVipRequest, socialLinks, updateSocialLink, restaurantStatus, updateRestaurantOpenOverride, recentVisitors, hydrated } = useStore();
   const [now, setNow] = useState(ADMIN_INITIAL_NOW);
   useEffect(() => { if (window.location.hash === "#workspace-products") window.location.replace("/admin/products"); }, []);
   const [restaurantStatusSaving, setRestaurantStatusSaving] = useState<RestaurantOpenOverride | null>(null);
@@ -72,32 +70,9 @@ export default function AdminPage() {
     }
   };
 
-  const today = amsterdamDateKey(now);
-  const [resFilter, setResFilter] = useState<ReservationFilter>("upcoming");
-  const [resView, setResView] = useState<"list" | "calendar">("list");
-  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
-  const christmasFilter = typeof resFilter === "object" ? resFilter : null;
-  const chooseFilter = (filter: ReservationFilter) => {
-    setResFilter(filter);
-    if (typeof filter === "object") {
-      setCalendarMonth((filter.day ?? CHRISTMAS_DATES[0]).slice(0, 7));
-      setResView("list");
-    } else if (filter === "upcoming") {
-      setCalendarMonth(today.slice(0, 7));
-    }
-  };
-  const visibleReservations = useMemo(() => filterReservations(reservations, resFilter, today), [reservations, resFilter, today]);
-  const calendarReservations = useMemo(() => visibleReservations.filter(row => row.date.startsWith(calendarMonth))
-    .sort((a, b) => a.time.localeCompare(b.time)), [calendarMonth, visibleReservations]);
-  const calendarDays = useMemo(() => Array.from({ length: new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate() }, (_, index) => {
-    const date = `${calendarMonth}-${String(index + 1).padStart(2, "0")}`;
-    return { date, reservations: calendarReservations.filter((reservation) => reservation.date === date) };
-  }), [calendarMonth, calendarReservations]);
-
   // Social links panel is collapsed by default to save space in the admin panel.
   const [socialDrafts, setSocialDrafts] = useState<Record<string, string>>({});
   const [socialSavedFor, setSocialSavedFor] = useState<string | null>(null);
-  const lastSeenSiteLabel = (site?: string): string | null => site ? ({ eattogo: "Eat to go", themaison: "The Maison", tandoor: "Shah Restaurant" }[site] ?? site) : null;
   const [socialOpen, setSocialOpen] = useState(false);
   const socialUrl = (platform: string): string =>
     socialDrafts[platform] ?? socialLinks.find((l) => l.platform === platform)?.url ?? "";
@@ -698,180 +673,7 @@ export default function AdminPage() {
         </div>
       </div>
 
-      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <FaCalendarCheck />
-          </span>
-          <div className="flex-[1_1_190px]">
-            <h2 id="workspace-reservations" tabIndex={-1} className="text-lg font-black text-slate-900 dark:text-white">{t.admin.reservationsTitle}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t.admin.reservationsSub}</p>
-          </div>
-          <div className={adminStyles.filterTabs}>
-            <button type="button" className={adminStyles.button} aria-pressed={resFilter === "upcoming"} onClick={() => chooseFilter("upcoming")}>
-              {t.admin.resUpcoming}
-            </button>
-            <button type="button" className={adminStyles.button} aria-pressed={resFilter === "all"} onClick={() => chooseFilter("all")}>
-              {t.admin.resAll}
-            </button>
-            <button type="button" className={adminStyles.button} aria-pressed={!!christmasFilter} onClick={() => chooseFilter({ group: "active" })}>
-              {lang === "nl" ? "Kerst" : "Christmas"} {CHRISTMAS_DATES[0].slice(0, 4)}
-            </button>
-          </div>
-          <div className={adminStyles.filterTabs}>
-            <button type="button" className={adminStyles.button} aria-pressed={resView === "list"} onClick={() => setResView("list")}>{lang === "nl" ? "Lijst" : "List"}</button>
-            <button type="button" className={adminStyles.button} aria-pressed={resView === "calendar"} onClick={() => setResView("calendar")}>{lang === "nl" ? "Kalender" : "Calendar"}</button>
-          </div>
-        </div>
-
-        {(christmasFilter || today <= CHRISTMAS_DATES[CHRISTMAS_DATES.length - 1]) && (
-          <AdminChristmas today={today} filter={christmasFilter} onSelect={chooseFilter} />
-        )}
-        {christmasFilter && <p role="status" className={adminStyles.resultHeading}>
-          {lang === "nl" ? "Gevonden reserveringen" : "Matching bookings"} {visibleReservations.length}
-          {" · "}{lang === "nl" ? "Gasten" : "Guests"} {visibleReservations.reduce((sum, row) => sum + row.guests, 0)}
-        </p>}
-
-        {resView === "calendar" ? (
-          <div className="mt-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <button type="button" className={adminStyles.button} aria-label={lang === "nl" ? "Vorige maand" : "Previous month"}
-                disabled={!!christmasFilter || (resFilter === "upcoming" && calendarMonth <= today.slice(0, 7))}
-                onClick={() => setCalendarMonth(month => shiftReservationMonth(month, -1))}>←</button>
-              <p className="text-sm font-black text-slate-900 dark:text-white">{new Date(calendarMonth + "-01T00:00:00Z").toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
-              <button type="button" className={adminStyles.button} aria-label={lang === "nl" ? "Volgende maand" : "Next month"}
-                disabled={!!christmasFilter} onClick={() => setCalendarMonth(month => shiftReservationMonth(month, 1))}>→</button>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {calendarDays.map(day => (
-                <div key={day.date} className={`min-h-24 rounded-xl border p-2 ${day.reservations.length ? "border-emerald-300 bg-emerald-50/50 dark:border-emerald-400/30 dark:bg-emerald-500/5" : "border-slate-100 bg-slate-50/50 dark:border-white/5 dark:bg-white/5"}`}>
-                  <p className="text-xs font-black text-slate-500">{Number(day.date.slice(-2))}</p>
-                  <div className="mt-1 space-y-1">
-                    {day.reservations.slice(0, 3).map(row => <p key={row.id} className="truncate rounded bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">{row.time} · {row.guestName} ({row.guests})</p>)}
-                    {day.reservations.length > 3 && <p className="text-[10px] font-bold text-emerald-600">+{day.reservations.length - 3} {lang === "nl" ? "meer" : "more"}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : visibleReservations.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{t.admin.noReservationsAdmin}</p>
-        ) : (
-          <ul className="mt-5 grid max-h-[34rem] gap-3 overflow-y-auto pr-1 lg:grid-cols-2">
-            {visibleReservations.map((r) => {
-              const option = christmasPackage(r);
-              const occasion = option === "online"
-                ? (lang === "nl" ? "Online vooruitbetaald" : "Prepaid online") + " · " + CHRISTMAS_DRINK
-                : option === "later"
-                  ? (lang === "nl" ? "Betalen in het restaurant · exclusief drankjes" : "Pay at restaurant · drinks excluded")
-                  : r.occasion;
-              const badge =
-                r.status === "confirmed"
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : r.status === "arrived"
-                    ? "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                    : r.status === "no_show"
-                      ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
-                  : r.status === "pending"
-                    ? "border-amber-400/50 bg-amber-400/10 text-amber-600 dark:text-amber-300"
-                    : "border-slate-300/60 bg-slate-400/10 text-slate-500 dark:text-slate-400";
-              const statusLabel =
-                r.status === "pending"
-                  ? t.reservations.statusPending
-                  : r.status === "confirmed"
-                    ? t.reservations.statusConfirmed
-                    : r.status === "arrived"
-                      ? t.admin.resArrivedStatus
-                      : r.status === "no_show"
-                        ? t.admin.resNoShowStatus
-                    : r.status === "declined"
-                      ? t.reservations.statusDeclined
-                      : t.reservations.statusCancelled;
-              const reservationSite = lastSeenSiteLabel(r.site) ?? r.site;
-              return (
-                <li key={r.id} className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-black text-slate-900 dark:text-white">
-                      RSV-{r.reservationNumber} ·{" "}
-                      {new Date(`${r.date}T00:00:00`).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                      })}{" "}
-                      · {r.time}
-                    </p>
-                    <span className={`rounded-full border px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${badge}`}>
-                      {statusLabel}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5"><FaStore className="text-emerald-500" /> {reservationSite}</span>
-                    <span className="inline-flex items-center gap-1.5"><FaUser className="text-emerald-500" /> {r.guestName}</span>
-                    <span className="inline-flex items-center gap-1.5"><FaUserGroup className="text-emerald-500" /> {r.guests}</span>
-                    <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1.5 hover:text-emerald-600"><FaPhone className="text-emerald-500" /> {r.phone}</a>
-                    {r.email && <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1.5 hover:text-emerald-600"><FaEnvelope className="text-emerald-500" /> {r.email}</a>}
-                  </div>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[0.7rem] text-slate-400 dark:text-slate-500">
-                    <FaClock className="text-slate-400 dark:text-slate-500" />
-                    {t.admin.bookedOn}:{" "}
-                    {new Date(r.createdAt).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}{" "}
-                    · {new Date(r.createdAt).toLocaleTimeString(lang === "nl" ? "nl-NL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                  {(occasion || r.note) && (
-                    <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-white/5 dark:text-slate-300">
-                      {occasion && <span className="font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{occasion}</span>}
-                      {occasion && r.note && " · "}
-                      {r.note}
-                    </p>
-                  )}
-                  {(r.status === "pending" || r.status === "confirmed" || r.status === "arrived" || r.status === "no_show") && (
-                    <div className="mt-3 flex gap-2">
-                      {r.status === "pending" && (
-                        <>
-                          <button
-                            onClick={() => setReservationStatus(r.id, "confirm")}
-                            className="flex-1 rounded-full bg-emerald-600 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
-                          >
-                            {t.admin.resConfirm}
-                          </button>
-                          <button
-                            onClick={() => setReservationStatus(r.id, "decline")}
-                            className="flex-1 rounded-full border border-slate-200 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
-                          >
-                            {t.admin.resDecline}
-                          </button>
-                        </>
-                      )}
-                      {r.status === "confirmed" && (
-                        <>
-                          <button onClick={() => setReservationStatus(r.id, "arrived")} className="flex-1 rounded-full bg-sky-600 py-2 text-xs font-bold text-white transition hover:bg-sky-500">{t.admin.resArrived}</button>
-                          <button onClick={() => setReservationStatus(r.id, "no_show")} className="flex-1 rounded-full border border-red-300/60 py-2 text-xs font-bold text-red-500 transition hover:bg-red-500/10 dark:border-red-400/30">{t.admin.resNoShow}</button>
-                          <button onClick={() => cancelReservation(r.id)} className="flex-1 rounded-full border border-slate-300 py-2 text-xs font-bold text-slate-500 transition hover:bg-slate-100 dark:border-white/20">{t.admin.resCancelAdmin}</button>
-                        </>
-                      )}
-                      {r.status === "no_show" && <button onClick={() => setReservationStatus(r.id, "confirm")} className="flex-1 rounded-full border border-emerald-300 py-2 text-xs font-bold text-emerald-600 transition hover:bg-emerald-50 dark:border-emerald-400/30">{t.admin.resConfirm}</button>}
-                    </div>
-                  )}
-                  <div className="mt-3 flex justify-end border-t border-slate-100 pt-3 dark:border-white/10">
-                    <button
-                      onClick={() => {
-                        if (window.confirm(t.admin.resDeleteConfirm)) deleteReservation(r.id);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-red-500 transition hover:bg-red-500/10"
-                    >
-                      <FaTrash className="text-[0.7rem]" /> {t.admin.resDelete}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+      <ServiceDesk now={now} />
 
 
       {/* Social media links (collapsible) */}

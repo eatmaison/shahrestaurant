@@ -1,0 +1,85 @@
+.panel {
+  container-type: inline-size;
+  color: var(--shah-ink);
+  background: linear-gradient(128deg, var(--shah-soft), transparent 80%), var(--shah-surface);
+  border: 1px solid var(--shah-line);
+  box-shadow: var(--shah-shadow), inset 0 1px 0 var(--shah-edge);
+  border-radius: 12px;
+  padding: clamp(14px, 2.5vw, 30px);
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.panel :is(div, label, button, select, dl, p, a, ol, li) { min-width: 0; }
+.panel p, .panel ul, .method, .split { font-size: 13px; color: var(--shah-muted); line-height: 1.6; }
+.panel p + p { margin-top: 8px; }
+.panel p.eyebrow { color: var(--shah-gold); font-size: 11px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 5px; }
+.panel h3 { font: 600 clamp(28px,3vw,38px)/1.1 var(--font-cormorant), Georgia, serif; }
+.panel h4 { font-family: inherit; font-size: 17px; line-height: 1.25; font-weight: 600; margin-bottom: 6px; }
+.block { border-top: 1px solid var(--shah-line); padding-top: 20px; margin-top: 18px; }
+.top, .line, .split, .audit > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.top { margin-bottom: 12px; }
+.panel .action, .panel .textAction, .list a, .method summary {
+  display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; font-size: 13px;
+  background: transparent; padding: 6px 0; color: var(--shah-gold); border: 0; max-width: 100%; text-align: left;
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px;
+}
+.panel .action { padding: 10px 15px; border-radius: 6px; background: var(--shah-brand-gold); color: var(--shah-brand-teal); text-decoration: none; box-shadow: 0 3px 0 #89601e, inset 0 1px 0 #ffffff60; }
+.panel .action:hover { background: #edc581; }
+.panel .action:active { box-shadow: inset 0 1px 3px #60390044; }
+.panel .textAction:hover, .list a:hover { color: var(--shah-ink); }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); margin: 18px 0; gap: 10px; }
+.cards > div { padding: 14px; border-radius: 7px; border: 1px solid var(--shah-line); background: var(--shah-surface); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.cards > div:nth-child(3) { border-color: var(--shah-gold); }
+.cards dt { font-size: 12px; color: var(--shah-muted); }
+.cards dd { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: clamp(23px,2.4vw,31px); font-weight: 500; line-height: 1.2; align-items: baseline; margin: 0; }
+.cards small { font-size: 12px; color: var(--shah-gold); }
+.note { padding: 14px; background: var(--shah-page); border-left: 2px solid var(--shah-gold); border-radius: 4px; margin-top: 10px; }
+.controls, .columns { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin: 16px 0; }
+.controls label { display: grid; gap: 5px; font-size: 12px; color: var(--shah-muted); align-content: end; }
+.controls select { width: 100%; padding: 8px; color: var(--shah-ink); background: var(--shah-page); border-radius: 6px; border: 1px solid var(--shah-line); font-size: 14px; min-height: 46px; }
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(72px,1fr); gap: 6px; margin: 10px -5px 0; padding: 6px; overflow-x: auto; scrollbar-width: thin; }
+.days button { display: grid; gap: 3px; justify-items: center; padding: 6px 2px; background: var(--shah-surface); color: var(--shah-ink); border: 1px solid var(--shah-line); cursor: pointer; border-radius: 5px; font-size: 13px; }
+.days i { display: block; position: relative; width: min(45%, 38px); height: 65px; border-bottom: 1px solid var(--shah-line); }
+.days b, .days em { display: block; position: absolute; inset: auto 0 0; background: var(--shah-muted); border-radius: 2px 2px 0 0; }
+.days em { background: var(--shah-gold); }
+.days small { color: var(--shah-gold); font-size: 11px; }
+.days button:hover, .days button[aria-pressed="true"] { border-color: var(--shah-gold); }
+.days button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--shah-gold); }
+.list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; list-style: none; padding: 0; margin: 14px 0; }
+.list li { padding: 10px 14px 14px; background: var(--shah-surface); border: 1px solid var(--shah-line); border-radius: 6px; font-size: 14px; }
+.list .line { min-height: 44px; }
+.list a { display: block; line-height: 1.5; padding-top: 12px; }
+.bar { height: 5px; overflow: hidden; border-radius: 5px; background: var(--shah-line); margin: 6px 0 12px; }
+.bar i { display: block; height: 100%; background: var(--shah-gold); }
+.split { justify-content: flex-start; font-size: 12px; gap: 5px 14px; }
+.split b, .audit dd { color: var(--shah-ink); font-weight: 600; }
+.columns { gap: 26px; align-items: start; }
+.columns .note { margin: 0; }
+.columns ul { padding-left: 18px; margin: 8px 0 0; list-style: disc; }
+.columns li + li { margin-top: 8px; }
+.audit { margin: 0 0 12px; }
+.audit > div { border-bottom: 1px solid var(--shah-line); padding: 6px 0; font-size: 13px; color: var(--shah-muted); }
+.method summary { display: list-item; padding: 12px 0; }
+@container (max-width: 770px) {
+  .cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .cards > div:first-child { grid-column: 1/-1; flex-direction: row; align-items: center; }
+  .list { grid-template-columns: minmax(0,1fr); }
+  .controls select { font-size: 16px; }
+}
+@container (max-width: 370px) {
+  .cards > div { padding: 10px; }
+  .cards { gap: 6px; }
+  .columns { gap: 12px; }
+  .line { gap: 4px; }
+}
+@media (forced-colors: active) {
+  .days b, .bar i { background: CanvasText; forced-color-adjust: none; }
+  .days em { background: Highlight; forced-color-adjust: none; }
+  .days button[aria-pressed="true"] { border: 2px solid Highlight; }
+}
+
+.applied { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.applied button { display: inline-flex; gap: 14px; align-items: center; min-height: 44px; color: var(--shah-ink); background: var(--shah-page); border: 1px solid var(--shah-line); border-radius: 6px; font-size: 13px; padding: 6px 12px; }
+.applied button:hover { border-color: var(--shah-gold); }
+.applied button span { color: var(--shah-gold); font-size: 17px; }

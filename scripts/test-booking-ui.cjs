@@ -23,9 +23,21 @@ const choices = load("reservations/bookingChoices.ts", {
 });
 const { arrivalTimes, regularDates, quickTimes, initialPartySize, guestCount, contactIssues } = choices;
 
-test("Party links allow exactly one digit from 1 through 8", () => {
+test("Christmas party links carry the published party limit only with one explicit dinner date", () => {
+  for (const day of christmas.CHRISTMAS_DATES) {
+    for (let n = 1; n <= christmas.CHRISTMAS_MAX_GUESTS; n++) {
+      assert.equal(initialPartySize(new URLSearchParams("kerst=" + day + "&guests=" + n)), n);
+    }
+    for (const query of ["guests=21", "guests=09", "guests=20&guests=2", "guests=10&kerst=" + day]) {
+      assert.equal(initialPartySize(new URLSearchParams("kerst=" + day + "&" + query)), null);
+    }
+  }
+  assert.equal(initialPartySize(new URLSearchParams("kerst=2026-12-26&guests=15")), null);
+});
+
+test("Ordinary table links allow exactly one digit from 1 through 8", () => {
   for (let n = 1; n <= 8; n++) {
-    assert.equal(initialPartySize(new URLSearchParams("kerst=2026-12-25&guests=" + n)), n);
+    assert.equal(initialPartySize(new URLSearchParams("guests=" + n)), n);
   }
   for (const query of ["", "guests=", "guests=0", "guests=1&guests=2", "guests=9", "guests=2.5", "guests=2p", "guests=02", "guests=-4", "guests=+4"]) {
     assert.equal(initialPartySize(new URLSearchParams(query)), null);
@@ -113,5 +125,39 @@ test("Review markup matches the chosen menu, party, amount and unavailability in
     assert.ok(markup({ occasion: "Family" }).includes("Family"));
     assert.ok(markup({}).includes("19:30 · Amsterdam"));
     assert.ok(markup({}).includes(guestCount(lang, 3)));
+  }
+});
+
+test("The dinner week rolls over New Year and only offers future arrivals", () => {
+  const local = "2026-12-30T21:15";
+  const week = choices.dinnerWeek(local);
+  assert.equal(week.length, 7);
+  assert.equal(week[6].date, "2027-01-05");
+  assert.deepEqual(week[0].times, ["21:30"]);
+  assert.deepEqual(week[5].times, []);
+  assert.ok(week[5].closed);
+  assert.deepEqual(choices.dinnerWeek(""), []);
+  assert.deepEqual(choices.dinnerWeek("2026-12-30T21:30")[0].times, []);
+});
+
+test("Planner links reject elapsed dates, repeated values and attempts to bypass the Christmas path", () => {
+  const local = "2026-12-22T21:30";
+  const check = query => choices.initialVisit(new URLSearchParams(query), local);
+  assert.equal(check("visit=2026-12-23&guests=3"), "2026-12-23");
+  assert.equal(check("visit=2026-12-27"), "2026-12-27");
+  for (const date of ["22", "24", "25", "28", "29", "40", "23&visit=2026-12-23", "23&kerst=2026-12-24"]) {
+    assert.equal(check("visit=2026-12-" + date), null);
+  }
+  assert.equal(check("visit=bad-date"), null);
+});
+
+test("The weekly day picker uses civil days through both Amsterdam clock changes", () => {
+  for (const sunday of ["2026-03-29", "2026-10-25"]) {
+    const week = choices.dinnerWeek(sunday + "T02:10");
+    assert.equal(week[0].date, sunday);
+    assert.ok(week[1].closed);
+    assert.equal(new Set(week.map(day => day.date)).size, 7);
+    assert.equal(week[0].times[0], "15:00");
+    assert.equal(week[0].times.at(-1), "21:30");
   }
 });

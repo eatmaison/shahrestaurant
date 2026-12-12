@@ -72,6 +72,10 @@ const hero = load("app/events/EventHero.tsx", {
 const diningImports = { "next/link": { default: NativeLink }, "../lib/locale": locale, "../lib/festive": festive, "../lib/christmas": christmas };
 const dinner = load("app/kerstdiner-amsterdam/ChristmasDinner.tsx", {
   ...diningImports, "../lib/restaurantClock": clock,
+  "./DinnerPlanner": load("app/kerstdiner-amsterdam/DinnerPlanner.tsx", {
+    ...diningImports, "../components/ChristmasDates": load("app/components/ChristmasDates.tsx", diningImports),
+    "../lib/restaurantClock": clock,
+  }),
   "../components/Breadcrumbs": load("app/components/Breadcrumbs.tsx", { ...diningImports, "../lib/seo": site }),
   "../components/ChristmasDates": load("app/components/ChristmasDates.tsx", diningImports),
   "./ChristmasGallery": load("app/kerstdiner-amsterdam/ChristmasGallery.tsx", {
@@ -79,11 +83,16 @@ const dinner = load("app/kerstdiner-amsterdam/ChristmasDinner.tsx", {
   }),
 });
 const navigation = { usePathname: () => pathname, useRouter: () => ({ push: () => {} }) };
+const guestNavigation = load("app/components/guestNavigation.ts", {
+  "../lib/locale": locale, "../lib/christmas": christmas, "../lib/restaurantClock": clock,
+});
 const header = load("app/components/header.tsx", {
+  "./guestNavigation": guestNavigation,
   "./LocaleLink": { default: Link }, "../lib/locale": locale, "./BrandLogo": { BrandLogo: () => null },
   "next/navigation": navigation, "../lib/clientStorage": { writeSessionValue: () => true }, "../providers": providers,
 });
 const footer = load("app/components/footer.tsx", {
+  "./guestNavigation": guestNavigation, "next/navigation": navigation,
   "./LocaleLink": { default: Link }, "./BrandLogo": { BrandLogo: () => null }, "../providers": providers,
   "./socialIcons": { SOCIAL_PLATFORMS: [] }, "../lib/locale": locale,
   "./other-brands": load("app/components/other-brands.tsx", { "./related-sites": load("app/components/related-sites.ts") }),

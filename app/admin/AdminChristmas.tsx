@@ -62,7 +62,7 @@ export function AdminChristmas({ today, filter, onSelect }: Props) {
           const free = availableSeats(snapshot?.data, day);
           return (
             <button type="button" className={styles.evening} key={day} aria-pressed={filter?.day === day}
-              onClick={() => onSelect({ day, group: "active" })}>
+              onClick={() => onSelect({ day, group: filter?.group ?? "active" })}>
               <span className={styles.eveningTitle}>
                 <time dateTime={day}>{new Date(day + "T12:00:00Z").toLocaleDateString(nl ? "nl-NL" : "en-GB", {
                   weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Amsterdam",

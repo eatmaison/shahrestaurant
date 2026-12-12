@@ -34,7 +34,7 @@ import {
 import { useLang, useStore } from "../providers";
 import type { Reservation, ReservationStatus } from "../lib/types";
 import { isPersonalReservation } from "../lib/reservationOwnership";
-import { arrivalTimes, contactIssues, guestCount, initialPartySize, isClosed, quickTimes, regularDates } from "./bookingChoices";
+import { arrivalTimes, contactIssues, guestCount, initialPartySize, initialVisit, isClosed, quickTimes, regularDates } from "./bookingChoices";
 import { BookingReview, focusBookingField } from "./BookingReview";
 import styles from "./reservations.module.css";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
@@ -95,13 +95,15 @@ export default function ReservationsPage() {
   const christmasUpcoming = christmasDates.length > 0;
   const christmasSelected = isChristmasDate(date);
   const [expiredLink, setExpiredLink] = useState(false);
+  const [oldVisit, setOldVisit] = useState(false);
   const dateInput = useRef<HTMLInputElement>(null);
   const christmasLabel = pick3(lang, "Kerst", "Christmas", "Рождество");
   const [christmasSeats, setChristmasSeats] = useState<Record<string, number> | null>(null);
   /** "pay": pay online now, Thali + Christmas Cocktail, confirmed at once. "later": pay in the restaurant, Thali only. */
   const [christmasPlan, setChristmasPlan] = useState<"pay" | "later">("pay");
   function chooseDate(day: string) {
-    if (day === date && !expiredLink) return;
+    if (day === date && !expiredLink && !oldVisit) return;
+    setOldVisit(false);
     setDate(day);
     setTime("");
     setError(null);
@@ -111,8 +113,10 @@ export default function ReservationsPage() {
 
     // Keep an email link in sync when switching languages or refreshing the page.
     const url = new URL(window.location.href);
+    const fromPlanner = url.searchParams.has("visit");
+    url.searchParams.delete("visit");
     if (isChristmasDate(day)) url.searchParams.set("kerst", day);
-    else if (url.searchParams.has("kerst")) url.searchParams.delete("kerst");
+    else if (url.searchParams.has("kerst") || fromPlanner) url.searchParams.delete("kerst");
     else return;
     window.history.replaceState(null, "", url);
   }
@@ -121,6 +125,11 @@ export default function ReservationsPage() {
     const params = new URLSearchParams(window.location.search);
     const party = initialPartySize(params);
     if (party !== null) queueMicrotask(() => { if (!guestEdited.current) setGuests(party); });
+    if (params.has("visit") && !params.has("kerst")) {
+      const proposed = initialVisit(params, amsterdamDateTime());
+      queueMicrotask(() => { if (proposed) setDate(proposed); else setOldVisit(true); });
+      return;
+    }
     const day = params.get("kerst") ?? "";
     if (!isChristmasDate(day)) return;
     // Never silently move a guest from an expired campaign link to the other evening.
@@ -549,6 +558,10 @@ export default function ReservationsPage() {
                       {/* Shown from tablet width up: on a phone it pushed the "Date *" label onto two lines. */}
                       {christmasSelected && <span className="hidden whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white sm:inline-block">{christmasLabel}</span>}
                     </span>
+                    {oldVisit && <span className="mb-2 block text-sm" role="status">{pick3(lang,
+                      "Deze datum is niet meer beschikbaar via deze link. Kies een nieuwe datum.",
+                      "This date link is no longer valid. Choose another date.",
+                      "Ссылка на эту дату устарела. Выберите другую дату.")}</span>}
                     <input
                       id="booking-date"
                       ref={dateInput}
@@ -824,7 +837,7 @@ export default function ReservationsPage() {
           </div>
 
           {/* My reservations */}
-          <div data-personal-reservations aria-busy={!hydrated || catalogStatus === "loading"} className="premium-panel lux-sweep texture-linen rounded-[2rem] p-6 sm:p-7">
+          <div id="my-reservations" tabIndex={-1} data-personal-reservations aria-busy={!hydrated || catalogStatus === "loading"} className="premium-panel lux-sweep texture-linen rounded-[2rem] p-6 sm:p-7">
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">{t.reservations.myReservations}</h2>
             {actionError && !cancelTarget && <p role="alert" className="mt-3 text-sm text-red-600">{actionError}</p>}
             {!hydrated || catalogStatus === "loading" ? (

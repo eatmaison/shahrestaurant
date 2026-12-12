@@ -1,0 +1,113 @@
+.panel, .confirmation {
+  color: var(--shah-ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  font-size: .9rem;
+}
+
+.panel, .form, .confirmation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.panel fieldset, .panel legend { min-width: 0; max-width: 100%; }
+.panel fieldset { margin: 0; padding: 0; }
+.panel legend, .review summary { font-size: .96rem; font-weight: 750; }
+.panel p, .confirmation p, .panel small { font-size: .82rem; line-height: 1.55; color: var(--shah-muted); }
+.panel p:empty { display: none; }
+.panel p svg, .link svg { display: inline-block; vertical-align: middle; color: var(--shah-gold); }
+.panel :is(button,input,textarea,summary), .link { scroll-margin-block: 6rem 3rem; }
+.panel :is(button,input):disabled { opacity: .6; cursor: default; }
+.panel .problem, .confirmation .problem { color: var(--shah-ink); padding: .5rem .65rem; border-inline-start: 3px solid #d45d35; background: #d45d3515; }
+
+.field { margin-block-start: .7rem; }
+.field label { display: block; margin-bottom: .3rem; font-size: .84rem; font-weight: 650; }
+.field :is(input,textarea) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: .65rem .72rem;
+  font: inherit;
+  background: var(--shah-surface);
+  border: 1px solid var(--shah-line);
+  box-shadow: inset 0 2px 6px #0000000c;
+}
+
+.field textarea { resize: vertical; min-height: 5rem; }
+.field :is(input,textarea) + p { margin-block-start: .3rem; }
+.field input[aria-invalid="true"] { border-color: #d45d35; }
+.field input:read-only { color: var(--shah-muted); background: transparent; }
+.field input:is([type="date"],[type="time"]) { appearance: auto; min-height: 46px; }
+.field input:is([type="date"],[type="time"])::-webkit-date-and-time-value { text-align: left; }
+:global(.dark) .field input { color-scheme: dark; }
+.panel .form fieldset, .panel .redeem { padding-block-start: .3rem; }
+
+.options { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .6rem; }
+.options button, .review summary, .receipt, .confirmation {
+  border-radius: .7rem;
+  border: 1px solid var(--shah-line);
+  background: linear-gradient(130deg, #caa95b0c, transparent 70%), var(--shah-surface);
+  box-shadow: inset 0 1px var(--shah-edge), 0 2px var(--shah-line), 0 8px 18px #24180308;
+}
+
+.options button {
+  flex: 1 1 6rem;
+  min-height: 44px;
+  min-width: 0;
+  padding: .55rem;
+  font-weight: 700;
+  font-size: .84rem;
+  white-space: normal;
+  line-height: 1.45;
+}
+
+.options button[aria-pressed="true"] {
+  border-color: var(--shah-gold);
+  box-shadow: inset 0 -3px var(--shah-gold), inset 0 1px var(--shah-edge), 0 5px 16px #281c0d14;
+  background: linear-gradient(140deg, #caa95b30, #caa95b0b), var(--shah-surface);
+}
+
+.method button svg { display: inline-block; margin-inline-end: .12rem; vertical-align: middle; }
+.method button strong { display: block; font-size: .78rem; }
+.method p { margin-top: .35rem; }
+.shipping progress, .redeem input { width: 100%; accent-color: var(--shah-gold); }
+.shipping progress { height: .6rem; }
+.redeem input { display: block; height: 44px; margin-block: .25rem; }
+.row, .receipt dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: .45rem; }
+.row { align-items: center; flex-wrap: wrap; }
+.link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; gap: .45rem;
+  font-size: .84rem; font-weight: 700; color: var(--shah-ink);
+  text-decoration: underline; text-decoration-color: var(--shah-gold); text-underline-offset: .24rem;
+}
+.panel > button.link { justify-self: center; }
+
+.receipt { padding: .9rem; }
+.receipt dl { display: grid; gap: .5rem; font-size: .87rem; }
+.receipt dd, .review li > span { flex-shrink: 0; white-space: nowrap; font-weight: 700; }
+.receipt dl > div:last-child { padding-top: .6rem; border-top: 1px dashed var(--shah-line); font-weight: 800; font-size: 1rem; }
+.receipt p { padding-top: .45rem; }
+.review summary { padding: .7rem; min-height: 44px; cursor: pointer; }
+.review li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .5rem; border-bottom: 1px solid var(--shah-line); padding: .55rem 0; }
+.review li small { grid-column: 1 / -1; display: block; font-size: .83rem; color: var(--shah-muted); }
+.panel .payment { text-align: center; }
+.panel .primary, .confirmation .primary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .7rem; width: 100%;
+  min-height: 50px; border-radius: 2rem; padding: .8rem 1rem; font-size: .94rem;
+  font-weight: 750; white-space: normal; color: white;
+}
+.primary span { white-space: nowrap; }
+.confirmation { padding: 1rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom)); }
+.confirmation header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.confirmation h2 { font-size: 1.4rem; line-height: 1.15; font-weight: 700; }
+.confirmation h3 { font-weight: 750; }
+.confirmation .number { font-size: 1.42rem; letter-spacing: .03em; user-select: all; }
+.confirmation .receipt dl { margin: 0; border: 0; padding: 0; }
+.confirmation .receipt dl > div { gap: .45rem; }
+.confirmation .primary { background: #0d4142; }
+.confirmation :is(button,a):focus-visible, .review summary:focus-visible { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
+@media (forced-colors: active) { .options button[aria-pressed="true"] { outline: 2px solid Highlight; } }

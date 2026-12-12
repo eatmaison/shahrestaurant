@@ -1,0 +1,30 @@
+.panel {
+  isolation: isolate; position: relative; overflow: clip; width: min(1200px, calc(100% - 44px));
+  min-height: 64svh; margin: auto; padding: clamp(42px, 7vw, 110px) 0;
+  display: grid; align-content: center; grid-template-columns: minmax(0, 1fr);
+  color: var(--shah-ink); overflow-wrap: anywhere;
+}
+.panel::after {
+  content: ""; z-index: -1; position: absolute; width: min(38vw, 460px); aspect-ratio: 1;
+  right: 3%; top: 50%; transform: translateY(-50%) perspective(1000px) rotateY(-16deg);
+  border-radius: 50%; border: 1px solid var(--shah-line); opacity: .68;
+  background: url("/brand/shah-mark-gold-v1.svg") no-repeat center / 60%, radial-gradient(circle, #efb75b24, transparent 70%);
+  box-shadow: inset 0 0 0 5px var(--shah-page), inset 0 0 0 6px var(--shah-line), 0 16px 48px #0001;
+}
+.panel h1 { font: 500 clamp(42px, 7vw, 96px)/1.02 var(--font-cormorant), Georgia, serif; margin: 20px 0; max-width: 13ch; text-wrap: balance; }
+.panel p:not(:first-child) { line-height: 1.65; font-size: 1.04rem; color: var(--shah-muted); max-width: min(48ch, 55%); }
+.panel .actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.35rem;
+  margin-top: 2rem; max-width: min(54%, 600px);
+}
+.panel :is(button, a) { min-height: 48px; display: inline-flex; align-items: center; text-underline-offset: .32rem; }
+.panel :is(button, a):focus-visible { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
+.actions > :first-child { color: #04282e; background: linear-gradient(115deg,#f6d692,#d59a43); padding: .5rem 1.3rem; border-radius: 6px; box-shadow: 0 3px #8f662f; font-weight: 600; }
+.actions > :not(:first-child), .contact a { color: var(--shah-gold); text-decoration: underline; }
+.actions button:disabled { opacity: .75; cursor: wait; }
+.contact { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; border-top: 1px solid var(--shah-line); padding-top: 1rem; margin-top: 1.8rem; width: fit-content; }
+@media (max-width: 900px) {
+  .panel p:not(:first-child), .panel .actions { max-width: 100%; }
+  .panel::after { width: 20rem; top: 26%; right: -24%; opacity: .1; }
+  .panel .contact { flex-direction: column; width: 100%; }
+}

@@ -1,12 +1,12 @@
 .gallery { min-width: 0; perspective: 1400px; }
-.heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--shah-gold); margin-bottom: 1.4rem; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--shah-gold); margin-bottom: .95rem; }
 .heading > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stage {
   position: relative; isolation: isolate; aspect-ratio: 3 / 1; background: var(--shah-soft);
   box-shadow: 0 22px 42px -12px #00131699, 0 3px 5px #0003;
 }
 .stage::before { content: ""; position: absolute; z-index: -1; inset: -7px 7px 7px -7px; border: 1px solid var(--shah-gold); opacity: .65; }
-.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: 1.55rem; }
+.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: .5rem; }
 .controls a { display: grid; align-items: center; min-height: 44px; outline: 1px solid var(--shah-line); outline-offset: 2px; background: var(--shah-soft); cursor: pointer; }
 .controls a[aria-current] { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
 .controls a:focus-visible, .controls a:hover { outline: 2px solid var(--shah-ink); outline-offset: 3px; }
@@ -19,4 +19,19 @@
   .stage:is(:hover, :focus-within) { transform: rotateY(0deg) translateZ(10px); }
   .controls a { transition: transform .3s var(--ease-cinema), box-shadow .3s var(--ease-cinema); }
   .controls a:is(:hover, :focus-visible) { transform: translateY(-3px); box-shadow: 0 10px 15px #00131680; }
+}
+.caption { display: grid; align-items: center; grid-template-columns: 46px 1fr 46px; gap: .75rem; min-height: 5.3rem; padding-block: .6rem; }
+.caption a { display: grid; place-items: center; min-height: 46px; border: 1px solid var(--shah-line); border-radius: 50%; font-size: 1.2rem; }
+.caption a:hover { background: var(--shah-soft); border-color: var(--shah-gold); }
+.caption a:nth-child(2) { grid-column: 3; }
+.caption span { grid-area: 1 / 2; font-size: .95rem; line-height: 1.4; color: var(--shah-muted); text-align: center; }
+.caption b { display: inline-block; font-weight: 500; color: var(--shah-gold); margin-right: .4rem; font-variant-numeric: tabular-nums; }
+.example > a, .enlarge { display: inline-flex; gap: .5rem; align-items: center; min-height: 46px; color: var(--shah-gold); text-decoration: underline; text-underline-offset: .3em; font-weight: 500; }
+.example > a:hover, .enlarge:hover { color: var(--shah-ink); }
+.example figure { margin-top: .5rem; }
+.example figcaption { margin-top: .65rem; font-size: .95rem; color: var(--shah-muted); }
+@media (max-width: 520px) {
+  .caption { gap: .5rem; min-height: 7rem; }
+  .heading { flex-wrap: wrap; gap: .25rem .75rem; }
+  .heading > :last-child { white-space: normal; }
 }

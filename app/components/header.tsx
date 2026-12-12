@@ -1,29 +1,17 @@
 "use client";
 
 import Link from "./LocaleLink";
-import { pick3 } from "../lib/locale";
-import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, switchLocalePath } from "../lib/locale";
+import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
-import { usePathname, useRouter } from "next/navigation";
-import { writeSessionValue } from "../lib/clientStorage";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  FaBars,
-  FaCalendarCheck,
-  FaCartShopping,
-  FaChevronDown,
-  FaMoon,
-  FaSun,
-  FaUser,
-  FaXmark,
+  FaBars, FaCalendarCheck, FaCartShopping, FaChevronDown, FaClock, FaLocationDot,
+  FaMoon, FaPhone, FaSun, FaXmark,
 } from "./icons/fa6";
 import { useLang, useStore, useTheme } from "../providers";
+import { activeDestination, DIRECTIONS, focusBookingDate, languageDestination, PHONE, useVisitInfo } from "./guestNavigation";
 import styles from "./header.module.css";
-
-type SubLink = { href: string; label: string };
-type NavLink = { href: string; label: string; children?: SubLink[] };
-
-const languageControlClass = "grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200";
 
 const LANGUAGES = [
   { code: "nl", name: "Nederlands" },
@@ -31,25 +19,88 @@ const LANGUAGES = [
   { code: "ru", name: "Русский" },
 ] as const;
 
-/** Native disclosure with real links: works without JavaScript and announces each language in its own tongue. */
-function LanguageToggle() {
+function plainClick(event: MouseEvent) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+function dismiss(details: HTMLDetailsElement, restore = false) {
+  details.open = false;
+  if (restore) details.querySelector("summary")?.focus({ preventScroll: true });
+}
+
+// Keep native disclosure and Tab behavior. Arrow keys are an optional shortcut.
+function disclosureKeys(event: KeyboardEvent<HTMLDetailsElement>) {
+  const panel = event.currentTarget;
+  if (event.key === "Escape" && panel.open) {
+    event.preventDefault();
+    event.stopPropagation();
+    dismiss(panel, true);
+    return;
+  }
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+  if (!keys.includes(event.key) || (!panel.open && !event.key.startsWith("Arrow"))) return;
+  const items = Array.from(panel.querySelectorAll<HTMLElement>("a,button"));
+  if (!items.length) return;
+  event.preventDefault();
+  panel.open = true;
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  const last = items.length - 1;
+  const next = event.key === "Home" ? 0 : event.key === "End" ? last
+    : event.key === "ArrowUp" ? (index <= 0 ? last : index - 1) : (index + 1) % items.length;
+  items[next].focus();
+}
+
+/** Real hrefs before hydration. Re-read the URL when the guest opens the menu
+ * because dish filters and booking choices can change without navigation. */
+function LanguageToggle({ inline = false }: { inline?: boolean }) {
   const { lang, setLang } = useLang();
   const pathname = usePathname();
-  const current = LANGUAGES.find(language => language.code === lang) ?? LANGUAGES[0];
-  const publicPage = !!getLocalizedRoute(pathname);
-  const label = pick3(lang, "NL: taal kiezen", "EN: choose language", "RU: выбрать язык");
-  return <details className={styles.languageMenu} data-language-toggle-menu>
-    <summary data-language-toggle lang={lang} className={languageControlClass} aria-label={label} title={label}>{current.code.toUpperCase()}</summary>
-    <ul role="list">
-      {LANGUAGES.map(language => <li key={language.code}>
-        {publicPage
-          ? <a data-language-link href={switchLocalePath(pathname, language.code)} hrefLang={HREFLANG[language.code]} lang={language.code} aria-current={language.code === lang ? "true" : undefined} onClick={event => {
-              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault(); setLang(language.code);
-            }}><span>{language.code.toUpperCase()}</span>{language.name}</a>
-          : <button type="button" lang={language.code} aria-pressed={language.code === lang} onClick={event => { setLang(language.code); event.currentTarget.closest("details")?.removeAttribute("open"); }}><span>{language.code.toUpperCase()}</span>{language.name}</button>}
-      </li>)}
-    </ul>
+  const [suffix, setSuffix] = useState("");
+  const label = pick3(lang, "Taal kiezen", "Choose language", "Выбрать язык");
+  const syncLocation = () => setSuffix(window.location.search + window.location.hash);
+  useEffect(() => {
+    if (!inline) return;
+    const sync = () => setSuffix(window.location.search + window.location.hash);
+    queueMicrotask(sync);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, [inline, pathname]);
+  const languages = <ul role="list" aria-label={label}>
+    {LANGUAGES.map(language => {
+      const current = language.code === lang;
+      const { href, fallback } = languageDestination(pathname, language.code, suffix);
+      const text = <><span aria-hidden="true">{language.code.toUpperCase()}</span>{language.name}
+        {fallback && language.code === "ru" && <small>Главная</small>}</>;
+      return <li key={language.code}>
+        {getLocalizedRoute(pathname)
+          ? <a data-language-link href={href} hrefLang={HREFLANG[language.code]} lang={language.code}
+            aria-current={current ? "true" : undefined} onClick={event => {
+              if (!plainClick(event)) return;
+              const panel = event.currentTarget.closest("details");
+              if (panel) dismiss(panel, true);
+              if (fallback) return;
+              event.preventDefault();
+              if (!current) setLang(language.code);
+            }}>{text}</a>
+          : <button type="button" lang={language.code} aria-pressed={current} onClick={event => {
+              const panel = event.currentTarget.closest("details");
+              if (panel) dismiss(panel, true);
+              setLang(language.code);
+            }}>{text}</button>}
+      </li>;
+    })}
+  </ul>;
+  if (inline) return <div className={styles.inlineLanguages}>{languages}</div>;
+  return <details className={styles.languageMenu} data-language-toggle-menu onKeyDown={disclosureKeys}
+    onToggle={event => { if (event.currentTarget.open) syncLocation(); }}>
+    <summary data-language-toggle lang={lang} aria-label={lang.toUpperCase() + " · " + label}
+      title={label}>{lang.toUpperCase()}</summary>
+    {languages}
   </details>;
 }
 
@@ -58,14 +109,19 @@ export function Header() {
   const { lang, t } = useLang();
   const { cart, currentUser } = useStore();
   const pathname = usePathname();
-  const isHome = getPublicRoute(pathname)?.key === "home";
-  const router = useRouter();
+  const page = getPublicRoute(pathname)?.key;
+  const isHome = page === "home";
   const [open, setOpen] = useState(false);
-  const [eventsOpen, setEventsOpen] = useState(false); // mobile submenu
+  const [eventsOpen, setEventsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const visit = useVisitInfo(lang);
   const headerRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const eventsRef = useRef<HTMLButtonElement>(null);
+  const onEvents = !!getLocalizedRoute(pathname)?.key.startsWith("events");
+  const admin = currentUser?.role === "admin";
+  const closeMenu = () => { setOpen(false); setEventsOpen(false); };
 
   useEffect(() => {
     const bar = barRef.current;
@@ -79,16 +135,39 @@ export function Header() {
       window.addEventListener("resize", measure);
       return () => window.removeEventListener("resize", measure);
     }
-    const resizeObserver = new ResizeObserver(measure);
-    resizeObserver.observe(bar);
-    return () => resizeObserver.disconnect();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
-    const closeNavigation = () => { setOpen(false); setEventsOpen(false); };
+    const header = headerRef.current;
+    if (!header) return;
+    const dismissOthers = (target: EventTarget | null) => {
+      for (const panel of header.querySelectorAll<HTMLDetailsElement>("details[open]")) {
+        if (!(target instanceof Node) || !panel.contains(target)) dismiss(panel);
+      }
+    };
+    const closeNavigation = () => { closeMenu(); dismissOthers(null); };
+    const outside = (event: Event) => {
+      dismissOthers(event.target);
+      if (event.target instanceof Node && !header.contains(event.target)) closeMenu();
+    };
+    const breakpoint = window.matchMedia("(min-width: 1280px)");
+    const layoutChange = () => {
+      const hadFocus = header.contains(document.activeElement);
+      closeNavigation();
+      if (hadFocus) header.querySelector<HTMLAnchorElement>("[data-home-link]")?.focus({ preventScroll: true });
+    };
+    breakpoint.addEventListener("change", layoutChange);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("pointerdown", outside);
     window.addEventListener("popstate", closeNavigation);
     window.addEventListener("shah:film-opening", closeNavigation);
     return () => {
+      breakpoint.removeEventListener("change", layoutChange);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("pointerdown", outside);
       window.removeEventListener("popstate", closeNavigation);
       window.removeEventListener("shah:film-opening", closeNavigation);
     };
@@ -96,25 +175,9 @@ export function Header() {
 
   useEffect(() => {
     if (!open) return;
-    headerRef.current?.querySelector<HTMLElement>("#mobile-navigation a")?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        menuToggleRef.current?.focus();
-      }
-    };
-    const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    document.addEventListener("pointerdown", closeOutside);
-    return () => {
-      document.removeEventListener("keydown", closeOnEscape);
-      document.removeEventListener("pointerdown", closeOutside);
-    };
+    headerRef.current?.querySelector<HTMLElement>("#mobile-navigation a")?.focus({ preventScroll: true });
   }, [open]);
 
-  // Elevate the header with a warm shadow once the page is scrolled.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -123,8 +186,12 @@ export function Header() {
   }, []);
 
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
-
-  const eventsChildren: SubLink[] = [
+  const menuLabel = pick3(lang, "Menukaart", "Menu", "Меню");
+  const reserve = pick3(lang, "Reserveer", "Reserve", "Забронировать");
+  const visitLabel = pick3(lang, "Uw bezoek", "Visit", "Как добраться");
+  const cartLabel = cartCount ? `${t.common.yourOrder} · ${cartCount}` :
+    pick3(lang, "Winkelmand leeg · bekijk de menukaart", "Empty cart · browse menu", "Корзина пуста · смотреть меню");
+  const eventsChildren = [
     { href: "/events", label: t.nav.eventsOverview },
     { href: "/events/about", label: t.nav.eventsAbout },
     { href: "/events/gallery", label: t.nav.eventsGallery },
@@ -133,238 +200,144 @@ export function Header() {
     { href: "/events/company-catering", label: t.nav.eventsCompanyCatering },
     { href: "/events/company-lunches", label: t.nav.eventsCompanyLunches },
   ];
-
-  const links: NavLink[] = [
-    { href: "/", label: t.nav.home },
-    { href: "/reservations", label: t.nav.reservations },
-    { href: "/order", label: pick3(lang, "Menukaart", "Menu", "Меню") },
-    ...(currentUser?.role === "admin" ? [
-      { href: "/parties", label: "PARTY / EVENTS" },
-    ] : []),
-    { href: "/events", label: t.nav.events, children: eventsChildren },
+  const privateLinks = [
     { href: "/account", label: t.nav.account },
+    ...(admin ? [{ href: "/parties", label: "Party / Events" }, { href: "/admin", label: t.nav.admin }] : []),
   ];
-  if (currentUser?.role === "admin") links.push({ href: "/admin", label: t.nav.admin });
+  const destination = ({ href, label }: { href: string; label: string }, prefetch = true) => (
+    <Link key={href} href={href} prefetch={prefetch ? undefined : false}
+      aria-current={!href.includes("#") && activeDestination(pathname, href, lang) ? "page" : undefined}
+      hrefLang={lang === "ru" && href.startsWith("/events") ? "en" : undefined}
+      onClick={event => {
+        if (!plainClick(event)) return;
+        closeMenu();
+        const panel = event.currentTarget.closest("details");
+        if (panel) dismiss(panel);
+      }}>{label}</Link>
+  );
 
-  const isActive = (href: string) => {
-    const target = localePath(href, lang);
-    return href === "/" ? pathname === target : pathname.startsWith(target);
+  const bookClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!plainClick(event)) return;
+    closeMenu();
+    if (page !== "reservations") return;
+    focusBookingDate(event);
   };
-
-  const handleCartClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    setOpen(false);
-    if (cartCount <= 0) return;
-
-    const onMenu = pathname === localePath("/order", lang);
-    if (!writeSessionValue("openCartModal", "1") && !onMenu) {
-      event.preventDefault();
-      router.push(localePath("/order", lang) + "?cart=1");
-      return;
-    }
-    if (onMenu) {
-      event.preventDefault();
-      window.dispatchEvent(new Event("open-cart-modal"));
-    }
-  };
+  const topLinks = <>
+    {destination({ href: "/", label: t.nav.home })}
+    {destination({ href: "/order", label: menuLabel })}
+  </>;
+  const eventLinks = eventsChildren.map(link => destination(link, false));
+  const utilityLinks = privateLinks.map(link => destination(link, false));
+  const seasonalLink = visit.dinner && destination({ href: PUBLIC_PATHS.christmas.nl, label: visit.dinner });
+  const actions = <>
+    <a href={PHONE} onClick={closeMenu}><FaPhone aria-hidden="true" />{pick3(lang, "Bel Shah", "Call Shah", "Позвонить")}</a>
+    <a href={DIRECTIONS} onClick={closeMenu} target="_blank" rel="noopener noreferrer" aria-label={pick3(lang, "Route · Google Maps in nieuw tabblad", "Directions · Google Maps in new tab", "Маршрут · Google Карты в новой вкладке")}><FaLocationDot aria-hidden="true" />
+      {pick3(lang, "Route", "Directions", "Маршрут")}<span aria-hidden="true">↗</span></a>
+  </>;
 
   return (
-    <header
-      ref={headerRef}
-      data-site-header
-      className={`${styles.header} sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl transition-shadow duration-300 dark:border-emerald-400/15 dark:bg-[#0c0703]/85 ${
-        scrolled ? "shadow-lg shadow-emerald-900/10 dark:shadow-black/40" : ""
-      }`}
-    >
+    <header ref={headerRef} data-site-header data-scrolled={scrolled} data-admin-links={admin}
+      className={`${styles.header} sticky top-0 z-50`}
+      onKeyDown={event => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        if (eventsOpen && (event.target === eventsRef.current || (event.target as Element).closest("#mobile-events"))) {
+          setEventsOpen(false);
+          eventsRef.current?.focus();
+        } else {
+          closeMenu();
+          menuToggleRef.current?.focus({ preventScroll: true });
+        }
+      }}>
       <a href={isHome ? "#intro" : "#main-content"} data-film-skip={isHome ? "true" : undefined} onClick={() => {
+        closeMenu();
         if (isHome) {
           window.dispatchEvent(new Event("shah:film-skip"));
           document.getElementById("intro")?.focus({ preventScroll: true });
         }
       }} className={styles.skipLink}>{pick3(lang, isHome ? "Film overslaan en naar inhoud" : "Ga naar inhoud", isHome ? "Skip film to content" : "Skip to content", isHome ? "Пропустить фильм и перейти к содержанию" : "Перейти к содержанию")}</a>
       <div ref={barRef} data-site-header-bar className={`${styles.bar} mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8`}>
-        <Link href="/" aria-label="Shah Restaurant · Amsterdam" className={`${styles.brand} group flex items-center gap-3`} onClick={() => { setOpen(false); setEventsOpen(false); }}>
+        <Link data-home-link href="/" aria-label="Shah Restaurant · Amsterdam" className={styles.brand} onClick={closeMenu}>
           <BrandLogo className={styles.brandArtwork} alt="" eager={!isHome || scrolled} />
           <BrandLogo variant="mark" className={styles.brandMark} alt="" eager={!isHome || scrolled} />
           <span className={styles.brandCaption}>Restaurant · Amsterdam</span>
         </Link>
-
-        <nav aria-label={pick3(lang, "Hoofdnavigatie", "Primary navigation", "Основная навигация")} className={`${styles.desktopNav} hidden items-center gap-1 xl:flex`}>
-          {links.map((link) =>
-            link.children ? (
-              <details key={link.href} className={`${styles.dropdown} group relative`} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }}>
-                <summary
-                  className={`underline-grow flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
-                    isActive(link.href)
-                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300"
-                  }`}
-                  data-active={isActive(link.href)}
-                >
-                  {link.label} <FaChevronDown className="text-[0.6rem] transition group-hover:rotate-180" />
-                </summary>
-                <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2">
-                  <div className="min-w-[260px] rounded-2xl border border-emerald-500/20 bg-white p-2 shadow-2xl shadow-emerald-900/10 dark:border-emerald-400/15 dark:bg-[#170d04]">
-                    {link.children.map((c) => {
-                      const active = pathname === c.href;
-                      return (
-                        <Link
-                          key={c.href}
-                          href={c.href}
-                          aria-current={active ? "page" : undefined}
-                          onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
-                          className={`block rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
-                            active
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "text-slate-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300"
-                          }`}
-                        >
-                          {c.label}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              </details>
-            ) : (
-              <Link
-                key={link.href}
-                href={link.href}
-                prefetch={link.href === "/account" || link.href === "/admin" || link.href === "/parties" ? false : undefined}
-                className={`underline-grow rounded-full px-3.5 py-2 text-sm font-semibold transition ${
-                  isActive(link.href)
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300"
-                }`}
-                data-active={isActive(link.href)}
-                aria-current={isActive(link.href) ? "page" : undefined}
-              >
-                {link.label}
-              </Link>
-            )
-          )}
+        <nav aria-label={pick3(lang, "Hoofdnavigatie", "Primary navigation", "Основная навигация")} className={styles.desktopNav}>
+          {topLinks}
+          {seasonalLink}
+          <details className={styles.dropdown} onKeyDown={disclosureKeys}>
+            <summary data-active={onEvents}>{t.nav.events}<FaChevronDown aria-hidden="true" /></summary>
+            <div className={styles.eventLinks}>
+              {lang === "ru" && <span className={styles.languageNote}>На английском языке</span>}
+              {eventLinks}
+            </div>
+          </details>
+          {!admin && destination({ href: "/#visit", label: visitLabel })}
+          {utilityLinks}
         </nav>
 
-        <div className={`${styles.headerActions} flex items-center gap-2`}>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:rotate-12 hover:border-emerald-400/60 hover:text-emerald-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:text-emerald-300"
+        <div className={styles.headerActions}>
+          <div className={styles.languageControl} onFocus={() => { if (open) closeMenu(); }}><LanguageToggle /></div>
+          <button type="button" onClick={toggleTheme}
             aria-label={theme === "light" ? t.common.darkMode : t.common.lightMode}
-            aria-pressed={theme === "dark"}
-            title={theme === "light" ? t.common.darkMode : t.common.lightMode}
-            suppressHydrationWarning
-          >
+            title={theme === "light" ? t.common.darkMode : t.common.lightMode} suppressHydrationWarning>
             <span className="grid place-items-center" suppressHydrationWarning>
-              {theme === "light" ? <FaMoon /> : <FaSun />}
+              {theme === "light" ? <FaMoon aria-hidden="true" /> : <FaSun aria-hidden="true" />}
             </span>
           </button>
-
-          <div className={styles.languageControl}>
-            <LanguageToggle />
-          </div>
-
-          <Link
-            href="/order"
-            onClick={handleCartClick}
-            className="relative grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:text-emerald-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:text-emerald-300"
-            aria-label={t.common.yourOrder}
-            title={t.common.yourOrder}
-          >
-            <FaCartShopping />
-            {cartCount > 0 && (
-              <span
-                key={cartCount}
-                className="animate-pop absolute -right-1 -top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-emerald-500 px-1 text-[0.6rem] font-bold text-white shadow-[0_0_10px_rgba(196,154,58,0.6)]"
-              >
-                {cartCount}
-              </span>
-            )}
+          <Link href={cartCount > 0 ? "/order?cart=1" : "/order"} prefetch={false}
+            onClick={event => {
+              if (!plainClick(event)) return;
+              closeMenu();
+              if (cartCount > 0 && pathname === localePath("/order", lang)) {
+                event.preventDefault();
+                window.dispatchEvent(new Event("open-cart-modal"));
+              }
+            }} aria-label={cartLabel} title={cartLabel} data-header-cart>
+            <FaCartShopping aria-hidden="true" />
+            {cartCount > 0 && <span className={styles.cartBadge} aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
           </Link>
-
-          <Link
-            href={currentUser ? "/account" : "/reservations"}
-            className="btn-shine hidden h-9 items-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 transition hover:-translate-y-0.5 hover:bg-emerald-500 sm:flex"
-          >
-            {currentUser ? <FaUser className="text-xs" /> : <FaCalendarCheck className="text-xs" />}
-            {currentUser ? currentUser.name.split(" ")[0] : (pick3(lang, "Reserveer", "Reserve", "Забронировать"))}
+          <Link href="/reservations" onClick={bookClick} className={`${styles.reserve} btn-shine`}
+            aria-label={reserve} aria-current={page === "reservations" ? "page" : undefined}>
+            <FaCalendarCheck aria-hidden="true" /><span>{reserve}</span>
           </Link>
-
-          <button
-            ref={menuToggleRef}
-            onClick={() => setOpen((o) => !o)}
-            className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 xl:hidden"
-            aria-label={open ? (pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню")) : (pick3(lang, "Menu openen", "Open menu", "Открыть меню"))}
-            aria-expanded={open}
-            aria-controls="mobile-navigation"
-          >
-            {open ? <FaXmark /> : <FaBars />}
+          <button type="button" ref={menuToggleRef}
+            onClick={() => {
+              if (open) closeMenu();
+              else { setEventsOpen(onEvents); setOpen(true); }
+            }}
+            className={styles.menuToggle}
+            aria-label={open ? pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню") : pick3(lang, "Menu openen", "Open menu", "Открыть меню")}
+            aria-expanded={open} aria-controls={open ? "mobile-navigation" : undefined}>
+            {open ? <FaXmark aria-hidden="true" /> : <FaBars aria-hidden="true" />}
           </button>
         </div>
       </div>
-
       {open && (
-        <div data-site-mobile-panel className={`${styles.mobilePanel} animate-fade-up border-t border-slate-200/70 bg-white px-4 py-3 [animation-duration:0.25s] dark:border-emerald-400/15 dark:bg-[#0c0703] xl:hidden`}>
-          <nav id="mobile-navigation" aria-label={pick3(lang, "Mobiele navigatie", "Mobile navigation", "Мобильная навигация")} className="flex flex-col gap-1">
-            {links.map((link) =>
-              link.children ? (
-                <div key={link.href} className="flex flex-col">
-                  <button
-                    type="button"
-                    onClick={() => setEventsOpen((o) => !o)}
-                    className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                      isActive(link.href)
-                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "text-slate-600 dark:text-slate-300"
-                    }`}
-                    aria-expanded={eventsOpen}
-                    aria-controls="mobile-events"
-                  >
-                    {link.label}
-                    <FaChevronDown className={`text-xs transition ${eventsOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {eventsOpen && (
-                    <div id="mobile-events" className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-emerald-500/20 pl-3">
-                      {link.children.map((c) => {
-                        const active = pathname === c.href;
-                        return (
-                          <Link
-                            key={c.href}
-                            href={c.href}
-                            onClick={() => { setOpen(false); setEventsOpen(false); }}
-                            aria-current={active ? "page" : undefined}
-                            className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
-                              active
-                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                : "text-slate-500 dark:text-slate-400"
-                            }`}
-                          >
-                            {c.label}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                prefetch={link.href === "/account" || link.href === "/admin" || link.href === "/parties" ? false : undefined}
-                  onClick={() => { setOpen(false); setEventsOpen(false); }}
-                  aria-current={isActive(link.href) ? "page" : undefined}
-                  className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    isActive(link.href)
-                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "text-slate-600 dark:text-slate-300"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              )
-            )}
-            <div className="mt-2 flex sm:hidden">
-              <LanguageToggle />
+        <div data-site-mobile-panel className={styles.mobilePanel}>
+          <nav id="mobile-navigation" aria-label={pick3(lang, "Mobiele navigatie", "Mobile navigation", "Мобильная навигация")}>
+            <div className={styles.quickLinks}>
+              <Link href="/reservations" onClick={bookClick} aria-current={page === "reservations" ? "page" : undefined}>
+                <FaCalendarCheck aria-hidden="true" />{t.nav.reservations}
+              </Link>
+              {actions}
             </div>
+            <p className={styles.schedule}><FaClock aria-hidden="true" />{visit.hours || `${t.hours.tueSun} · 15:00 – 22:00`}</p>
+            <div className={styles.mobileLinks}>
+              {topLinks}
+              {seasonalLink}
+              <button type="button" ref={eventsRef} data-active={onEvents} onClick={() => setEventsOpen(value => !value)}
+                aria-expanded={eventsOpen} aria-controls={eventsOpen ? "mobile-events" : undefined}>
+                {t.nav.events}<FaChevronDown aria-hidden="true" />
+              </button>
+              {eventsOpen && <div id="mobile-events" className={styles.mobileEvents}>
+                {lang === "ru" && <span className={styles.languageNote}>На английском языке</span>}
+                {eventLinks}
+              </div>}
+              {destination({ href: "/#visit", label: visitLabel })}
+              {utilityLinks}
+            </div>
+            <LanguageToggle inline />
           </nav>
         </div>
       )}

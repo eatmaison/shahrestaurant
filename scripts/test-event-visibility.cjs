@@ -51,12 +51,17 @@ const providers = {
 const NativeLink = ({ href, children, ...props }) => { delete props.prefetch; return React.createElement('a', { ...props, href }, children); };
 const Link = load('app/components/LocaleLink.tsx', { 'next/link': { default: NativeLink }, '../providers': providers, '../lib/locale': locale }).default;
 const styles = new Proxy({}, { get: (_target, key) => key === '__esModule' ? false : String(key) });
+const guestNavigation = load('app/components/guestNavigation.ts', {
+  react: hooks, '../lib/locale': locale, '../lib/christmas': christmas, '../lib/restaurantClock': clock,
+});
 const header = load('app/components/header.tsx', {
+  './guestNavigation': guestNavigation,
   react: hooks, './LocaleLink': { default: Link }, '../lib/locale': locale,
   './BrandLogo': { BrandLogo: () => null }, 'next/navigation': { usePathname: () => language === 'ru' ? '/ru' : locale.EVENT_PATHS.events[language], useRouter: () => ({ push: () => {} }) },
   '../lib/clientStorage': { writeSessionValue: () => true }, '../providers': providers, './header.module.css': { default: styles },
 }).Header;
 const footer = load('app/components/footer.tsx', {
+  './guestNavigation': guestNavigation, 'next/navigation': { usePathname: () => language === 'ru' ? '/ru' : locale.EVENT_PATHS.events[language] },
   './footer.module.css': { default: styles }, '../lib/locale': locale,
   './other-brands': load('app/components/other-brands.tsx', { './related-sites': load('app/components/related-sites.ts') }),
   react: hooks, './LocaleLink': { default: Link }, './BrandLogo': { BrandLogo: () => null }, '../providers': providers, './socialIcons': { SOCIAL_PLATFORMS: [] },

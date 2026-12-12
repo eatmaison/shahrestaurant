@@ -1,5 +1,51 @@
-.arrival { margin-block: 24px; padding-block: 20px; border-block: 1px solid var(--shah-line); }
+.arrival {
+  margin-block: 24px; padding-block: 22px 10px; border-block: 1px solid var(--shah-line);
+  container-type: inline-size; min-width: 0; color: var(--shah-ink); overflow-wrap: anywhere;
+}
 .arrival h3 { font-family: var(--font-cormorant), Georgia, serif; font-size: 28px; line-height: 1.2; }
-.arrival p { margin-top: 14px; font-size: 14px; line-height: 1.85; }
-.arrival a { display: flex; align-items: center; min-height: 48px; width: fit-content; text-decoration: underline; text-underline-offset: 4px; font-size: 14px; }
-.arrival a:focus-visible { outline: 3px solid var(--shah-brand-gold); outline-offset: 4px; }
+.arrival p { margin: 12px 0; font-size: 15px; line-height: 1.65; color: var(--shah-muted); }
+.arrival a {
+  display: flex; align-items: center; gap: .55rem; min-height: 46px; width: fit-content; color: var(--shah-ink);
+  text-decoration: underline; text-decoration-color: var(--shah-gold); text-underline-offset: 4px; font-size: 15px;
+}
+.arrival :is(a, summary):focus-visible, .modes label:focus-within { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
+.arrival .modes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 0; margin: 1.25rem 0 0; padding: 0; gap: .42rem; min-width: 0;
+}
+.modes label {
+  position: relative; display: grid; place-items: center; align-content: center; text-align: center;
+  min-height: 72px; padding: 8px 3px; gap: 6px; cursor: pointer; font-size: 14px; line-height: 1.25;
+  border: 1px solid var(--shah-line); border-radius: 6px; background: var(--shah-surface);
+  color: var(--shah-ink); box-shadow: inset 0 1px #fff1, 0 3px 7px #0001;
+}
+.modes input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.modes svg { height: 24px; width: 24px; }
+.modes label:has(input:checked) {
+  border-color: var(--shah-gold); background: color-mix(in srgb, var(--shah-gold) 12%, var(--shah-surface));
+  box-shadow: inset 0 -3px var(--shah-gold); font-weight: 600;
+}
+@container (max-width: 366px) {
+  .arrival .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modes label { font-size: 14px; min-height: 52px; display: flex; gap: .5rem; justify-content: center; }
+}
+.arrival .route { padding-block: 3px 12px; }
+.arrival .route p { margin-bottom: 0; min-height: 3.3em; }
+.arrival .route a { color: var(--shah-gold); font-weight: 600; justify-content: space-between; width: 100%; }
+.arrival .route a span { font-size: 1.35rem; }
+.arrival details { border-block: 1px solid var(--shah-line); }
+.arrival summary { cursor: pointer; font-size: 15px; padding-block: 15px; line-height: 1.5; }
+.arrival details[open] { padding-bottom: .75rem; }
+.arrival details[open] summary { color: var(--shah-gold); }
+.arrival .contact { width: 100%; display: flex; justify-content: space-between; gap: 1rem; text-decoration: none; margin-top: 6px; }
+.contact span { color: var(--shah-gold); white-space: nowrap; font-size: .88rem; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .modes label { transition: transform .22s ease, box-shadow .22s ease; }
+  .modes label:hover { transform: perspective(580px) rotateX(5deg) translateY(-2px); }
+}
+@media (forced-colors: active) {
+  .modes label:has(input:checked) { outline: 2px solid Highlight; text-decoration: underline; }
+}
+@media print {
+  .modes, .arrival .contact, .arrival .route { display: none; }
+}

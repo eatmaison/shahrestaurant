@@ -8,10 +8,13 @@
   box-shadow: inset 0 1px #ffedc5, 0 3px #98682d, 0 9px 22px #00181b40;
 }
 .calendar time { font-size: clamp(1.05rem, 1.4vw, 1.25rem); font-weight: 600; line-height: 1.25; }
-.calendar span { grid-row: 2; font-size: .9rem; line-height: 1.35; }
-.calendar svg { grid-area: 1 / 2 / 3; }
+.calendar span { grid-column: 1; font-size: .9rem; line-height: 1.35; }
+.calendar .weekday { font-size: .85rem; font-weight: 500; }
+.calendar .weekday::first-letter { text-transform: uppercase; }
+.calendar svg { grid-area: 1 / 2 / 4; }
+.calendar a:focus-visible { outline: 3px solid var(--shah-ink); outline-offset: 5px; }
 .calendar a { scroll-margin-block: 120px; }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .calendar > div { gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
   .calendar a { padding-inline: .5rem; grid-template-columns: 1fr; text-align: center; }
   .calendar time { font-size: 1rem; }

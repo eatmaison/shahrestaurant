@@ -1,88 +1,81 @@
 import Link from "next/link";
 import { Breadcrumbs } from "../components/Breadcrumbs";
-import { ChristmasDates } from "../components/ChristmasDates";
-import { CHRISTMAS_MAX_GUESTS, CHRISTMAS_DRINK, upcomingChristmasDates } from "../lib/christmas";
-import { FESTIVE_COPY } from "../lib/festive";
-import { localizedPath, PUBLIC_PATHS, type SiteLocale } from "../lib/locale";
+import { localizedPath, pick3, PUBLIC_PATHS, type SiteLocale } from "../lib/locale";
 import { amsterdamDateTime } from "../lib/restaurantClock";
-import { ChristmasGallery } from "./ChristmasGallery";
+import { ChristmasGallery, ThaliExample } from "./ChristmasGallery";
+import { CopyText, DinnerPlanner } from "./DinnerPlanner";
 import styles from "./dinner.module.css";
 
+const address = "Klaprozenweg 36a, 1032 KL Amsterdam";
+const directions = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(address);
 const visit = {
   nl: {
-    dinner: "Aan tafel", online: `Betaal online en u krijgt een ${CHRISTMAS_DRINK} bij uw thali.`,
-    later: "Liever in het restaurant betalen? De prijs van de thali blijft gelijk. Drankjes rekent u dan apart af.",
     guests: "Samen aan één tafel",
     room: "In onze ruime eetzaal met 100 zitplaatsen is er plek voor een diner met z’n tweeën en voor een avond met de hele familie.",
-    groups: `U kunt online voor maximaal ${CHRISTMAS_MAX_GUESTS} gasten reserveren. Bel ons voor een groter gezelschap of om allergieën te bespreken.`,
-    visit: "Zo komt u bij Shah", route: "Plan uw route", directions: "Bus 38 stopt bij Klaprozenweg. Tegenover het restaurant kunt u bij KARWEI gratis parkeren. Let op de voorwaarden ter plaatse.",
-    other: "Liever een andere dag?", reserve: "Reserveer een tafel", menu: "Bekijk de menukaart",
-    closed: "De reserveringen voor het kerstdiner van 2026 zijn gesloten. Bekijk onze feestelijke eetzaal en plan uw volgende diner in Amsterdam-Noord.",
+    call: "Bel Shah", visit: "Zo komt u bij Shah", route: "Plan uw route", copy: "Kopieer adres",
+    transit: "Met het openbaar vervoer", bus: "Bus 38 stopt bij Klaprozenweg. Controleer voor vertrek de dienstregeling voor de feestdagen.",
+    driving: "Met de auto", parking: "Tegenover het restaurant kunt u bij KARWEI gratis parkeren. Let op de voorwaarden ter plaatse.",
+    other: "Liever een andere dag?", reserve: "Reserveer een tafel", menu: "Bekijk de menukaart", top: "Terug naar boven",
   },
   en: {
-    dinner: "At the table", online: `Pay online and enjoy a ${CHRISTMAS_DRINK} with your thali.`,
-    later: "Prefer to pay at the restaurant? The thali costs the same. Drinks are charged separately.",
     guests: "Room for everyone",
     room: "Our spacious dining room seats 100, with tables for two and room to bring the whole family together.",
-    groups: `Book online for up to ${CHRISTMAS_MAX_GUESTS} people. For larger groups or questions about allergies, please call us.`,
-    visit: "Getting to Shah", route: "Get directions", directions: "Take bus 38 to Klaprozenweg. Free parking is available at KARWEI across the road. Please check the signs in the car park.",
-    other: "Dining on another day?", reserve: "Book a table", menu: "Explore the menu",
-    closed: "Christmas dinner bookings for 2026 have closed. Take a look around our festive dining room and plan your next dinner in Amsterdam-Noord.",
+    call: "Call Shah", visit: "Getting to Shah", route: "Get directions", copy: "Copy address",
+    transit: "By public transport", bus: "Take bus 38 to Klaprozenweg. Check the holiday timetable before setting out.",
+    driving: "By car", parking: "Free parking is available at KARWEI across the road. Please check the signs in the car park.",
+    other: "Dining on another day?", reserve: "Book a table", menu: "Explore the menu", top: "Back to top",
   },
   ru: {
-    dinner: "За столом", online: `При оплате онлайн в стоимость тали входит коктейль ${CHRISTMAS_DRINK}.`,
-    later: "Хотите заплатить в ресторане? Цена тали та же, а напитки оплачиваются отдельно.",
     guests: "За одним столом",
     room: "В нашем просторном зале на 100 мест можно поужинать вдвоём или собрать за столом всю семью.",
-    groups: `Онлайн можно забронировать столик на компанию до ${CHRISTMAS_MAX_GUESTS} человек. Если вас больше или у кого-то есть аллергия, позвоните нам.`,
-    visit: "Как добраться", route: "Проложить маршрут", directions: "Автобус 38 останавливается на остановке Klaprozenweg. Напротив ресторана есть бесплатная парковка у KARWEI. Обратите внимание на указанные там условия.",
-    other: "Ужин в другой день?", reserve: "Забронировать столик", menu: "Посмотреть меню",
-    closed: "Бронирование на рождественский ужин 2026 года завершено. Посмотрите, как мы украсили зал, и выберите другую дату для ужина.",
+    call: "Позвонить в Shah", visit: "Как добраться", route: "Проложить маршрут", copy: "Скопировать адрес",
+    transit: "На общественном транспорте", bus: "Доезжайте на автобусе 38 до остановки Klaprozenweg. Перед поездкой проверьте праздничное расписание.",
+    driving: "На машине", parking: "Напротив ресторана есть бесплатная парковка у KARWEI. Обратите внимание на указанные там условия.",
+    other: "Ужин в другой день?", reserve: "Забронировать столик", menu: "Посмотреть меню", top: "Наверх",
   },
 };
 
 export function ChristmasDinner({ lang }: { lang: SiteLocale }) {
   const copy = visit[lang];
-  const festive = FESTIVE_COPY[lang];
-  const dates = upcomingChristmasDates(amsterdamDateTime());
-  const open = dates.length > 0;
-  const reservations = localizedPath(PUBLIC_PATHS.reservations, lang);
   return (
     <>
       <Breadcrumbs locale={lang} page="christmas" />
-      <article className={styles.dinner}>
-        <header className={styles.hero}>
-          <div>
-            <p className="shah-label">{festive.eyebrow}{open && " · 2026"}</p>
-            <h1>{festive.title}</h1>
-            <p className={styles.lead}>{open ? festive.offer(dates.length === 2) : copy.closed}</p>
-            {open ? <ChristmasDates lang={lang} dates={dates} /> : <Link className={styles.link} href={reservations}>{copy.reserve} →</Link>}
-          </div>
-          <ChristmasGallery lang={lang} />
-        </header>
-        <div className={styles.details}>
-          {open && <section>
-            <h2>{copy.dinner}</h2>
-            <p>{copy.online}</p>
-            <p>{copy.later}</p>
-          </section>}
-          <section>
+      <article className={styles.dinner} id="christmas" tabIndex={-1}>
+        <DinnerPlanner lang={lang} initialTime={amsterdamDateTime()} address={address}
+          example={<ThaliExample lang={lang} />}
+          gallery={<div className={styles.room}>
+            <ChristmasGallery lang={lang} />
             <h2>{copy.guests}</h2>
             <p>{copy.room}</p>
-            {open && <p>{copy.groups}</p>}
-            <a className={styles.link} href="tel:+31203412995">+31 20 341 2995</a>
-          </section>
-          <section>
-            <h2>{copy.visit}</h2>
-            <address>Klaprozenweg 36a<br />1032 KL Amsterdam</address>
-            <p>{copy.directions}</p>
-            <a className={styles.link} href="https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a+1032+KL+Amsterdam">{copy.route} ↗</a>
-          </section>
-        </div>
+            <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.home, lang) + "#table"} prefetch={false}>
+              {pick3(lang, "Bekijk een voorbeeldtafel in 3D", "Explore a sample table in 3D", "Посмотреть пример столика в 3D")} →
+            </Link>
+          </div>}
+        />
+        <section className={styles.details} id="christmas-visit" tabIndex={-1} aria-labelledby="visit-title">
+          <div>
+            <h2 id="visit-title">{copy.visit}</h2>
+            <address>{address}</address>
+            <div className={styles.actions}>
+              <a className={styles.link} href={directions}>{copy.route} ↗</a>
+              <CopyText lang={lang} label={copy.copy} text={address} />
+            </div>
+            <a className={styles.link} href="tel:+31203412995">{copy.call} · +31 20 341 2995</a>
+          </div>
+          <div>
+            <a className={styles.link} href={directions + "&travelmode=transit"}>{copy.transit} ↗</a>
+            <p>{copy.bus}</p>
+          </div>
+          <div>
+            <a className={styles.link} href={directions + "&travelmode=driving"}>{copy.driving} ↗</a>
+            <p>{copy.parking}</p>
+          </div>
+        </section>
         <section className={styles.other}>
           <h2>{copy.other}</h2>
           <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.menu, lang)}>{copy.menu}</Link>
-          <Link className={styles.link} href={reservations}>{copy.reserve} →</Link>
+          <Link className={styles.book} href={localizedPath(PUBLIC_PATHS.reservations, lang)}>{copy.reserve} →</Link>
+          <a className={styles.link} href="#christmas">{copy.top} ↑</a>
         </section>
       </article>
     </>

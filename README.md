@@ -37,6 +37,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Shah Restaurant
 
+[248 jauni uzlabojumi viesiem un restorāna komandai](docs/improvements-2/README.md)
+
 [211 uzlabojumi, priekšskatījumi un pārbaudes](docs/improvements/README.md)
 
 ## Shah laidieni DigitalOcean serverī

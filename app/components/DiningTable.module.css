@@ -130,3 +130,30 @@
   .top, .plate, .lid { border: 2px solid CanvasText; }
   .napkin { background: Highlight; forced-color-adjust: none; }
 }
+
+.calendar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .8rem;
+  max-width: 400px; margin-top: 1.15rem; text-align: left;
+}
+.calendar label { color: var(--shah-gold); font-size: .94rem; }
+.calendar select {
+  flex: 1 1 190px; min-width: 0; max-width: 100%; padding-inline: .7rem;
+  height: 46px; border: 1px solid var(--shah-line); border-radius: 6px;
+  color: var(--shah-ink); background: var(--shah-page); font: inherit; font-size: 16px;
+}
+.calendar select:focus-visible { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
+.schedule:not(:empty) { display: grid; gap: .25rem; padding-top: .75rem; max-width: 400px; color: var(--shah-muted); font-size: .9rem; }
+.schedule b { color: var(--shah-ink); font-variant-numeric: tabular-nums; }
+.schedule + .controls { margin-top: 1rem; }
+@media (max-width: 880px) {
+  .calendar, .schedule { margin-inline: auto; }
+  .calendar { margin-top: .7rem; }
+}
+@media (max-width: 450px) {
+  .calendar { justify-content: center; }
+  .calendar label { font-size: .86rem; }
+  .calendar select { flex-basis: 175px; }
+  .inside { padding-block-start: 24px; }
+  .schedule + .controls { margin-top: .65rem; }
+  .copy h2 + p { font-size: .95rem; line-height: 1.4; }
+}

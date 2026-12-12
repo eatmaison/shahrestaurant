@@ -23,9 +23,7 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaCircleCheck,
-  FaCircleExclamation,
   FaClock,
-  FaLocationDot,
   FaLock,
   FaMagnifyingGlass,
   FaMinus,
@@ -48,11 +46,9 @@ import {
   COMPANY_MIN_ORDER,
   DELIVERY_FEE,
   FREE_DELIVERY_FROM,
-  formatOrderNumber,
   isDrinkCategory,
   isMenuEligibleCategory,
-  isPostcodeInDeliveryArea,
-  isValidDutchPostcode,
+  MENU_UPGRADE_PRICE,
   MIN_ORDER,
   POINTS_EARN_EVERY,
   VIP_DISCOUNT_PCT,
@@ -62,6 +58,9 @@ import type { Brand, Category, GrillSideChoice, MenuUpgrades, Product } from "..
 import { cartMenuPriceTotals, normalizeMenuUpgrades, softDrinksForMenu } from "../lib/menuUpgrades";
 import styles from "./order.module.css";
 import design from "./menuDiscovery.module.css";
+import ui from "./Checkout.module.css";
+import { CheckoutFields } from "./CheckoutFields";
+import { pickupMap, postcodeFeedback, validConfirmationEmail } from "./checkoutReview";
 import { dishCount, indexMenu, menuCopy, menuSearchPath, searchMenu, selectMenu, type MenuSort, type MenuView } from "./menuDiscovery";
 import { OrderSheet } from "./OrderSheet";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
@@ -549,19 +548,26 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     return () => window.removeEventListener("open-cart-modal", openCartModal);
   }, [cartLines.length]);
 
-  // Live delivery-area status for the postcode field.
-  // "empty" while the user hasn't entered enough, "ok" when inside our area,
-  // "outside" when a valid postcode falls outside Amsterdam-Noord.
-  const postcodeStatus: "empty" | "ok" | "outside" = (() => {
-    const raw = form.postcode.trim();
-    const digits = raw.replace(/\D/g, "");
-    if (digits.length < 4) return "empty";
-    return isPostcodeInDeliveryArea(raw) ? "ok" : "outside";
-  })();
+  // A desktop cart can also launch a sheet. Never validate the inert copy behind it.
+  const activeCheckout = () => document.querySelector<HTMLElement>("dialog[open] [data-cart-checkout]")
+    ?? document.querySelector<HTMLElement>("[data-menu-checkout-detail] [data-cart-checkout]");
+  const focusCheckout = (selector: string) => {
+    const field = activeCheckout()?.querySelector<HTMLElement>(selector);
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center", behavior: "instant" });
+  };
+  const focusDrink = () => {
+    const root = document.querySelector("dialog[open]") ?? document.querySelector("[data-menu-desktop]");
+    const drink = root?.querySelector<HTMLSelectElement>('[data-menu-upgrade-drink][aria-invalid="true"]');
+    drink?.focus();
+    drink?.scrollIntoView({ block: "center", behavior: "instant" });
+  };
 
   const handleProceedToCheckout = () => {
     if (hasInvalidMenuUpgrades) {
       setMessage({ type: "error", text: pick3(lang, "Kies voor elk volledig menu een beschikbare gratis frisdrank.", "Choose an available free soft drink for each full menu.", "Выберите бесплатный безалкогольный напиток для каждого полного комплекта.") });
+      focusDrink();
       return;
     }
     if (cartLines.length === 0) {
@@ -572,6 +578,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       setMessage({ type: "error", text: minOrderNote });
       return;
     }
+    setMessage(null);
     setShowCartModal(false);
     setShowCheckoutModal(true);
   };
@@ -580,37 +587,48 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     if (submitLock.current) return;
     if (hasInvalidMenuUpgrades) {
       setMessage({ type: "error", text: pick3(lang, "Kies voor elk volledig menu een beschikbare gratis frisdrank.", "Choose an available free soft drink for each full menu.", "Выберите бесплатный безалкогольный напиток для каждого полного комплекта.") });
+      if (showCheckoutModal) {
+        setShowCheckoutModal(false);
+        setShowCartModal(true);
+        requestAnimationFrame(focusDrink);
+      } else focusDrink();
       return;
     }
-    const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-checkout-fields] input, [data-checkout-fields] textarea");
-    for (const field of fields) { if (field.getClientRects().length && !field.disabled && !field.reportValidity()) return; }
+    setMessage(null);
+    const container = activeCheckout();
+    if (!container) return;
+    const fields = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-checkout-fields] input, [data-checkout-fields] textarea");
+    for (const field of fields) {
+      if (field.getClientRects().length && !field.disabled && !field.validity.valid) {
+        field.scrollIntoView({ block: "center", behavior: "instant" });
+        field.reportValidity();
+        return;
+      }
+    }
     if (belowMinOrder) {
       setMessage({ type: "error", text: minOrderNote });
+      focusCheckout('[aria-pressed="true"]');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentUser?.email || form.email.trim())) {
+    if (!validConfirmationEmail(currentUser?.email || form.email.trim())) {
+      focusCheckout('[name="email"]');
       setMessage({ type: "error", text: pick3(lang, "Vul een geldig e-mailadres in voor de bestelbevestiging.", "Enter a valid email address for your order confirmation.", "Введите правильный адрес эл. почты для подтверждения заказа.") });
       return;
     }
-    // Pickup needs contact details; delivery also needs a valid in-area address.
-    if (isPickup) {
-      if (!form.name.trim() || !form.phone.trim()) {
+    // Pickup needs contact details. Only delivery needs a postcode and address.
+    for (const key of ["name", "phone", "postcode", "address"] as const) {
+      if (isPickup && (key === "postcode" || key === "address")) continue;
+      if (!form[key].trim()) {
+        focusCheckout(`[name="${key}"]`);
         setMessage({ type: "error", text: t.auth.fillFields });
         return;
       }
-    } else {
-      if (!form.name.trim() || !form.address.trim() || !form.phone.trim() || !form.postcode.trim()) {
-        setMessage({ type: "error", text: t.auth.fillFields });
-        return;
-      }
-      if (!isValidDutchPostcode(form.postcode)) {
-        setMessage({ type: "error", text: t.order.invalidPostcode });
-        return;
-      }
-      if (!isPostcodeInDeliveryArea(form.postcode)) {
-        setMessage({ type: "error", text: t.order.outsideArea });
-        return;
-      }
+    }
+    const area = postcodeFeedback(form.postcode);
+    if (!isPickup && area !== "inside") {
+      focusCheckout('[name="postcode"]');
+      setMessage({ type: "error", text: area === "outside" ? t.order.outsideArea : t.order.invalidPostcode });
+      return;
     }
     if (isCompany && scheduleType === "once" && (!scheduleDate || !scheduleTime)) {
       setMessage({ type: "error", text: t.schedule.pickDateTime });
@@ -651,7 +669,8 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     if (res.ok && res.order) {
       setConfirmedOrder(res.order);
       setShowCartModal(false);
-      setMessage({ type: "success", text: `${t.order.orderPlaced} ${t.order.orderNumber} ${formatOrderNumber(res.order!.orderNumber)}` });
+      // The receipt owns the success state. A subsequent basket must start clean.
+      setMessage(null);
       setForm((f) => ({ ...f, address: "", postcode: "", note: "" }));
       setPointsToUse(0);
       setScheduleType("asap");
@@ -681,47 +700,143 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     }
   };
 
-  const fulfillmentToggle = (
-    <div className="space-y-2">
-      <p className="text-sm font-bold text-slate-900 dark:text-white">{t.order.fulfillmentTitle}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setFulfillment("delivery")}
-          aria-pressed={fulfillment === "delivery"}
-          className={`flex min-w-0 flex-col items-start gap-1 rounded-2xl border p-3 text-left transition ${
-            fulfillment === "delivery"
-              ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40"
-              : "border-slate-200 bg-slate-50 hover:border-emerald-300 dark:border-white/10 dark:bg-white/5"
-          }`}
-        >
-          <span className={`flex items-center gap-1.5 text-sm font-bold ${fulfillment === "delivery" ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"}`}>
-            <FaTruck /> {t.order.optionDelivery}
-          </span>
-          <span className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{t.order.optionDeliverySub}</span>
+  const clearError = () => { if (message?.type === "error") setMessage(null); };
+  const changeMethod = (method: typeof fulfillment) => {
+    clearError();
+    setFulfillment(method);
+  };
+  const backToCart = () => {
+    setShowCheckoutModal(false);
+    setShowCartModal(true);
+    clearError();
+  };
+  const checkoutTitle = pick3(lang, "Bestelling afronden", "Checkout", "Оформление заказа");
+  const deliveryPrice = isCompany || payableBeforePoints >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE;
+  const method = (
+    <fieldset className={ui.method} disabled={submitting}>
+      <legend>{t.order.fulfillmentTitle}</legend>
+      <div className={ui.options}>
+        <button type="button" onClick={() => changeMethod("delivery")} aria-pressed={!isPickup}>
+          <FaTruck aria-hidden="true" /> {t.order.optionDelivery}
+          <strong>{formatEuro(deliveryPrice, lang)}</strong>
         </button>
-        <button
-          type="button"
-          onClick={() => setFulfillment("pickup")}
-          aria-pressed={fulfillment === "pickup"}
-          className={`flex min-w-0 flex-col items-start gap-1 rounded-2xl border p-3 text-left transition ${
-            fulfillment === "pickup"
-              ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40"
-              : "border-slate-200 bg-slate-50 hover:border-emerald-300 dark:border-white/10 dark:bg-white/5"
-          }`}
-        >
-          <span className={`flex items-center gap-1.5 text-sm font-bold ${fulfillment === "pickup" ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"}`}>
-            <FaBagShopping /> {t.order.optionPickup}
-          </span>
-          <span className="text-[11px] leading-4 text-slate-500 dark:text-slate-400">{t.order.optionPickupSub}</span>
+        <button type="button" onClick={() => changeMethod("pickup")} aria-pressed={isPickup}>
+          <FaBagShopping aria-hidden="true" /> {t.order.optionPickup}
+          <strong>{formatEuro(0, lang)}</strong>
         </button>
       </div>
-      {isPickup && (
-        <p className="flex items-start gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
-          <FaStore className="mt-0.5 shrink-0" /> {t.order.pickupInfo}
+      {isPickup ? (
+        <p>{t.order.pickupInfo}{" "}
+          <a className={ui.link} href={pickupMap} target="_blank" rel="noopener noreferrer">
+            {pick3(lang, "Bekijk op de kaart", "View on map", "Показать на карте")} ↗
+          </a>
         </p>
+      ) : belowMinOrder ? (
+        <p role="status">{minOrderNote} <strong className={design.deliveryGap}>{deliveryGap}</strong></p>
+      ) : !isCompany && cartLines.length > 0 && (
+        freeDelivery ? <p role="status"><FaCircleCheck aria-hidden="true" /> {t.order.freeDeliveryUnlocked}</p> :
+          <div className={ui.shipping}>
+            <p>{pick3(lang, "Nog nodig voor gratis bezorging", "More for free delivery", "До бесплатной доставки")} · <strong>{formatEuro(FREE_DELIVERY_FROM - payableBeforePoints, lang)}</strong></p>
+            <progress aria-label={pick3(lang, "Gratis bezorging", "Free delivery", "Бесплатная доставка")}
+              value={payableBeforePoints} max={FREE_DELIVERY_FROM} />
+            <small>{formatEuro(payableBeforePoints, lang)} / {formatEuro(FREE_DELIVERY_FROM, lang)}</small>
+          </div>
       )}
+    </fieldset>
+  );
+
+  const loyalty = currentUser && maxPoints > 0 && (
+    <fieldset className={ui.redeem} disabled={submitting}>
+      <legend>{t.order.usePoints}</legend>
+      <p>{currentUser.points} {t.order.pointsAvailable} · {t.order.pointsHint}</p>
+      <input type="range" min={0} max={maxPoints} value={pointsUsed}
+        aria-label={t.order.usePoints} aria-valuetext={pointsUsed + " · " + formatEuro(pointsUsed, lang)}
+        onChange={event => setPointsToUse(Number(event.target.value))} />
+      <div className={ui.row}>
+        <button className={ui.link} type="button" disabled={!pointsUsed} onClick={() => setPointsToUse(0)}>
+          {pick3(lang, "Wissen", "Reset", "Сбросить")}
+        </button>
+        <strong>−{formatEuro(pointsUsed, lang)}</strong>
+        <button className={ui.link} type="button" disabled={pointsUsed === maxPoints} onClick={() => setPointsToUse(maxPoints)}>
+          {pick3(lang, "Maximaal", "Use max", "Максимум")} · {maxPoints}
+        </button>
+      </div>
+    </fieldset>
+  );
+  const totals = cartLines.length > 0 && (
+    <div className={ui.receipt} data-cart-totals>
+      <dl>
+        <div><dt>{t.common.subtotal}</dt><dd>{formatEuro(subtotal, lang)}</dd></div>
+        {discount > 0 && <div><dt>{discountLabel} {t.common.discount} ({discountPct}%)</dt><dd>−{formatEuro(discount, lang)}</dd></div>}
+        {pointsUsed > 0 && <div><dt>{t.order.usePoints}</dt><dd>−{formatEuro(pointsUsed, lang)}</dd></div>}
+        <div><dt>{isPickup ? t.order.methodPickup : t.common.delivery}</dt><dd>{formatEuro(delivery, lang)}</dd></div>
+        <div><dt>{t.common.total}</dt><dd aria-live="polite" aria-atomic="true">{formatEuro(total, lang)}</dd></div>
+      </dl>
+      {discountPct > 0 && <p>{t.order.foodOnlyNote}</p>}
+      {currentUser && pointsToEarn > 0 && <p><FaStar aria-hidden="true" /> {t.order.willEarnPoints.replace("{points}", String(pointsToEarn))}</p>}
     </div>
+  );
+  const review = (
+    <details className={ui.review} data-checkout-review>
+      <summary>{t.common.yourOrder} · {itemCount} {t.common.items}</summary>
+      <ul>
+        {cartLines.map(({ key, product, qty, sideChoice }) => (
+          <li key={key}>
+            <strong>{qty * (product.bogoEnabled ? 2 : 1)} × {product.name}</strong>
+            <span>{formatEuro(product.price * qty, lang)}</span>
+            {sideChoice && <small>{sideName(sideChoice)}</small>}
+            {product.bogoEnabled && <small>{qty} {copy.included}</small>}
+          </li>
+        ))}
+        {Object.entries(selectedMenuUpgrades).map(([id, drinks]) => (
+          <li key={id}>
+            <strong>{drinks.length} × {t.order.menuUpgradeTitle} · {products.find(product => product.id === id)?.name}</strong>
+            <span>{formatEuro(drinks.length * MENU_UPGRADE_PRICE, lang)}</span>
+            <small>{drinks.map(drink => products.find(product => product.id === drink)?.name).join(", ")}</small>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+  const feedback = message && (message.text !== minOrderNote || belowMinOrder) && (
+    <p role={message.type === "error" ? "alert" : "status"} className={message.type === "error" ? ui.problem : undefined}>
+      {message.text}
+    </p>
+  );
+  const guestHint = !currentUser && (
+    <p>{pick3(lang, "Bestellen kan zonder account.", "You can order as a guest.", "Можно заказать без регистрации.")}{" "}
+      <Link href="/account" className={ui.link}>{t.common.signIn}</Link> · {t.order.signInForDiscount}
+    </p>
+  );
+  const checkout = (
+    <>
+      {method}
+      <fieldset disabled={submitting}>
+        <CheckoutFields draft={form} setDraft={setForm} accountEmail={currentUser?.email} signedIn={!!currentUser}
+          pickup={isPickup} choosePickup={() => {
+            changeMethod("pickup");
+            requestAnimationFrame(() => focusCheckout('[aria-pressed="true"]'));
+          }}
+          company={isCompany} scheduleType={scheduleType} setScheduleType={setScheduleType}
+          date={scheduleDate} setDate={setScheduleDate} time={scheduleTime} setTime={setScheduleTime}
+          today={today} clearError={clearError} />
+      </fieldset>
+      {loyalty}
+      {preOrderNote && scheduleType === "asap" && <p><FaClock aria-hidden="true" /> {preOrderNote}</p>}
+      {cartLines.length > 0 && review}
+      {totals}
+      {feedback}
+      <p className={ui.payment}>
+        <FaLock aria-hidden="true" /> {isCompany
+          ? pick3(lang, "Op factuur · binnen 7 dagen", "By invoice · due within 7 days", "По счёту в течение 7 дней")
+          : total > 0 ? t.order.securePayment : pick3(lang, "Geen bedrag meer te betalen", "No balance due", "К оплате ничего не осталось")}
+      </p>
+      <button type="button" onClick={handleCheckout} disabled={submitting || cartLines.length === 0}
+        aria-busy={submitting} data-checkout-submit className={`btn-ember btn-shine ${ui.primary}`}>
+        {submitting ? pick3(lang, "Bestelling versturen…", "Placing order…", "Оформляем заказ…") : t.common.placeOrder}
+        <span>{formatEuro(total, lang)}</span>
+      </button>
+    </>
   );
 
   const ProductsGrid = () => (
@@ -914,13 +1029,16 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     if (!isMenuEligibleCategory(product.category)) return null;
     const drinks = softDrinksForMenu(product, products);
     const choices = selectedMenuUpgrades[product.id] ?? [];
-    const updateChoices = (update: (current: string[]) => string[]) => setMenuUpgrades((current) => {
-      const next = { ...current };
-      const updated = update(normalizeMenuUpgrades(current, cart)[product.id] ?? []);
-      if (updated.length) next[product.id] = updated;
-      else delete next[product.id];
-      return next;
-    });
+    const updateChoices = (update: (current: string[]) => string[]) => {
+      clearError();
+      setMenuUpgrades((current) => {
+        const next = { ...current };
+        const updated = update(normalizeMenuUpgrades(current, cart)[product.id] ?? []);
+        if (updated.length) next[product.id] = updated;
+        else delete next[product.id];
+        return next;
+      });
+    };
     return (
       <div className={styles.menuUpgrade} data-menu-upgrade>
         <p className={styles.menuUpgradeTitle}>{t.order.menuUpgradeTitle}</p>
@@ -1321,263 +1439,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               )}
             </div>
 
-            {/* Free-delivery progress - nudges the guest towards €0 delivery */}
             <details data-menu-checkout-detail open={cartLines.length > 0}>
-              <summary>{t.order.deliveryDetails}<FaChevronRight aria-hidden="true" /></summary>
-            {!isPickup && !isCompany && cartLines.length > 0 && (
-              freeDelivery ? (
-                <p className="animate-pop mt-4 flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  <FaCircleCheck /> {t.order.freeDeliveryUnlocked}
-                </p>
-              ) : (
-                <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} {formatEuro(0, lang)}</span>
-                    <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
-                    <div
-                      className="progress-ember h-full rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, (payableBeforePoints / FREE_DELIVERY_FROM) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            )}
-
-            {/* Delivery details */}
-            <div data-checkout-fields className="form-lux mt-5 space-y-3">
-              {fulfillmentToggle}
-              <p className="text-sm font-bold text-slate-900 dark:text-white">{isPickup ? t.order.name : t.order.deliveryDetails}</p>
-              <input aria-label={t.order.name} autoComplete="name" required maxLength={100}
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t.order.name}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-              <input
-                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address for order confirmation", "Эл. почта для подтверждения заказа")}
-                autoComplete="email"
-                required
-                value={currentUser?.email || form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                readOnly={!!currentUser}
-                placeholder={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address", "Эл. почта")}
-                className={`${styles.checkoutEmail} w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white`}
-              />
-              <input aria-label={t.order.phone} type="tel" inputMode="tel" autoComplete="tel" required minLength={5} maxLength={30}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder={t.order.phone}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-              {!isPickup && (
-                <>
-                  <input aria-label={t.order.address} autoComplete="street-address" required maxLength={300}
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    placeholder={t.order.address}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                  <div>
-                    <input aria-label={t.order.postcode} autoComplete="postal-code" required maxLength={10} autoCapitalize="characters" spellCheck={false}
-                      value={form.postcode}
-                      onChange={(e) => setForm({ ...form, postcode: e.target.value })}
-                      placeholder={`${t.order.postcode} (${t.order.postcodeHint})`}
-                      className={`w-full rounded-xl border bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition dark:bg-white/5 dark:text-white ${
-                        postcodeStatus === "outside"
-                          ? "border-red-400 focus:border-red-500 dark:border-red-500/50"
-                          : postcodeStatus === "ok"
-                            ? "border-emerald-400 focus:border-emerald-500 dark:border-emerald-500/50"
-                            : "border-slate-200 focus:border-emerald-500 dark:border-white/10"
-                      }`}
-                    />
-                    {postcodeStatus === "ok" ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        <FaCircleCheck className="shrink-0" /> {t.order.inDeliveryArea}
-                      </p>
-                    ) : postcodeStatus === "outside" ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                        <FaCircleExclamation className="shrink-0" /> {t.order.outsideArea}
-                      </p>
-                    ) : (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-                        <FaLocationDot className="shrink-0" /> {t.order.deliveryAreaNote}
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
-              <textarea aria-label={t.order.note} maxLength={500}
-                value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
-                placeholder={`${t.order.note} - ${t.order.notePlaceholder}`}
-                rows={2}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-
-              {/* Company delivery planning */}
-              {isCompany && (
-                <div className="space-y-2 rounded-2xl border border-sky-300/60 bg-sky-500/5 p-3 dark:border-sky-400/30">
-                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
-                    <FaCalendarDays /> {t.schedule.title}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(["asap", "once", "workdays"] as const).map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setScheduleType(opt)} aria-pressed={scheduleType === opt}
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                          scheduleType === opt
-                            ? "bg-sky-600 text-white"
-                            : "border border-slate-200 bg-white text-slate-600 hover:border-sky-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                        }`}
-                      >
-                        {opt === "asap" ? t.schedule.asap : opt === "once" ? t.schedule.once : t.schedule.workdays}
-                      </button>
-                    ))}
-                  </div>
-                  {scheduleType === "once" && (
-                    <div className="flex gap-2">
-                      <input
-                        type="date"
-                        min={today}
-                        value={scheduleDate}
-                        onChange={(e) => setScheduleDate(e.target.value)}
-                        aria-label={t.schedule.date}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                      <input
-                        type="time"
-                        value={scheduleTime}
-                        onChange={(e) => setScheduleTime(e.target.value)}
-                        aria-label={t.schedule.time}
-                        className="w-32 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                    </div>
-                  )}
-                  {scheduleType === "workdays" && (
-                    <>
-                      <input
-                        type="time"
-                        value={scheduleTime}
-                        onChange={(e) => setScheduleTime(e.target.value)}
-                        aria-label={t.schedule.time}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                      <p className="text-[11px] leading-4 text-sky-700/80 dark:text-sky-300/80">{t.schedule.workdaysNote}</p>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Loyalty points */}
-            {currentUser && maxPoints > 0 && (
-              <div className="mt-4 rounded-2xl border border-amber-300/50 bg-amber-400/10 p-3">
-                <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
-                  <span>{t.order.usePoints}</span>
-                  <span>{currentUser.points} {t.order.pointsAvailable}</span>
-                </div>
-                <input
-                  type="range" aria-label={t.order.usePoints} aria-valuetext={`${pointsUsed} ${pick3(lang, "punten", "points", "баллов")}`}
-                  min={0}
-                  max={maxPoints}
-                  value={pointsUsed}
-                  onChange={(e) => setPointsToUse(Number(e.target.value))}
-                  className="mt-2 w-full accent-amber-500"
-                />
-                <div className="flex justify-between text-xs text-amber-700/80 dark:text-amber-300/80">
-                  <span>{t.order.pointsHint}</span>
-                  <span className="font-bold">−{formatEuro(pointsUsed, lang)}</span>
-                </div>
+              <summary>{checkoutTitle}{cartLines.length > 0 && " · " + formatEuro(total, lang)}<FaChevronRight aria-hidden="true" /></summary>
+              <div className={ui.panel} data-cart-checkout>
+                {cartLines.length > 0 && guestHint}
+                {cartLines.length > 0 ? checkout : feedback}
               </div>
-            )}
-
-            {/* Totals - receipt style */}
-            <div className="mt-5 space-y-2 rounded-2xl border border-dashed border-emerald-500/25 bg-slate-50 p-4 text-sm dark:bg-white/5">
-              <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>{t.common.subtotal}</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{formatEuro(subtotal, lang)}</span>
-              </div>
-              {discount > 0 && (
-                <div className="flex justify-between text-amber-700 dark:text-amber-400">
-                  <span>{discountLabel} {t.common.discount} ({discountPct}%)</span>
-                  <span className="font-semibold">−{formatEuro(discount, lang)}</span>
-                </div>
-              )}
-              {pointsUsed > 0 && (
-                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>{t.order.usePoints}</span>
-                  <span className="font-semibold">−{formatEuro(pointsUsed, lang)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>{isPickup ? t.order.methodPickup : t.common.delivery}</span>
-                {isPickup ? (
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
-                ) : freeDelivery && cartLines.length > 0 ? (
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
-                ) : (
-                  <span className="font-semibold text-slate-900 dark:text-white">{formatEuro(DELIVERY_FEE, lang)}</span>
-                )}
-              </div>
-              <div className="mt-1 flex justify-between border-t border-dashed border-emerald-500/30 pt-2 text-base font-black text-slate-900 dark:text-white">
-                <span>{t.common.total}</span>
-                <span className="text-emerald-700 dark:text-emerald-300">{formatEuro(total, lang)}</span>
-              </div>
-            </div>
-
-            {/* Loyalty points this order earns (1 point per €10) */}
-            {currentUser && cartLines.length > 0 && pointsToEarn > 0 && (
-              <p className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-gradient-to-r from-amber-400/15 via-amber-300/10 to-amber-400/15 px-3 py-2.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                <FaStar className="animate-pulse-soft text-amber-400" />
-                {t.order.willEarnPoints.replace("{points}", String(pointsToEarn))}
-              </p>
-            )}
-
-            {belowMinOrder && (
-              <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-600 dark:text-red-400">
-                {minOrderNote} <strong className={design.deliveryGap}>{deliveryGap}</strong>
-              </p>
-            )}
-            <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-              {t.order.freeDeliveryNote} {t.order.foodOnlyNote}
-            </p>
-
-            {!currentUser && (
-              <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-                <Link href="/account" className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  {t.common.signIn}
-                </Link>{" "}
-                - {t.order.signInForDiscount}
-              </p>
-            )}
-
-            <button
-              onClick={handleCheckout}
-              disabled={submitting || cartLines.length === 0}
-              aria-busy={submitting}
-              className="btn-ember btn-shine wiggle-hover mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-bold text-white"
-            >
-              {submitting ? (pick3(lang, "Bestelling versturen…", "Placing order…", "Оформляем заказ…")) : t.common.placeOrder} <FaArrowRight className="wiggle-target" />
-            </button>
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-              <FaLock className="text-emerald-500/70" /> {t.order.securePayment}
-            </p>
-
-            {message && (
-              <p role={message.type === "error" ? "alert" : "status"}
-                className={`mt-3 rounded-xl px-3 py-2 text-center text-sm font-medium ${
-                  message.type === "success"
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "bg-red-500/10 text-red-600 dark:text-red-400"
-                }`}
-              >
-                {message.text}
-              </p>
-            )}
             </details>
           </div>
         </aside>
@@ -1616,7 +1483,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         <OrderSheet titleId="cart-sheet-title" onClose={() => setShowCartModal(false)}>
           <div className="relative w-full rounded-t-3xl border-t border-emerald-500/25 bg-white shadow-2xl dark:bg-[#170d04] sm:max-w-md sm:rounded-3xl sm:border">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
-              <h2 id="cart-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.common.yourOrder}</h2>
+              <h2 id="cart-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.common.yourOrder} · 1/2</h2>
               <button type="button" autoFocus aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")} title={pick3(lang, "Sluiten", "Close", "Закрыть")} onClick={() => setShowCartModal(false)} className={styles.sheetClose}>
                 <FaXmark aria-hidden="true" />
               </button>
@@ -1657,117 +1524,21 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               ))}
             </div>
 
-            {/* Totals */}
-            <div className="border-t border-slate-200 px-5 py-3 dark:border-white/10">
-              {!isPickup && !isCompany && cartLines.length > 0 && (
-                freeDelivery ? (
-                  <p className="animate-pop mb-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    <FaCircleCheck /> {t.order.freeDeliveryUnlocked}
-                  </p>
-                ) : (
-                  <div className="mb-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} {formatEuro(0, lang)}</span>
-                      <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
-                    </div>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
-                      <div
-                        className="progress-ember h-full rounded-full transition-all duration-500"
-                        style={{ width: `${Math.min(100, (payableBeforePoints / FREE_DELIVERY_FROM) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              )}
-              {currentUser && maxPoints > 0 && (
-                <div className="mb-3 rounded-lg border border-amber-300/50 bg-amber-400/10 p-3">
-                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    <span>{t.order.usePoints}</span>
-                    <span>{currentUser.points} {t.order.pointsAvailable}</span>
-                  </div>
-                  <input
-                    type="range" aria-label={t.order.usePoints} aria-valuetext={`${pointsUsed} ${pick3(lang, "punten", "points", "баллов")}`}
-                    min={0}
-                    max={maxPoints}
-                    value={pointsUsed}
-                    onChange={(e) => setPointsToUse(Number(e.target.value))}
-                    className="mt-2 w-full accent-amber-500"
-                  />
-                  <div className="flex justify-between text-xs text-amber-700/80 dark:text-amber-300/80">
-                    <span>{t.order.pointsHint}</span>
-                    <span className="font-bold">−{formatEuro(pointsUsed, lang)}</span>
-                  </div>
-                </div>
-              )}
-              <div className="space-y-2 rounded-lg border border-dashed border-emerald-500/25 bg-slate-50 p-3 text-sm dark:bg-white/5">
-                <div className="pb-2">
-                  {fulfillmentToggle}
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>{t.common.subtotal}</span>
-                  <span className="font-semibold">{formatEuro(subtotal, lang)}</span>
-                </div>
-                {discount > 0 && (
-                  <div className="flex justify-between text-amber-700 dark:text-amber-400">
-                    <span>{discountLabel} {t.common.discount} ({discountPct}%)</span>
-                    <span className="font-semibold">−{formatEuro(discount, lang)}</span>
-                  </div>
-                )}
-                {pointsUsed > 0 && (
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                    <span>{t.order.usePoints}</span>
-                    <span className="font-semibold">−{formatEuro(pointsUsed, lang)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>{isPickup ? t.order.methodPickup : t.common.delivery}</span>
-                  {cartLines.length === 0 || isPickup || freeDelivery ? (
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
-                  ) : (
-                    <span className="font-semibold">{formatEuro(DELIVERY_FEE, lang)}</span>
-                  )}
-                </div>
-                <div className="flex justify-between border-t border-dashed border-emerald-500/30 pt-2 text-base font-black text-slate-900 dark:text-white">
-                  <span>{t.common.total}</span>
-                  <span className="text-emerald-700 dark:text-emerald-300">{formatEuro(total, lang)}</span>
-                </div>
-              </div>
-
-              {currentUser && pointsToEarn > 0 && (
-                <p className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-amber-300/50 bg-gradient-to-r from-amber-400/15 via-amber-300/10 to-amber-400/15 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300">
-                  <FaStar className="animate-pulse-soft text-amber-400" />
-                  {t.order.willEarnPoints.replace("{points}", String(pointsToEarn))}
-                </p>
-              )}
-
-              {belowMinOrder && (
-                <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-600 dark:text-red-400">
-                  {minOrderNote} <strong className={design.deliveryGap}>{deliveryGap}</strong>
-                </p>
-              )}
-              <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-                {t.order.freeDeliveryNote}
-              </p>
-
-              {!currentUser && (
-                <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
-                  <Link href="/account" className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    {t.common.signIn}
-                  </Link>{" "}
-                  - {t.order.signInForDiscount}
-                </p>
-              )}
-
-              <button
-                onClick={handleProceedToCheckout}
-                disabled={cartLines.length === 0 || submitting}
-                className="btn-ember btn-shine mt-3 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white"
-              >
-                {t.common.placeOrder} <FaArrowRight className="text-xs" />
+            <div className={`${ui.panel} px-5 pb-5`}>
+              {cartLines.length > 0 && <>
+                {method}
+                {loyalty}
+                {totals}
+                {guestHint}
+                {feedback}
+              </>}
+              <button type="button" onClick={handleProceedToCheckout} data-cart-next aria-haspopup="dialog"
+                disabled={cartLines.length === 0 || submitting} className={`btn-ember btn-shine ${ui.primary}`}>
+                {pick3(lang, "Verder naar bestellen", "Continue to checkout", "Перейти к оформлению")} <FaArrowRight aria-hidden="true" />
               </button>
-              <p className="mt-2.5 flex items-center justify-center gap-1.5 pb-1 text-[11px] text-slate-400 dark:text-slate-500">
-                <FaLock className="text-emerald-500/70" /> {t.order.securePayment}
-              </p>
+              <button className={ui.link} type="button" onClick={() => setShowCartModal(false)}>
+                {pick3(lang, "Verder met de menukaart", "Back to menu", "Вернуться к меню")}
+              </button>
             </div>
           </div>
         </OrderSheet>
@@ -1775,169 +1546,20 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
       {/* Checkout Modal - Mobile */}
       {showCheckoutModal && (
-        <OrderSheet titleId="checkout-sheet-title" onClose={() => setShowCheckoutModal(false)}>
+        <OrderSheet titleId="checkout-sheet-title" onClose={() => { if (!submitting) setShowCheckoutModal(false); }}>
           <div className="relative w-full rounded-t-3xl border-t border-emerald-500/25 bg-white shadow-2xl dark:bg-[#170d04] sm:max-w-md sm:rounded-3xl sm:border">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
-              <h2 id="checkout-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.order.deliveryDetails}</h2>
-              <button type="button" autoFocus aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")} title={pick3(lang, "Sluiten", "Close", "Закрыть")} onClick={() => setShowCheckoutModal(false)} className={styles.sheetClose}>
+              <h2 id="checkout-sheet-title" className="font-display text-lg font-bold text-slate-900 dark:text-white">{checkoutTitle} · 2/2</h2>
+              <button type="button" autoFocus disabled={submitting} aria-label={pick3(lang, "Sluiten", "Close", "Закрыть")} title={pick3(lang, "Sluiten", "Close", "Закрыть")} onClick={() => setShowCheckoutModal(false)} className={styles.sheetClose}>
                 <FaXmark aria-hidden="true" />
               </button>
             </div>
 
-            <div data-checkout-fields className="form-lux space-y-3 px-5 py-4">
-              {fulfillmentToggle}
-              <input aria-label={t.order.name} autoComplete="name" required maxLength={100}
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t.order.name}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-              <input
-                type="email" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-label={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address for order confirmation", "Эл. почта для подтверждения заказа")}
-                autoComplete="email"
-                required
-                value={currentUser?.email || form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                readOnly={!!currentUser}
-                placeholder={pick3(lang, "E-mailadres voor bestelbevestiging", "Email address", "Эл. почта")}
-                className={`${styles.checkoutEmail} w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white`}
-              />
-              <input aria-label={t.order.phone} type="tel" inputMode="tel" autoComplete="tel" required minLength={5} maxLength={30}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder={t.order.phone}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-              {!isPickup && (
-                <>
-                  <input aria-label={t.order.address} autoComplete="street-address" required maxLength={300}
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    placeholder={t.order.address}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                  <div>
-                    <input aria-label={t.order.postcode} autoComplete="postal-code" required maxLength={10} autoCapitalize="characters" spellCheck={false}
-                      value={form.postcode}
-                      onChange={(e) => setForm({ ...form, postcode: e.target.value })}
-                      placeholder={`${t.order.postcode} (${t.order.postcodeHint})`}
-                      className={`w-full rounded-lg border bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition dark:bg-white/5 dark:text-white ${
-                        postcodeStatus === "outside"
-                          ? "border-red-400 focus:border-red-500 dark:border-red-500/50"
-                          : postcodeStatus === "ok"
-                            ? "border-emerald-400 focus:border-emerald-500 dark:border-emerald-500/50"
-                            : "border-slate-200 focus:border-emerald-500 dark:border-white/10"
-                      }`}
-                    />
-                    {postcodeStatus === "ok" ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        <FaCircleCheck className="shrink-0" /> {t.order.inDeliveryArea}
-                      </p>
-                    ) : postcodeStatus === "outside" ? (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                        <FaCircleExclamation className="shrink-0" /> {t.order.outsideArea}
-                      </p>
-                    ) : (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-                        <FaLocationDot className="shrink-0" /> {t.order.deliveryAreaNote}
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
-              <textarea aria-label={t.order.note} maxLength={500}
-                value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
-                placeholder={`${t.order.note} - ${t.order.notePlaceholder}`}
-                rows={2}
-                className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-
-              {/* Company delivery planning */}
-              {isCompany && (
-                <div className="space-y-2 rounded-lg border border-sky-300/60 bg-sky-500/5 p-3 dark:border-sky-400/30">
-                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
-                    <FaCalendarDays /> {t.schedule.title}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(["asap", "once", "workdays"] as const).map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setScheduleType(opt)} aria-pressed={scheduleType === opt}
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                          scheduleType === opt
-                            ? "bg-sky-600 text-white"
-                            : "border border-slate-200 bg-white text-slate-600 hover:border-sky-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                        }`}
-                      >
-                        {opt === "asap" ? t.schedule.asap : opt === "once" ? t.schedule.once : t.schedule.workdays}
-                      </button>
-                    ))}
-                  </div>
-                  {scheduleType === "once" && (
-                    <div className="flex gap-2">
-                      <input
-                        type="date"
-                        min={today}
-                        value={scheduleDate}
-                        onChange={(e) => setScheduleDate(e.target.value)}
-                        aria-label={t.schedule.date}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                      <input
-                        type="time"
-                        value={scheduleTime}
-                        onChange={(e) => setScheduleTime(e.target.value)}
-                        aria-label={t.schedule.time}
-                        className="w-32 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                    </div>
-                  )}
-                  {scheduleType === "workdays" && (
-                    <>
-                      <input
-                        type="time"
-                        value={scheduleTime}
-                        onChange={(e) => setScheduleTime(e.target.value)}
-                        aria-label={t.schedule.time}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
-                      />
-                      <p className="text-[11px] leading-4 text-sky-700/80 dark:text-sky-300/80">{t.schedule.workdaysNote}</p>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {preOrderNote && scheduleType === "asap" && (
-                <p className="flex items-start gap-2 rounded-lg bg-sky-500/10 px-3 py-2 text-xs leading-5 text-sky-700 dark:text-sky-300">
-                  <FaClock className="mt-0.5 flex-shrink-0" /> {preOrderNote}
-                </p>
-              )}
-
-              {message && (
-                <p role={message.type === "error" ? "alert" : "status"}
-                  className={`rounded-lg px-3 py-2 text-center text-sm font-medium ${
-                    message.type === "success"
-                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "bg-red-500/10 text-red-600 dark:text-red-400"
-                  }`}
-                >
-                  {message.text}
-                </p>
-              )}
-
-              <button
-                onClick={handleCheckout}
-              disabled={submitting || cartLines.length === 0}
-              aria-busy={submitting}
-                className="btn-ember btn-shine flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white"
-              >
-                {submitting ? (pick3(lang, "Bestelling versturen…", "Placing order…", "Оформляем заказ…")) : t.common.placeOrder} <FaArrowRight className="text-xs" />
+            <div className={`${ui.panel} px-5 py-4`} data-cart-checkout>
+              <button className={ui.link} type="button" disabled={submitting} onClick={backToCart} data-cart-back>
+                <FaChevronLeft aria-hidden="true" /> {pick3(lang, "Bestelling wijzigen", "Edit basket", "Изменить заказ")}
               </button>
-              <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                <FaLock className="text-emerald-500/70" /> {t.order.securePayment}
-              </p>
+              {checkout}
             </div>
           </div>
         </OrderSheet>
