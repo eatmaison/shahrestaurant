@@ -34,21 +34,19 @@ import {
 import { useLang, useStore } from "../providers";
 import type { Reservation, ReservationStatus } from "../lib/types";
 import { isPersonalReservation } from "../lib/reservationOwnership";
-import { OPEN_FROM_MIN, OPEN_UNTIL_MIN } from "../lib/openingHours";
+import { arrivalTimes, contactIssues, guestCount, initialPartySize, isClosed, quickTimes, regularDates } from "./bookingChoices";
+import { BookingReview, focusBookingField } from "./BookingReview";
 import styles from "./reservations.module.css";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
 import { CHRISTMAS_DATES, CHRISTMAS_DRINK, CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate, upcomingChristmasDates } from "../lib/christmas";
 import "../cinematic.css";
 
-/** Selectable arrival times: every 30 min within opening hours (last seating 30 min before close). */
-const TIME_SLOTS: string[] = (() => {
-  const slots: string[] = [];
-  for (let m = OPEN_FROM_MIN; m <= OPEN_UNTIL_MIN - 30; m += 30) {
-    slots.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-  }
-  return slots;
-})();
+// Both submission paths send the same elapsed duration, sampled at submission only.
+function elapsedMsSince(start: number) {
+  return Math.round(performance.now() - start);
+}
 
+const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a,+1032+KL+Amsterdam";
 const OCCASIONS = ["", "birthday", "business", "romantic", "family", "other"] as const;
 
 export default function ReservationsPage() {
@@ -63,6 +61,19 @@ export default function ReservationsPage() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [guests, setGuests] = useState(2);
+  const guestEdited = useRef(false);
+  const [touched, setTouched] = useState({ name: false, phone: false, email: false });
+  const [expiredTime, setExpiredTime] = useState(false);
+  function chooseGuests(value: number) {
+    guestEdited.current = true;
+    setGuests(value);
+    setError(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("guests")) {
+      url.searchParams.delete("guests");
+      window.history.replaceState(null, "", url);
+    }
+  }
   const [occasion, setOccasion] = useState<string>("");
   const [note, setNote] = useState("");
   const [prefilled, setPrefilled] = useState(false);
@@ -95,6 +106,7 @@ export default function ReservationsPage() {
     setTime("");
     setError(null);
     setExpiredLink(false);
+    setExpiredTime(false);
     if (isChristmasDate(day)) setOccasion("");
 
     // Keep an email link in sync when switching languages or refreshing the page.
@@ -106,7 +118,10 @@ export default function ReservationsPage() {
   }
 
   useEffect(() => {
-    const day = new URLSearchParams(window.location.search).get("kerst") ?? "";
+    const params = new URLSearchParams(window.location.search);
+    const party = initialPartySize(params);
+    if (party !== null) queueMicrotask(() => { if (!guestEdited.current) setGuests(party); });
+    const day = params.get("kerst") ?? "";
     if (!isChristmasDate(day)) return;
     // Never silently move a guest from an expired campaign link to the other evening.
     queueMicrotask(() => {
@@ -121,7 +136,8 @@ export default function ReservationsPage() {
     if (!checkSeats) return;
     let controller: AbortController | undefined;
     function updateSeats() {
-      if (document.hidden) return;
+      // A server-rendered page may be hydrated after the final arrival has passed.
+      if (document.hidden || !upcomingChristmasDates(amsterdamDateTime()).length) return;
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
@@ -150,12 +166,27 @@ export default function ReservationsPage() {
     "There aren’t enough seats for your group. Choose another date or call us.",
     "Для вашей компании не хватает мест. Выберите другую дату или позвоните нам.");
   const isPastDate = !!date && date < nowLocal.slice(0, 10);
-  const isClosedDay = date !== "" && new Date(`${date}T00:00:00Z`).getUTCDay() === 1;
-  const availableSlots = useMemo(() => {
-    if (isClosedDay || isPastDate || christmasSoldOut) return [];
-    if (!nowLocal || date !== nowLocal.slice(0, 10)) return TIME_SLOTS;
-    return TIME_SLOTS.filter(slot => slot > nowLocal.slice(11, 16));
-  }, [date, isClosedDay, isPastDate, christmasSoldOut, nowLocal]);
+  const isClosedDay = isClosed(date);
+  const availableSlots = useMemo(() => arrivalTimes(date, nowLocal, christmasSoldOut), [date, nowLocal, christmasSoldOut]);
+  const noArrivals = !!date && !availableSlots.length;
+  const nearbyDates = useMemo(() => regularDates(nowLocal), [nowLocal]);
+  const arrivalShortcuts = quickTimes(availableSlots);
+  const guestLimit = christmasSelected ? CHRISTMAS_MAX_GUESTS : 40;
+  const validGuests = Number.isInteger(guests) && guests >= 1 && guests <= guestLimit;
+  // Suggest an alternative only. The guest must choose it and then select an arrival time.
+  const otherChristmas = christmasSelected && validGuests
+    ? christmasDates.find(day => day !== date && (christmasSeats?.[day] ?? 0) >= guests)
+    : undefined;
+  const alternativeDate = noArrivals ? otherChristmas ?? regularDates(nowLocal, date)[0] : undefined;
+  const issues = contactIssues(lang, name, phone, email, christmasSelected && christmasPlan === "pay");
+  function markTouched(field: keyof typeof touched) {
+    setTouched(current => ({ ...current, [field]: true }));
+  }
+  function chooseTime(value: string) {
+    setTime(value);
+    setExpiredTime(false);
+    setError(null);
+  }
 
   // Per-reservation review state (only one open at a time).
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -177,7 +208,11 @@ export default function ReservationsPage() {
     if (done) successRef.current?.focus();
   }, [done]);
   useEffect(() => {
-    if (time && !availableSlots.includes(time)) queueMicrotask(() => setTime(value => value === time ? "" : value));
+    if (!time || availableSlots.includes(time)) return;
+    queueMicrotask(() => {
+      setTime(value => value === time ? "" : value);
+      setExpiredTime(true);
+    });
   }, [availableSlots, time]);
 
   const occasionLabels: Record<string, string> = {
@@ -212,7 +247,19 @@ export default function ReservationsPage() {
     return m;
   }, [reviews]);
 
-  const infoCards = [
+  const infoCards = christmasSelected ? [
+    { Icon: FaWandMagicSparkles, title: CHRISTMAS_TITLE, text: pick3(lang,
+      "Een feestelijke thali met bijna twintig Indiase gerechten.", "A festive thali with nearly twenty Indian dishes.",
+      "Праздничный тали с почти двадцатью индийскими блюдами.") },
+    { Icon: FaChampagneGlasses, title: pick3(lang, "Drankjes", "Drinks", "Напитки"), text: pick3(lang,
+      "Alleen bij online betaling is de Christmas Cocktail inbegrepen.",
+      "The Christmas Cocktail is included only with online payment.",
+      "Рождественский коктейль включён только при оплате онлайн.") },
+    { Icon: FaBellConcierge, title: pick3(lang, "Een grotere tafel", "Larger tables", "Большие компании"), text: pick3(lang,
+      `Bel ons voor een gezelschap van meer dan ${CHRISTMAS_MAX_GUESTS} gasten.`,
+      `For more than ${CHRISTMAS_MAX_GUESTS} guests, call us to discuss your table.`,
+      `Если вас больше ${CHRISTMAS_MAX_GUESTS}, позвоните нам, чтобы обсудить рассадку.`) },
+  ] : [
     { Icon: FaWandMagicSparkles, title: t.reservations.info1Title, text: t.reservations.info1Text },
     { Icon: FaChampagneGlasses, title: t.reservations.info2Title, text: t.reservations.info2Text },
     { Icon: FaBellConcierge, title: t.reservations.info3Title, text: t.reservations.info3Text },
@@ -232,7 +279,7 @@ export default function ReservationsPage() {
     try {
       const res = await fetch("/api/christmas/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         guestName: name.trim(), email: email.trim(), phone: phone.trim(), date, time, guests, note: note.trim() || undefined, lang,
-        expectedPriceCents: CHRISTMAS_PRICE_CENTS, trap: trapRef.current?.value || undefined, elapsedMs: Math.round(performance.now() - formStartedAt.current),
+        expectedPriceCents: CHRISTMAS_PRICE_CENTS, trap: trapRef.current?.value || undefined, elapsedMs: elapsedMsSince(formStartedAt.current),
       }) });
       const data = await res.json().catch(() => null) as { checkoutUrl?: string; error?: string } | null;
       if (res.ok && data?.checkoutUrl) { window.location.assign(data.checkoutUrl); return; }
@@ -252,7 +299,13 @@ export default function ReservationsPage() {
     e.preventDefault();
     if (reservationBusy.current) return;
     setError(null);
-    if (!name.trim() || !phone.trim() || !email.trim() || !date || !time) { setError(t.reservations.errorFillFields); return; }
+    const invalid = (["name", "phone", "email"] as const).find(field => issues[field]);
+    if (invalid) {
+      setTouched({ name: true, phone: true, email: true });
+      focusBookingField(`booking-${invalid}`);
+      return;
+    }
+    if (!date || !time) { setError(t.reservations.errorFillFields); return; }
     if (isClosedDay || !availableSlots.includes(time)) { setError(t.reservations.errorInvalidSlot); return; }
     if (christmasSelected && (!Number.isInteger(guests) || guests < 1 || guests > CHRISTMAS_MAX_GUESTS)) { setError(pick3(lang, `Online kun je voor 1 tot ${CHRISTMAS_MAX_GUESTS} gasten boeken. Bel ons voor een grotere groep.`, `Online booking is for 1 to ${CHRISTMAS_MAX_GUESTS} guests. Call us for a larger group.`, `Онлайн можно забронировать на 1–${CHRISTMAS_MAX_GUESTS} гостей. Для большей группы позвоните нам.`)); return; }
     if (partyTooLarge) { setError(insufficientSeats); return; }
@@ -261,7 +314,7 @@ export default function ReservationsPage() {
     reservationBusy.current = true;
     setSubmitting(true);
     try {
-      const result = await createReservation({ guestName: name, email: email.trim(), phone, date, time, guests, occasion: christmasSelected ? CHRISTMAS_LATER_OCCASION : occasion || undefined, note: note.trim() || undefined, lang, trap: trapRef.current?.value || undefined, elapsedMs: Math.round(performance.now() - formStartedAt.current) });
+      const result = await createReservation({ guestName: name, email: email.trim(), phone, date, time, guests, occasion: christmasSelected ? CHRISTMAS_LATER_OCCASION : occasion || undefined, note: note.trim() || undefined, lang, trap: trapRef.current?.value || undefined, elapsedMs: elapsedMsSince(formStartedAt.current) });
       if (result.ok && result.reservation) { setDone(result.reservation); setNote(""); return; }
       const messages: Record<string, string> = { fillFields: t.reservations.errorFillFields, invalidSlot: t.reservations.errorInvalidSlot, pastDate: t.reservations.errorPastDate,
         soldOut: insufficientSeats,
@@ -273,6 +326,8 @@ export default function ReservationsPage() {
   };
 
   const dateLocale = pick3(lang, "nl-NL", "en-GB", "ru-RU");
+  const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(dateLocale,
+    { timeZone: "Europe/Amsterdam", weekday: "short", day: "numeric", month: "short" });
   const fmtDate = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString(dateLocale, { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -329,9 +384,11 @@ export default function ReservationsPage() {
                   <FaCalendarCheck />
                 </span>
                 <h2 ref={successRef} tabIndex={-1} className="font-display mt-5 text-2xl font-semibold text-slate-900 dark:text-white">
-                  {t.reservations.successTitle}
+                  {done.status === "confirmed" ? t.reservations.successTitle : statusMeta[done.status].label}
                 </h2>
-                <p className="mt-3 max-w-md text-sm leading-7 text-slate-600 dark:text-slate-300">{t.reservations.successText}</p>
+                <p className="mt-3 max-w-md text-sm leading-7 text-slate-600 dark:text-slate-300">{done.status === "confirmed" ? t.reservations.successText : pick3(lang,
+                  "Bel ons als u vragen heeft over uw reservering.", "Please call us with any questions about your booking.",
+                  "Если у вас есть вопросы о бронировании, позвоните нам.")}</p>
                 {/* Reservation "ticket" with a torn scalloped edge */}
                 <div className="ticket-edge mt-6 w-full max-w-sm rounded-t-2xl border border-emerald-500/25 bg-gradient-to-b from-emerald-500/10 to-slate-50/80 p-5 pb-8 text-left shadow-lg shadow-emerald-900/10 dark:to-white/5">
                   <div className="flex items-center justify-between">
@@ -341,8 +398,12 @@ export default function ReservationsPage() {
                   {(done.occasion === CHRISTMAS_OCCASION || done.occasion === CHRISTMAS_LATER_OCCASION) && <p className="mt-2 inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-white">{occasionLabels[done.occasion]}</p>}
                   <p className="font-display mt-2 text-lg font-bold text-slate-900 dark:text-white">{fmtDate(done.date)}</p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                    {done.time} · {done.guests} {t.reservations.guestsSuffix}
+                    {done.time} · {guestCount(lang, done.guests)}
                   </p>
+                  {done.occasion === CHRISTMAS_LATER_OCCASION && <p className="mt-3 text-sm font-semibold">
+                    {christmasEuro(done.guests * CHRISTMAS_PRICE_CENTS)} · {pick3(lang,
+                      "Te betalen in het restaurant, exclusief drankjes.", "Due at the restaurant, excluding drinks.", "Оплата в ресторане, напитки отдельно.")}
+                  </p>}
                   <div className="gold-rule mt-4" />
                   <p className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <FaLocationDot className="text-emerald-500" /> Klaprozenweg 36a, Amsterdam
@@ -350,25 +411,43 @@ export default function ReservationsPage() {
                 </div>
                 {done.email && (
                   <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-                    {t.reservations.successEmailNote} <span className="font-semibold">{done.email}</span>
+                    {pick3(lang, "E-mail voor deze reservering", "Booking email", "Электронная почта для бронирования")} <span className="font-semibold [overflow-wrap:anywhere]">{done.email}</span>
                   </p>
                 )}
+                <a className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4" href={DIRECTIONS} target="_blank" rel="noopener noreferrer">
+                  <FaLocationDot aria-hidden="true" />{t.reservations.getDirections}
+                </a>
                 <button type="button" onClick={() => downloadReservationCalendar(done)} className="mt-5 min-h-11 rounded-full border px-5 py-3 text-sm font-semibold">{pick3(lang, "Toevoegen aan agenda", "Add to calendar", "Добавить в календарь")}</button>
                 <button
-                  onClick={() => { chooseDate(""); setDone(null); }}
+                  onClick={() => {
+                    chooseDate("");
+                    chooseGuests(2);
+                    setOccasion("");
+                    setTouched({ name: false, phone: false, email: false });
+                    setDone(null);
+                    requestAnimationFrame(() => focusBookingField("booking-date"));
+                  }}
                   className="btn-ember btn-shine mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white"
                 >
                   {t.reservations.makeAnother}
                 </button>
               </div>
             ) : (
-              <form aria-describedby={error ? "reservation-error" : undefined} onSubmit={submit} className="form-lux" aria-busy={submitting}>
+              <form aria-labelledby="booking-title" data-booking-form aria-describedby={error ? "reservation-error" : undefined} onSubmit={submit} className="form-lux" aria-busy={submitting}>
                 {/* Spam trap: invisible to people and assistive technology; bots that fill every field are refused. */}
                 <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Leave empty<input ref={trapRef} type="text" name="shah_hp_field" tabIndex={-1} autoComplete="off" defaultValue="" /></label></div>
                 <div className="ornament">
-                  <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{t.reservations.formTitle}</h2>
+                  <h2 id="booking-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">{t.reservations.formTitle}</h2>
                 </div>
 
+                <fieldset disabled={submitting} className="min-w-0">
+                <legend className="sr-only">{t.reservations.formTitle}</legend>
+                {christmasUpcoming && !christmasSelected && <div className={styles.jump}>
+                  <button type="button" onClick={() => focusBookingField("booking-date")}>
+                    {pick3(lang, "Direct naar de kalender", "Go straight to the calendar", "Перейти к календарю")}
+                    <span aria-hidden="true">↓</span>
+                  </button>
+                </div>}
                 {expiredLink && <p role="status" className="mt-4 text-sm font-semibold">
                   {pick3(lang, "Voor deze avond kunt u niet meer reserveren. Kies een andere datum.", "Bookings for that evening have closed. Please choose another date.", "На этот рождественский ужин запись закрыта. Выберите другую дату.")}
                 </p>}
@@ -436,7 +515,7 @@ export default function ReservationsPage() {
                           <label key={value} data-christmas-plan={value} className={`relative flex min-w-0 cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${christmasPlan === value ? "border-amber-500 bg-white shadow-md dark:bg-white/10" : "border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/5"}`}>
                             {/* The badge sits on the card's top edge, so it never pushes the title onto a second line. */}
                             {badge && <span data-christmas-badge className="absolute -top-2.5 right-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-2.5 py-1 text-[0.65rem] font-bold uppercase leading-none tracking-wide text-white shadow-sm"><span aria-hidden="true">🍸</span>{badge}</span>}
-                            <input type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => { setChristmasPlan(value); setError(null); }} className="accent-amber-600" />
+                            <input id={`plan-${value}`} type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => { setChristmasPlan(value); setError(null); }} className="accent-amber-600" />
                             <span className="flex min-w-0 flex-1 flex-col">
                               <strong className="block text-balance text-[0.95rem] leading-snug text-slate-900 dark:text-white">{label}</strong>
                               <span className="mt-1 block leading-snug text-slate-700 dark:text-slate-200">{menu}</span>
@@ -453,15 +532,25 @@ export default function ReservationsPage() {
                   </div>
                 )}
 
-                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <h3 className={styles.stage}><span aria-hidden="true">01</span>{pick3(lang, "Uw tafel", "Your table", "Ваш столик")}</h3>
+                {nearbyDates.length > 0 && !christmasSelected && (
+                  <div className={styles.quick} role="group" data-regular-dates aria-label={pick3(lang, "Komende dinerdata", "Upcoming dinner dates", "Ближайшие даты ужина")}>
+                    {nearbyDates.map(day => <button type="button" key={day} aria-pressed={day === date}
+                      onClick={() => chooseDate(day)}>
+                      <time dateTime={day}>{day === nowLocal.slice(0, 10) ? pick3(lang, "Vandaag", "Today", "Сегодня") : shortDate(day)}</time>
+                    </button>)}
+                  </div>
+                )}
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   {/* Date */}
                   <label className="block min-w-0">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <FaCalendarCheck className="text-emerald-500" /> {t.reservations.date} *
+                      <FaCalendarCheck aria-hidden="true" className="text-emerald-500" /> {t.reservations.date} *
                       {/* Shown from tablet width up: on a phone it pushed the "Date *" label onto two lines. */}
                       {christmasSelected && <span className="hidden whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white sm:inline-block">{christmasLabel}</span>}
                     </span>
                     <input
+                      id="booking-date"
                       ref={dateInput}
                       disabled={submitting}
                       type="date"
@@ -477,18 +566,21 @@ export default function ReservationsPage() {
                   {/* Time */}
                   <label className="block">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <FaClock className="text-emerald-500" /> {t.reservations.time} *
+                      <FaClock aria-hidden="true" className="text-emerald-500" /> {t.reservations.time} *
                     </span>
                     <select
-                      disabled={!date || availableSlots.length === 0}
+                      id="booking-time"
+                      disabled={!date || noArrivals}
                       aria-describedby="reservation-availability"
                       required
                       value={time}
-                      onChange={(e) => setTime(e.target.value)}
+                      onChange={(e) => chooseTime(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     >
                       <option value="" disabled>
-                        --:--
+                        {date
+                          ? pick3(lang, "Kies een tijd", "Choose a time", "Выберите время")
+                          : pick3(lang, "Eerst de datum", "Choose date first", "Сначала дата")}
                       </option>
                       {availableSlots.map((s) => (
                         <option key={s} value={s} className="dark:bg-[#170d04]">
@@ -499,101 +591,139 @@ export default function ReservationsPage() {
                   </label>
                 </div>
 
-                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">{isPastDate ? t.reservations.errorPastDate
-                  : christmasSoldOut ? pick3(lang, "Deze avond is volgeboekt. Kies een andere datum.", "This evening is fully booked. Choose another date.", "Все места на этот вечер заняты. Выберите другую дату.")
-                  : isClosedDay ? (pick3(lang, "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag.", "We are closed on Mondays. Choose Tuesday through Sunday.", "По понедельникам мы закрыты. Выберите день со вторника по воскресенье.")) : date && !availableSlots.length ? (pick3(lang, "Er zijn vandaag geen aankomsttijden meer. Kies een andere datum.", "There are no arrival times left today. Choose another date.", "На сегодня свободного времени не осталось. Выберите другую дату.")) : (pick3(lang, "Alle tijden zijn lokale tijden in Amsterdam.", "All times are local to Amsterdam.", "Всё время указано по Амстердаму."))}</p>
+                {arrivalShortcuts.length > 0 && <div className={styles.quick} role="group" data-time-shortcuts
+                  aria-label={pick3(lang, "Snel een aankomsttijd kiezen", "Quick arrival times", "Быстрый выбор времени")}>
+                  {arrivalShortcuts.map(slot => <button key={slot} type="button" aria-pressed={slot === time} onClick={() => chooseTime(slot)}>
+                    <time dateTime={slot}>{slot}</time>
+                  </button>)}
+                </div>}
+                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                  {isPastDate ? t.reservations.errorPastDate
+                    : christmasSoldOut ? pick3(lang, "Deze avond is volgeboekt. Kies een andere datum.", "This evening is fully booked. Choose another date.", "Все места на этот вечер заняты. Выберите другую дату.")
+                    : isClosedDay ? pick3(lang, "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag.", "We are closed on Mondays. Choose Tuesday through Sunday.", "По понедельникам мы закрыты. Выберите день со вторника по воскресенье.")
+                    : noArrivals ? pick3(lang, "Er zijn geen aankomsttijden meer. Kies een andere datum.", "There are no arrival times left. Choose another date.", "Свободного времени не осталось. Выберите другую дату.")
+                    : expiredTime ? pick3(lang, "Uw tijd is verstreken. Kies een nieuwe tijd.", "Your arrival time has passed. Choose another time.", "Выбранное время прошло. Выберите другое.")
+                    : pick3(lang, "Alle tijden zijn lokale tijden in Amsterdam.", "All times are local to Amsterdam.", "Всё время указано по Амстердаму.")}
+                </p>
+                {alternativeDate && <button className={styles.alternative} type="button"
+                  onClick={() => { chooseDate(alternativeDate); requestAnimationFrame(() => focusBookingField("booking-time")); }}>
+                  {pick3(lang, "Kies", "Choose", "Выбрать")} {fmtDate(alternativeDate)}
+                </button>}
                 {/* Guests */}
                 <div className="mt-4">
-                  <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <FaUserGroup className="text-emerald-500" /> {t.reservations.guests} *
+                  <span id="party-label" className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <FaUserGroup aria-hidden="true" className="text-emerald-500" /> {t.reservations.guests} *
                   </span>
-                  <div data-reservation-guests className="flex flex-wrap items-center gap-2">
-                    {[2, 3, 4, 5, 6, 8].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setGuests(n)}
-                        aria-pressed={guests === n}
-                        className={`h-11 w-11 rounded-full border text-sm font-bold transition duration-200 hover:-translate-y-0.5 ${
-                          guests === n
-                            ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 shadow-md shadow-emerald-600/15 dark:text-emerald-300"
-                            : "border-slate-200 bg-white text-slate-500 hover:border-emerald-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-400"
-                        }`}
-                      >
-                        {n}
-                      </button>
+                  <div data-reservation-guests className={styles.sizes} role="group" aria-labelledby="party-label">
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                      <button key={n} type="button" aria-label={guestCount(lang, n)}
+                        onClick={() => chooseGuests(n)} aria-pressed={guests === n}>{n}</button>
                     ))}
+                  </div>
+                  <div className={styles.counter}>
+                    <button type="button" aria-label={pick3(lang, "Eén gast minder", "Remove one guest", "Убрать одного гостя")}
+                      disabled={!Number.isInteger(guests) || guests <= 1} onClick={() => chooseGuests(guests - 1)}>−</button>
                     <input
+                      id="booking-guests" aria-describedby="party-guidance"
+                      aria-invalid={!validGuests || partyTooLarge}
                       type="number"
                       min={1}
-                      max={christmasSelected ? CHRISTMAS_MAX_GUESTS : 40} required step={1} inputMode="numeric"
+                      max={guestLimit} required step={1} inputMode="numeric"
                       value={guests || ""}
-                      onChange={e => setGuests(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0)}
+                      onChange={e => chooseGuests(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0)}
                       aria-label={t.reservations.guests}
                       className="h-10 w-20 rounded-full border border-slate-200 bg-white px-4 text-center text-sm font-bold text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     />
+                    <button type="button" aria-label={pick3(lang, "Eén gast meer", "Add one guest", "Добавить одного гостя")}
+                      disabled={!Number.isInteger(guests) || guests >= guestLimit || (placesLeft !== undefined && guests >= placesLeft)}
+                      onClick={() => chooseGuests(guests + 1)}>+</button>
+                    <label htmlFor="booking-guests">{pick3(lang, "Totaal", "Party size", "Всего гостей")}</label>
                   </div>
-                  {partyTooLarge && !christmasSoldOut && <p className="mt-3 text-sm font-semibold" role="status">{insufficientSeats}</p>}
-                  <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{christmasSelected ? pick3(lang,
+                  <div id="party-guidance">
+                    {!validGuests && <p role="status" className={styles.correction}>{pick3(lang,
+                    `Vul een heel aantal in van 1 tot en met ${guestLimit}.`,
+                    `Enter a whole number from 1 to ${guestLimit}.`, `Введите целое число от 1 до ${guestLimit}.`)}</p>}
+                    {partyTooLarge && !christmasSoldOut && <p className="mt-3 text-sm font-semibold" role="status">{insufficientSeats}</p>}
+                    {partyTooLarge && !noArrivals && otherChristmas && <button type="button" className={styles.alternative}
+                      onClick={() => { chooseDate(otherChristmas); requestAnimationFrame(() => focusBookingField("booking-time")); }}>
+                      {pick3(lang, "Kies", "Choose", "Выбрать")} {fmtDate(otherChristmas)}
+                    </button>}
+                    <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{christmasSelected ? pick3(lang,
                     `Voor kerst kunt u online reserveren tot en met ${CHRISTMAS_MAX_GUESTS} gasten. Bel ons voor een grotere groep.`,
                     `Book Christmas dinner online for up to ${CHRISTMAS_MAX_GUESTS} guests. For a larger group, call us.`,
                     `Онлайн можно забронировать рождественский ужин на ${CHRISTMAS_MAX_GUESTS} гостей или меньше. Для большей группы позвоните нам.`) : t.reservations.largeGroupNote} <a href="tel:+31203412995" className="inline-flex min-h-11 items-center font-semibold underline">+31 20 341 2995</a></p>
+                  </div>
                 </div>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <h3 className={styles.stage}><span aria-hidden="true">02</span>{pick3(lang, "Contactgegevens", "Contact details", "Контактные данные")}</h3>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   {/* Name */}
                   <label className="block">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <FaUser className="text-emerald-500" /> {t.reservations.name} *
+                      <FaUser aria-hidden="true" className="text-emerald-500" /> {t.reservations.name} *
                     </span>
                     <input maxLength={100}
                       type="text"
                       required
                       autoComplete="name"
+                      id="booking-name"
+                      aria-invalid={touched.name && !!issues.name}
+                      aria-describedby={touched.name && issues.name ? "name-issue" : undefined}
+                      onBlur={() => markTouched("name")} onInvalid={() => markTouched("name")}
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); setError(null); }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     />
+                    {touched.name && issues.name && <span id="name-issue" role="status" className={styles.correction}>{issues.name}</span>}
                   </label>
 
                   {/* Phone */}
                   <label className="block">
                     <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <FaPhone className="text-emerald-500" /> {t.reservations.phone} *
+                      <FaPhone aria-hidden="true" className="text-emerald-500" /> {t.reservations.phone} *
                     </span>
                     <input inputMode="tel" maxLength={30}
                       type="tel"
                       required
                       autoComplete="tel"
+                      id="booking-phone"
+                      aria-invalid={touched.phone && !!issues.phone}
+                      aria-describedby={touched.phone && issues.phone ? "phone-issue" : undefined}
+                      onBlur={() => markTouched("phone")} onInvalid={() => markTouched("phone")}
                       placeholder="+31 6 …"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => { setPhone(e.target.value); setError(null); }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     />
+                    {touched.phone && issues.phone && <span id="phone-issue" role="status" className={styles.correction}>{issues.phone}</span>}
                   </label>
                 </div>
 
                 {/* Email */}
                 <label className="mt-4 block">
                   <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <FaEnvelope className="text-emerald-500" /> {t.reservations.email} *
+                    <FaEnvelope aria-hidden="true" className="text-emerald-500" /> {t.reservations.email} *
                   </span>
                   <input required maxLength={254} inputMode="email" autoCapitalize="none" spellCheck={false}
                     type="email"
                     autoComplete="email"
+                    id="booking-email"
+                    aria-invalid={touched.email && !!issues.email}
+                    aria-describedby={touched.email && issues.email ? "email-issue" : "email-hint"}
+                    onBlur={() => markTouched("email")} onInvalid={() => markTouched("email")}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setError(null); }}
                     className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
-                  <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">{t.reservations.emailHint}</span>
+                  {touched.email && issues.email && <span id="email-issue" role="status" className={styles.correction}>{issues.email}</span>}
+                  <span id="email-hint" className="mt-1 block text-xs text-slate-400 dark:text-slate-500">{t.reservations.emailHint}</span>
                 </label>
 
                 {/* Occasion (Christmas books the Christmas menu itself) */}
                 {!christmasSelected && <div className="mt-4">
-                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span id="occasion-label" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t.reservations.occasion}
                   </span>
-                  <div data-reservation-occasions className="flex flex-wrap gap-2">
+                  <div data-reservation-occasions role="group" aria-labelledby="occasion-label" className="flex flex-wrap gap-2">
                     {OCCASIONS.map((o) => (
                       <button
                         key={o || "none"}
@@ -619,18 +749,25 @@ export default function ReservationsPage() {
                   </span>
                   <textarea
                     rows={3}
+                    id="booking-note" aria-describedby="note-count"
                     maxLength={500}
                     placeholder={t.reservations.notePlaceholder}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
                 </label>
 
-                <p className="mt-1 text-right text-xs text-slate-500" aria-live="off">{note.length}/500</p>
-                {date && time && availableSlots.includes(time) && (!christmasSelected || christmasTotal > 0) && <output className="mt-4 block rounded-xl border border-emerald-500/20 p-4 text-sm" aria-live="polite">{fmtDate(date)} · {time} · {guests || "—"} {t.reservations.guestsSuffix}{christmasSelected && <><br /><strong>{christmasPlan === "pay" ? `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}` : CHRISTMAS_TITLE}: {guests || "—"} × {christmasEuro(CHRISTMAS_PRICE_CENTS)} = {christmasEuro(christmasTotal)}</strong><br /><span className="text-xs">{christmasPlan === "pay"
-                  ? pick3(lang, "Je tafel is gereserveerd zodra de online betaling binnen is (iDEAL, kaart e.a. via Mollie).", "Your table is booked as soon as the online payment is in (iDEAL, card and more via Mollie).", "Столик бронируется после онлайн-оплаты (iDEAL, карта и др. через Mollie).")
-                  : pick3(lang, "Je betaalt in het restaurant. Drankjes zijn niet inbegrepen.", "You pay in the restaurant. Drinks are not included.", "Оплата в ресторане. Напитки не включены.")}</span></>}</output>}
+                <p id="note-count" className="mt-1 text-right text-xs text-slate-500">
+                  {note.length >= 450
+                    ? pick3(lang, `Nog ${500 - note.length} tekens`, `Characters left · ${500 - note.length}`, `Осталось символов · ${500 - note.length}`)
+                    : `${note.length}/500`}
+                </p>
+                <BookingReview date={date} formattedDate={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? fmtDate(date) : "—"}
+                  time={availableSlots.includes(time) ? time : ""} unavailable={noArrivals}
+                  guests={validGuests && !partyTooLarge ? guests : 0} occasion={occasion ? occasionLabels[occasion] : ""}
+                  plan={christmasSelected ? christmasPlan : undefined} />
+                </fieldset>
                 {error && (
                   <p id="reservation-error" ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400">
                     {error}
@@ -640,11 +777,13 @@ export default function ReservationsPage() {
                 <button
                   type="submit"
                   aria-busy={submitting}
-                  disabled={submitting || availableSlots.length === 0 || partyTooLarge}
+                  disabled={submitting || noArrivals || partyTooLarge}
                   className="btn-ember btn-shine mt-6 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <FaCalendarCheck />
-                  {submitting ? t.reservations.submitting : christmasSelected && christmasPlan === "pay" && christmasTotal > 0 && availableSlots.length > 0 ? `${pick3(lang, "Betaal", "Pay", "Оплатить")} ${christmasEuro(christmasTotal)} ${pick3(lang, "en bevestig", "and confirm", "и подтвердить")}` : t.reservations.submit}
+                  <FaCalendarCheck aria-hidden="true" />
+                  {submitting ? t.reservations.submitting : christmasSelected && christmasPlan === "pay" && christmasTotal > 0 && availableSlots.length > 0 ? `${pick3(lang, "Betaal", "Pay", "Оплатить")} ${christmasEuro(christmasTotal)} ${pick3(lang, "en bevestig", "and confirm", "и подтвердить")}` : christmasSelected && christmasPlan === "later"
+                    ? pick3(lang, "Reserveren en ter plaatse betalen", "Book and pay at the restaurant", "Забронировать с оплатой в ресторане")
+                    : t.reservations.submit}
                 </button>
               </form>
             )}
@@ -719,7 +858,7 @@ export default function ReservationsPage() {
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        RSV-{r.reservationNumber} · {r.time} · {r.guests} {t.reservations.guestsSuffix}
+                        RSV-{r.reservationNumber} · {r.time} · {guestCount(lang, r.guests)}
                         {r.occasion ? ` · ${occasionLabels[r.occasion] ?? r.occasion}` : ""}
                       </p>
                       {isUpcoming && (
@@ -787,7 +926,7 @@ export default function ReservationsPage() {
                             placeholder={t.reviews.reservationPlaceholder}
                             rows={3}
                             maxLength={500}
-                            className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                            className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                           />
                           <div className="flex gap-2">
                             <button
@@ -871,7 +1010,7 @@ export default function ReservationsPage() {
               <div className="reservation-map-toolbar">
                 <span className="inline-flex items-center gap-2"><FaLocationDot /> Klaprozenweg 36a</span>
                 <a
-                  href="https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a,+1032+KL+Amsterdam"
+                  href={DIRECTIONS}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-ember btn-shine inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white"

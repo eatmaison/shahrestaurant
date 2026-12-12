@@ -2,6 +2,9 @@ import { CHRISTMAS_PRICE_CENTS, upcomingChristmasDates } from "./christmas";
 import { DINNER_PHOTOS, PHOTO_ALT, photoJpeg } from "./festive";
 import { amsterdamDateTime } from "./restaurantClock";
 import type { Metadata } from "next";
+import { homepageInterior } from "./interiorPhotography";
+import { getEditedRestaurantPhoto } from "./editedRestaurantPhotos";
+import { homeContent } from "./homeContent";
 import { availableLocales, HREFLANG, localizedPath, PUBLIC_PATHS, type PublicPageKey, type SiteLocale } from "./locale";
 
 export const SITE_URL = "https://shahrestaurant.nl";
@@ -40,6 +43,30 @@ const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; descripti
   },
 };
 
+/** Year-round previews use the same public JPEG and accessible copy as the page. */
+function previewImage(key: PublicPageKey, locale: SiteLocale) {
+  if (key === "christmas") {
+    const id = DINNER_PHOTOS[0];
+    return { url: photoJpeg(id), width: 1200, height: 400, type: "image/jpeg", alt: PHOTO_ALT[id][locale] };
+  }
+  if (key === "home" || key === "reservations") {
+    const room = key === "home" ? homepageInterior.gallery[0] : homepageInterior.dining;
+    return { url: room.src, width: 1440, height: 960, type: "image/jpeg", alt: room[locale].alt };
+  }
+  if (key === "menu") {
+    const photo = getEditedRestaurantPhoto("/brand/shah-table-v1.webp")?.jpeg;
+    if (photo) return { url: photo.src, width: photo.width, height: photo.height, type: "image/jpeg", alt: homeContent[locale].dishAlt };
+  }
+  return {
+    url: SOCIAL_IMAGE, width: 1200, height: 630, type: "image/png",
+    alt: {
+      nl: "Het blauwgroene Shah-logo op een crèmekleurige achtergrond.",
+      en: "The teal Shah logo on a cream background.",
+      ru: "Бирюзовый логотип Shah на кремовом фоне.",
+    }[locale],
+  };
+}
+
 export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata {
   const page = pages[key][locale];
   const remaining = key === "christmas" ? upcomingChristmasDates(amsterdamDateTime()).length : 0;
@@ -56,7 +83,7 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
     en: `Spend ${both ? "Christmas Eve or " : ""}Christmas Day at Shah Restaurant in Amsterdam-Noord. Enjoy an Indian thali with nearly 20 dishes for €${price} per person. Book a table online.`,
     ru: `${both ? "24 и " : ""}25 декабря в Shah Restaurant в Амстердам-Норд подаём праздничный индийский тали. Почти 20 блюд за ${price} € с человека. Забронируйте столик онлайн.`,
   }[locale] : page.description;
-  const image = key === "christmas" ? photoJpeg(DINNER_PHOTOS[0]) : SOCIAL_IMAGE;
+  const image = previewImage(key, locale);
   const path = localizedPath(PUBLIC_PATHS[key], locale);
   const locales = availableLocales(PUBLIC_PATHS[key]);
   const ogLocale: Record<SiteLocale, string> = { nl: "nl_NL", en: "en_GB", ru: "ru_RU" };
@@ -72,13 +99,9 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
       type: "website", siteName: "Shah Restaurant", title, description, url: path,
       locale: ogLocale[locale],
       alternateLocale: locales.filter(code => code !== locale).map(code => ogLocale[code]),
-      images: [{
-        url: image, width: 1200, height: key === "christmas" ? 400 : 630,
-        alt: key === "christmas" ? PHOTO_ALT[DINNER_PHOTOS[0]][locale]
-          : locale === "ru" ? "Shah Restaurant в Амстердам-Норд" : "Shah Restaurant in Amsterdam-Noord",
-      }],
+      images: [image],
     },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   };
 }
@@ -89,16 +112,27 @@ export function siteSchema(locale: SiteLocale) {
   const homePath = localizedPath(PUBLIC_PATHS.home, locale);
   const menuPath = localizedPath(PUBLIC_PATHS.menu, locale);
   const home = `${SITE_URL}${homePath}`;
+  const menu = `${SITE_URL}${menuPath}`;
+  const booking = `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`;
+  const restaurant = { "@id": `${SITE_URL}/#restaurant` };
+  const photos = (["home", "menu", "reservations"] as const).map(key => {
+    const image = previewImage(key, locale);
+    const url = `${SITE_URL}${image.url}`;
+    return {
+      "@type": "ImageObject", "@id": `${url}#image`, url, contentUrl: url,
+      caption: image.alt, encodingFormat: image.type, width: image.width, height: image.height,
+    };
+  });
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Restaurant", "@id": `${SITE_URL}/#restaurant`, name: "Shah Restaurant", alternateName: "The Tandoor Company",
-        url: `${SITE_URL}/`, image: `${SITE_URL}/brand/shah-room-v1.webp`,
+        "@type": "Restaurant", ...restaurant, name: "Shah Restaurant", alternateName: "The Tandoor Company",
+        url: `${SITE_URL}/`, image: photos,
         maximumAttendeeCapacity: 100,
         potentialAction: {
           "@type": "ReserveAction",
-          target: `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`,
+          target: booking,
           result: { "@type": "FoodEstablishmentReservation" },
         },
         logo: `${SITE_URL}/brand/shah-landscape-teal-v1.svg`,
@@ -106,23 +140,22 @@ export function siteSchema(locale: SiteLocale) {
         address: { "@type": "PostalAddress", streetAddress: "Klaprozenweg 36a", postalCode: "1032 KL", addressLocality: "Amsterdam", addressCountry: "NL" },
         // BAG address point, verified through PDOK Locatieserver on 11 November 2026.
         geo: { "@type": "GeoCoordinates", latitude: 52.39763814, longitude: 4.91025655 },
-        servesCuisine: ["Indian", "Tandoori", "Curry", "Biryani"], acceptsReservations: true,
+        servesCuisine: ["Indian", "Tandoori", "Curry", "Biryani"], acceptsReservations: booking,
         priceRange: { nl: "Circa €35 per persoon", en: "About €35 per person", ru: "Около 35 € на человека" }[locale],
-        menu: `${SITE_URL}${menuPath}`,
-        hasMap: "https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a+1032+KL+Amsterdam",
+        menu, hasMenu: { "@type": "Menu", "@id": `${menu}#menu`, url: menu },
+        hasMap: "https://www.google.com/maps/search/?api=1&query=52.39763814%2C4.91025655",
         openingHoursSpecification: {
           "@type": "OpeningHoursSpecification", dayOfWeek: ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], opens: "15:00", closes: "22:00",
         },
       },
       { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "Shah Restaurant", url: `${SITE_URL}/`, logo: `${SITE_URL}/brand/shah-landscape-teal-v1.svg` },
-      { "@type": "WebSite", "@id": `${home}#website`, name: "Shah Restaurant", url: home, inLanguage: HREFLANG[locale], publisher: { "@id": `${SITE_URL}/#organization` },
+      { "@type": "WebSite", "@id": `${home}#website`, name: "Shah Restaurant", url: home, inLanguage: HREFLANG[locale], about: restaurant, publisher: { "@id": `${SITE_URL}/#organization` },
         potentialAction: {
           "@type": "SearchAction",
           target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}${menuPath}?q={search_term_string}` },
           "query-input": "required name=search_term_string",
         },
       },
-      { "@type": "ImageObject", "@id": `${SITE_URL}/#restaurant-image`, contentUrl: `${SITE_URL}/brand/shah-room-v1.webp`, caption: { nl: "De eetzaal van Shah Restaurant in Amsterdam-Noord", en: "The dining room at Shah Restaurant in Amsterdam-Noord", ru: "Обеденный зал Shah Restaurant в Амстердам-Норд" }[locale] },
     ],
   };
 }

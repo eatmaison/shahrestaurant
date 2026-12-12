@@ -12,8 +12,8 @@ export const interiorPhotography = [
     "src": "/brand/shah-interior-photos-v1/shah-eetzaal-teal-bank-1440.jpg",
     "category": "interior",
     "nl": {
-      "title": "Eetzaal met teal bank",
-      "alt": "Tealgroene bank, gedekte tafels en het ronde Shah-logo tegen een houten wand."
+      "title": "Eetzaal met blauwgroene bank",
+      "alt": "Blauwgroene bank en gedekte tafels bij een houten lattenwand met het ronde Shah-logo."
     },
     "en": {
       "title": "Dining room with teal banquette",
@@ -93,15 +93,15 @@ export const interiorPhotography = [
     "category": "interior",
     "nl": {
       "title": "Dineren aan het raam",
-      "alt": "Een gedekte tafel bij het raam, met gestoffeerde stoelen en het Shah-logo op het glas."
+      "alt": "Roze stoelen bij een gedekte tafel aan het raam met het Shah-logo op het glas."
     },
     "en": {
       "title": "Dining by the window",
-      "alt": "A set table by the window, with upholstered chairs and the Shah logo on the glass."
+      "alt": "Pink chairs around a set table by the window, with the Shah logo on the glass."
     },
     "ru": {
       "title": "Ужин у окна",
-      "alt": "Сервированный стол у окна, мягкие стулья и логотип Shah на стекле."
+      "alt": "Розовые стулья у накрытого стола и логотип Shah на оконном стекле."
     }
   },
   {
@@ -132,8 +132,8 @@ export const interiorPhotography = [
       "alt": "Tables between high upholstered booth seats, lit by the large window."
     },
     "ru": {
-      "title": "Кабинки у окна при дневном свете",
-      "alt": "Столы между высокими мягкими диванами, освещённые большим окном."
+      "title": "Столики у окна при дневном свете",
+      "alt": "Дневной свет из большого окна падает на столики между диванами с высокими спинками."
     }
   },
   {

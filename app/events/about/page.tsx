@@ -1,8 +1,9 @@
 "use client";
 
+import { EventHero } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
 import Link from "../../components/LocaleLink";
-import { FaArrowRight, FaAward, FaHeart, FaLeaf, FaStar, FaUtensils } from "../../components/icons/fa6";
+import { FaArrowRight, FaAward, FaHeart, FaLeaf, FaUtensils } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
 import { EventsContactCta } from "../../components/EventsContactCta";
 
@@ -42,35 +43,25 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/about" />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(217,126,38,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Ons verhaal" : "Our story"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl ? "Over Shah Restaurant Amsterdam" : "About Shah Restaurant Amsterdam"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Een authentiek Indiaas familierestaurant in Amsterdam-Noord waar traditionele tandoori-technieken en aromatische kruiden samenkomen - met warme gastvrijheid en een bijzonder familieverhaal."
-              : "An authentic family-run Indian restaurant in Amsterdam-Noord where traditional tandoori techniques and aromatic spices come together - with warm hospitality and a remarkable family story."}
-          </p>
-        </div>
-      </section>
+      <EventHero scene="about" eyebrow={nl ? "Ons verhaal" : "Our story"}
+        title={nl ? "Over Shah Restaurant Amsterdam" : "About Shah Restaurant Amsterdam"}
+        intro={nl
+          ? "Van de hotelkeukens in India tot onze eigen eetzaal in Amsterdam-Noord. Ontdek hoe onze familie samen Shah Restaurant begon."
+          : "From hotel kitchens in India to our own dining room in Amsterdam-Noord. Discover how our family came together to open Shah Restaurant."}
+        jump={nl ? "Lees ons verhaal" : "Read our story"} />
 
-      {/* Story */}
-      <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+      <section id="event-options" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
         <article className="prose prose-slate mx-auto max-w-none dark:prose-invert">
           <div className="rounded-[2rem] border border-emerald-500/20 bg-white p-8 shadow-2xl shadow-emerald-900/10 dark:border-emerald-400/15 dark:bg-[#16140f] sm:p-10">
             <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-white sm:text-3xl">
               {nl ? "Een familieverhaal van passie voor smaak" : "A family story of passion for flavour"}
             </h2>
+            <p className="mt-4 font-medium">{nl
+              ? "The Tandoor Company heet nu Shah Restaurant. U vindt ons aan de Klaprozenweg 36a in Amsterdam-Noord."
+              : "The Tandoor Company is now Shah Restaurant. Find us at Klaprozenweg 36a in Amsterdam-Noord."}</p>
             <p className="mt-5 text-sm leading-8 text-slate-600 dark:text-slate-300 sm:text-base">
               {nl
                 ? "Achter onze keuken schuilt een bijzonder verhaal. Onze vader heeft meer dan 32 jaar ervaring in de horeca in Nederland en werkte daarvoor 8 jaar in de keukens van vijfsterrenhotels in India. Gedurende zijn carrière heeft hij meer dan 28 restaurants voor anderen opgezet en meer dan 40 koks opgeleid in de kunst van de Indiase keuken."
@@ -114,11 +105,6 @@ export default function AboutPage() {
       <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
         <figure className="relative overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-gradient-to-br from-emerald-950 via-[#1a160e] to-[#12100c] p-8 text-center text-white shadow-2xl shadow-emerald-900/30 sm:p-12">
           <div className="spice-dots pointer-events-none absolute inset-0 opacity-25" />
-          <span className="mx-auto flex justify-center text-amber-300">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <FaStar key={s} className="text-sm" />
-            ))}
-          </span>
           <blockquote className="font-display mt-4 text-lg italic leading-8 text-stone-100 sm:text-xl">
             {nl
               ? "“Goed eten begint met passie, traditie en aandacht voor detail. Elke gast is een uitgenodigde vriend aan onze familietafel.”"
@@ -152,7 +138,7 @@ export default function AboutPage() {
             <FaArrowRight className="text-emerald-600 transition group-hover:translate-x-1 dark:text-emerald-400" />
           </Link>
           <Link
-            href="/order"
+            href="/menukaart"
             className="group flex items-center justify-between rounded-2xl border border-emerald-500/15 bg-white p-4 transition hover:border-emerald-500/40 dark:border-emerald-400/10 dark:bg-white/5"
           >
             <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
@@ -163,7 +149,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <EventsContactCta />
+      <EventsContactCta topic={nl ? "Ons verhaal" : "Our story"} />
     </div>
   );
 }

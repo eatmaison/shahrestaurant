@@ -19,6 +19,11 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | "sizes
   placeholderFit?: "cover" | "contain";
 };
 
+/** Use a bounded, downloadable JPEG for the no-JavaScript and open-in-new-tab paths. */
+export function galleryImageUrl(src: string) {
+  return getInteriorPhoto(src)?.src ?? getEditedRestaurantPhoto(src)?.jpeg.src ?? getEventGalleryJpegFallback(src)?.src ?? src;
+}
+
 /** Controlled local gallery delivery; uploaded URLs retain the existing Next Image path. */
 export function EventGalleryPhoto({
   src, alt, sizes, fill = false, width, height, priority = false, preload = false,
@@ -33,8 +38,8 @@ export function EventGalleryPhoto({
   if (!photo) {
     return <Image {...attributes} src={src} alt={alt} sizes={sizes} fill={fill}
       width={fill ? undefined : width} height={fill ? undefined : height}
-      priority={priority} preload={preload} loading={eager ? "eager" : loading}
-      decoding={decoding} fetchPriority={fetchPriority} style={style} onLoad={onLoad} />;
+      loading={eager ? "eager" : loading}
+      decoding={decoding} fetchPriority={fetchPriority ?? (eager ? "high" : undefined)} style={style} onLoad={onLoad} />;
   }
   const imageStyle: CSSProperties = {
     ...(fill ? { position: "absolute", inset: 0, width: "100%", height: "100%" } : {}),

@@ -1,166 +1,207 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
-import { contentLang } from "../../lib/locale";
-import { EventGalleryPhoto } from "../../components/EventGalleryPhoto";
+import { EventGalleryPhoto, galleryImageUrl } from "../../components/EventGalleryPhoto";
 import { getEventGalleryPhoto } from "../../lib/eventGalleryPhotos";
 import { getEditedRestaurantPhoto } from "../../lib/editedRestaurantPhotos";
 import { getInteriorPhoto } from "../../lib/interiorPhotoAssets";
 import { interiorPhotography } from "../../lib/interiorPhotography";
-import { useEffect, useState } from "react";
-import { FaCamera, FaImage } from "../../components/icons/fa6";
+import { FaArrowLeft, FaArrowRight, FaExpand, FaXmark } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
-import { localePath } from "../../lib/locale";
+import { contentLang, localePath } from "../../lib/locale";
 import { EventsContactCta } from "../../components/EventsContactCta";
+import Link from "../../components/LocaleLink";
 import type { GalleryImage } from "../../lib/types";
+import styles from "../events.module.css";
 
-/**
- * Gallery lives on its own URL so images get indexed for image search
- * (Google Images is a strong SEO channel for "restaurant Amsterdam" queries).
- * Real photography lives in /public/photos/. Descriptive alt text is
- * critical for SEO and accessibility.
- */
-type GalleryItem = { src: string; alt: string; category: string; caption?: string; portrait?: boolean };
+type Category = "dishes" | "interior" | "bar" | "ambiance";
+type GalleryItem = { src: string; alt: string; category: Category; caption?: string; portrait?: boolean };
 
-function photoAspect(src: string) {
-  const photo = getInteriorPhoto(src) ?? getEditedRestaurantPhoto(src);
-  return photo ? { aspectRatio: photo.width / photo.height } : undefined;
+function asset(src: string) {
+  return getInteriorPhoto(src) ?? getEditedRestaurantPhoto(src) ?? getEventGalleryPhoto(src);
+}
+
+// Keep only URLs accepted by the image delivery path. Inline previews stay out of structured data.
+function safeUpload(image: GalleryImage) {
+  if (typeof image?.url !== "string" || !image.url) return false;
+  if (/^data:image\/(?:png|webp|jpeg|avif|gif);base64,/i.test(image.url)) return true;
+  try {
+    const url = new URL(image.url, "https://shahrestaurant.nl");
+    if (image.url.startsWith("/") && !image.url.startsWith("//")) return url.origin === "https://shahrestaurant.nl";
+    return url.protocol === "https:" && url.hostname.endsWith(".digitaloceanspaces.com");
+  } catch {
+    return false;
+  }
 }
 
 export default function GalleryPage() {
   const { lang } = useLang();
   const nl = lang === "nl";
-
-  // Admin-uploaded photos (stored in DigitalOcean Spaces, managed in /admin).
   const [uploaded, setUploaded] = useState<GalleryImage[]>([]);
+  const [filter, setFilter] = useState<Category | "all">("all");
+  const [active, setActive] = useState<string | null>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
-    fetch("/api/gallery", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.ok && Array.isArray(d.images)) setUploaded(d.images);
+    const controller = new AbortController();
+    fetch("/api/gallery", { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (data?.ok && Array.isArray(data.images) && !controller.signal.aborted) {
+          setUploaded(data.images.filter(safeUpload));
+        }
       })
-      .catch(() => {});
+      .catch(() => { /* The full local gallery remains available offline. */ });
+    return () => controller.abort();
   }, []);
 
-  const cat = {
-    dishes: nl ? "Gerechten" : "Dishes",
+  const labels = {
+    all: nl ? "Alles" : "All",
     interior: nl ? "Interieur" : "Interior",
-    bar: nl ? "Bar & Drankjes" : "Bar & Drinks",
-    ambiance: nl ? "Sfeer" : "Ambiance",
+    dishes: nl ? "Gerechten" : "Dishes",
+    bar: nl ? "Bar & drankjes" : "Bar & drinks",
+    ambiance: nl ? "Sfeer" : "Atmosphere",
   };
-
-  const items: GalleryItem[] = [
-    // Newest admin uploads first, then the built-in photography.
-    ...uploaded.map((g): GalleryItem => {
-      const label =
-        ({ dishes: cat.dishes, interior: cat.interior, bar: cat.bar, ambiance: cat.ambiance } as Record<string, string>)[
-          g.category
-        ] ?? (g.category || cat.ambiance);
-      return {
-        src: g.url,
-        alt: (nl ? g.altNl || g.alt : g.alt) || (nl ? "Foto van Shah Restaurant Amsterdam" : "Photo of Shah Restaurant Amsterdam"),
-        category: label,
-        portrait: g.portrait,
-      };
-    }),
+  const photos: GalleryItem[] = [
     ...interiorPhotography.map(photo => ({
       src: photo.src,
       alt: photo[contentLang(lang)].alt,
       caption: photo[contentLang(lang)].title,
-      category: cat[photo.category],
+      category: photo.category,
     })),
-    { src: "/photos/687A0402.jpeg", alt: nl ? "Naan, curry, rijst en een drankje op tafel bij Shah Restaurant" : "Naan, curry, rice and a drink on the table at Shah Restaurant", category: cat.dishes },
-    { src: "/photos/687A0210.jpeg", alt: nl ? "Modern restaurantinterieur met een warme sfeer" : "Modern restaurant interior with a warm atmosphere", category: cat.interior },
-    { src: "/photos/687A0211.jpeg", alt: nl ? "Eetzaal van Shah Restaurant met tafels en gestoffeerde stoelen" : "Shah Restaurant dining room with tables and upholstered chairs", category: cat.interior },
-    { src: "/photos/687A0216.jpeg", alt: nl ? "Tafels en hanglampen in de eetzaal van Shah Restaurant" : "Tables and pendant lights in the Shah Restaurant dining room", category: cat.interior },
-    { src: "/photos/687A0321.jpeg", alt: nl ? "Eethoek met tafels, stoelen en zicht op de bar" : "Dining area with tables, chairs and a view of the bar", category: cat.interior },
-    { src: "/photos/687A0090.jpeg", alt: nl ? "Zwevende wijnfles aan de bar van Shah Restaurant" : "Floating wine bottle at the bar of Shah Restaurant", category: cat.bar },
-    { src: "/photos/687A0336.jpeg", alt: nl ? "Een stijlvolle en gastvrije sfeer om samen te genieten" : "A stylish and welcoming atmosphere to enjoy together", category: cat.interior },
-    { src: "/photos/687A0343.jpeg", alt: nl ? "Stijlvolle bar waar cocktails en gastvrijheid samenkomen" : "Stylish bar where cocktails and hospitality come together", category: cat.bar },
-    { src: "/photos/687A0412.jpeg", alt: nl ? "Samen genieten van curry, rijst en tandoori gerechten" : "Sharing curry, rice and tandoori dishes together", category: cat.ambiance },
+    { src: "/photos/687A0402.jpeg", alt: nl ? "Naan, curry en rijst naast een hoog glas met een oranje drankje" : "Naan, curry and rice beside a tall orange drink", category: "dishes" },
+    { src: "/photos/687A0210.jpeg", alt: nl ? "Gedekte tafels langs een bruine bank bij het raam" : "Tables set along a brown banquette by the window", category: "interior" },
+    { src: "/photos/687A0211.jpeg", alt: nl ? "Roze stoelen rond tafels bij de hoge ramen" : "Pink chairs around tables by the tall windows", category: "interior" },
+    { src: "/photos/687A0216.jpeg", alt: nl ? "Een rij tafels met marmerpatroon onder gouden hanglampen" : "A row of marble-patterned tables under gold pendant lights", category: "interior" },
+    { src: "/photos/687A0321.jpeg", alt: nl ? "Vanuit de eetzaal kijk je langs de hanglampen naar de verlichte bar" : "A view past pendant lights from the dining room to the illuminated bar", category: "interior" },
+    { src: "/photos/687A0090.jpeg", alt: nl ? "Een wijnfles lijkt boven de bar te zweven" : "A wine bottle appears to float above the bar", category: "bar" },
+    { src: "/photos/687A0336.jpeg", alt: nl ? "Roze bloesems op de voorgrond en rode stoelen bij de ramen" : "Pink blossoms in front of red chairs by the windows", category: "interior" },
+    { src: "/photos/687A0343.jpeg", alt: nl ? "Glazen en flessen op verlichte planken boven de tapkranen" : "Glasses and bottles on lit shelves above the beer taps", category: "bar" },
+    { src: "/photos/687A0412.jpeg", alt: nl ? "Een gast schept rijst op naast een kom curry en een mandje naan" : "A diner serving rice beside a bowl of curry and a basket of naan", category: "dishes" },
+    ...uploaded.map((image): GalleryItem => {
+      const category = (["dishes", "interior", "bar"] as const).find(key => key === image.category) ?? "ambiance";
+      const alt = nl ? image.altNl || image.alt : image.alt || image.altNl;
+      return {
+        src: image.url,
+        alt: (typeof alt === "string" && alt.trim()) || labels[category] + " · Shah Restaurant",
+        caption: typeof image.category === "string" && !Object.hasOwn(labels, image.category) ? image.category : undefined,
+        category,
+        portrait: image.portrait,
+      };
+    }),
   ];
-
+  const bySource = new Map<string, GalleryItem>();
+  for (const photo of photos) if (!bySource.has(photo.src)) bySource.set(photo.src, photo);
+  const items = Array.from(bySource.values());
+  const shown = filter === "all" ? items : items.filter(item => item.category === filter);
+  const current = shown.findIndex(item => item.src === active);
+  const selected = shown[current];
+  const move = (offset: number) => setActive(shown[(current + offset + shown.length) % shown.length].src);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ImageGallery",
-    name: "Shah Restaurant Amsterdam - Gallery",
-    description: nl
-      ? "Foto's van Shah Restaurant Amsterdam: interieur, gerechten en evenementen."
-      : "Photos of Shah Restaurant Amsterdam: interior, dishes and events.",
+    name: nl ? "Galerij van Shah Restaurant in Amsterdam-Noord" : "Shah Restaurant gallery in Amsterdam-Noord",
+    inLanguage: nl ? "nl-NL" : "en",
     url: `https://shahrestaurant.nl${localePath("/events/gallery", lang)}`,
-    image: items.map((item) => {
-      const src = getEditedRestaurantPhoto(item.src)?.src ?? getEventGalleryPhoto(item.src)?.src ?? item.src;
-      return src.startsWith("http") ? src : `https://shahrestaurant.nl${src}`;
+    about: { "@id": "https://shahrestaurant.nl/#restaurant" },
+    image: items.filter(item => !/^data:/i.test(item.src)).map(item => {
+      const photo = asset(item.src);
+      return {
+        "@type": "ImageObject",
+        contentUrl: new URL(galleryImageUrl(item.src), "https://shahrestaurant.nl").href,
+        caption: item.caption || item.alt,
+        description: item.alt,
+        width: photo?.width,
+        height: photo?.height,
+      };
     }),
   };
 
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/gallery" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(196,154,58,0.12),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Galerij" : "Gallery"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl ? "Sfeer, gerechten en momenten" : "Ambiance, dishes and moments"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Kijk binnen bij Shah Restaurant aan de Klaprozenweg in Amsterdam-Noord. Bekijk onze eetzaal, gedekte tafels, bar en Indiase gerechten."
-              : "Take a look inside Shah Restaurant on Klaprozenweg in Amsterdam-Noord. Explore the dining room, table settings, bar and Indian dishes."}
-          </p>
+      <header className={styles.galleryHeader}>
+        <div>
+          <span className={styles.eyebrow}>{nl ? "Galerij" : "Gallery"} · Amsterdam-Noord</span>
+          <h1 className="font-display">{nl ? "Sfeer, gerechten en momenten" : "Ambiance, dishes and moments"}</h1>
+          <p>{nl
+            ? "Kijk binnen bij Shah Restaurant aan de Klaprozenweg. Bekijk de tafels bij het raam, de bar en onze Indiase gerechten."
+            : "Step inside Shah Restaurant on Klaprozenweg. Explore the window tables, the bar and our Indian dishes."}</p>
         </div>
-      </section>
+        <div className={styles.actions}>
+          <Link className={styles.primary} href="/reserveren">{nl ? "Reserveer een tafel" : "Reserve a table"}</Link>
+          <Link className={styles.textLink} href="/menukaart">{nl ? "Menukaart" : "Menu"} <FaArrowRight /></Link>
+        </div>
+      </header>
 
-      {/* Masonry grid - portrait photos keep their tall ratio */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
-          {items.map((item, i) => (
-            <figure
-              key={item.src}
-              className="animate-fade-up group relative mb-4 break-inside-avoid overflow-hidden rounded-3xl border border-emerald-500/15 bg-white shadow-lg shadow-emerald-900/5 transition hover:-translate-y-1 hover:shadow-2xl dark:border-emerald-400/10 dark:bg-white/5"
-              style={{ animationDelay: `${Math.min(i, 8) * 0.06}s`, animationName: i === 0 ? "none" : undefined }}
-            >
-              <div
-                style={photoAspect(item.src)}
-                className={`relative w-full overflow-hidden bg-gradient-to-br from-emerald-500/10 to-amber-500/10 ${
-                  item.portrait ? "aspect-[3/4]" : "aspect-[4/3]"
-                }`}
-              >
-                <EventGalleryPhoto
-                  src={item.src}
-                  alt={item.alt}
-                  fill
-                  sizes="(min-width: 1280px) 395px, (min-width: 1024px) calc((100vw - 96px) / 3), (min-width: 640px) calc((100vw - 64px) / 2), calc(100vw - 32px)"
-                  loading={i === 0 ? "eager" : "lazy"}
-                  fetchPriority={i === 0 ? "high" : undefined}
-                  className="object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition duration-500 group-hover:opacity-100" />
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-wide" style={{ backgroundColor: "var(--shah-brand-teal)", color: "#fffdfa" }}>
-                  <FaImage className="text-xs" /> {item.category}
-                </span>
-              </div>
-              <figcaption className="px-5 py-4 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                {item.caption ?? item.alt}
-              </figcaption>
-            </figure>
+      <section className={styles.album} aria-label={nl ? "Foto’s van Shah" : "Shah photographs"}>
+        <div className={styles.filters} role="group" aria-label={nl ? "Filter foto’s" : "Filter photos"}>
+          {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
+            <button type="button" key={key} aria-pressed={key === filter} aria-controls="gallery-photos"
+              onClick={() => setFilter(key)}>{labels[key]}</button>
           ))}
+          <span role="status">{shown.length} {nl ? (shown.length === 1 ? "foto" : "foto’s") : (shown.length === 1 ? "photo" : "photos")}</span>
         </div>
-        <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-slate-400 dark:text-slate-500">
-          <FaCamera />{" "}
-          {nl
-            ? "Meer beelden en portfolio op aanvraag - neem contact op voor een uitgebreide selectie."
-            : "More imagery and full portfolio on request - contact us for an extended selection."}
-        </p>
+        <div id="gallery-photos" className={styles.photos}>
+          {shown.map((item, index) => {
+            const photo = asset(item.src);
+            const aspectRatio = photo ? photo.width / photo.height : item.portrait ? 3 / 4 : 4 / 3;
+            const href = galleryImageUrl(item.src);
+            return (
+              <figure key={item.src} id={photo ? item.src.split("/").pop()?.split(".")[0] : undefined}
+                style={{ flexGrow: aspectRatio, flexBasis: (aspectRatio * 17) + "rem" }}>
+                <a href={href} aria-haspopup="dialog" style={{ aspectRatio }}
+                  aria-label={(nl ? "Vergroot foto · " : "Enlarge photo · ") + item.alt}
+                  onClick={event => {
+                    if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || !viewer.current?.showModal) return;
+                    event.preventDefault();
+                    setActive(item.src);
+                    viewer.current.showModal();
+                  }}>
+                  <EventGalleryPhoto src={item.src} alt={item.alt} fill placeholderFit="contain"
+                    sizes="(max-width: 639px) 94vw, (max-width: 1000px) 52vw, 460px"
+                    loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} />
+                  <span className={styles.expand} aria-hidden="true"><FaExpand /></span>
+                </a>
+                <figcaption>{item.caption || item.alt}</figcaption>
+              </figure>
+            );
+          })}
+        </div>
       </section>
 
+      <dialog className={styles.viewer} ref={viewer} aria-label={nl ? "Foto bekijken" : "Photo viewer"}
+        onClose={() => setActive(null)}
+        onClick={event => { if (event.target === event.currentTarget) viewer.current?.close(); }}
+        onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || !selected) return;
+          switch (event.key) {
+            case "ArrowLeft": move(-1); break;
+            case "ArrowRight": move(1); break;
+            case "Home": setActive(shown[0].src); break;
+            case "End": setActive(shown[shown.length - 1].src); break;
+            default: return;
+          }
+          event.preventDefault();
+        }}>
+        <div className={styles.toolbar}>
+          <button type="button" onClick={() => viewer.current?.close()} aria-label={nl ? "Sluiten" : "Close"}>
+            <FaXmark />
+          </button>
+          <span>{current + 1} / {shown.length}</span>
+          <button type="button" onClick={() => move(-1)} aria-label={nl ? "Vorige foto" : "Previous photo"}><FaArrowLeft /></button>
+          <button type="button" onClick={() => move(1)} aria-label={nl ? "Volgende foto" : "Next photo"}><FaArrowRight /></button>
+        </div>
+        {selected && (
+          <div className={styles.fullFrame}>
+            <EventGalleryPhoto key={selected.src} src={selected.src} alt={selected.alt}
+              fill placeholderFit="contain" loading="eager" sizes="(min-width: 1472px) 1440px, 96vw" />
+          </div>
+        )}
+        <p role="status" aria-atomic="true">{selected && <>{current + 1} / {shown.length} · {selected.alt}</>}</p>
+      </dialog>
       <EventsContactCta />
     </div>
   );

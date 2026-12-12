@@ -949,3 +949,171 @@
   box-shadow: inset 0 1px #fff5, 0 3px #976c2d, 0 10px 24px -8px #00161880;
 }
 .home.home .primaryButton:active { box-shadow: inset 0 2px 6px #40240030; }
+
+/* Chapters share brass edges and the same vanishing point as the table. */
+.home .pageProgress {
+  position: fixed; inset: var(--site-header-height, 96px) 0 auto; z-index: 51;
+  height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: left center;
+  background: linear-gradient(90deg, #a97532, #edbe69 76%, #f9dfa4);
+}
+.home[data-film-view="opening"] .pageProgress, .home[data-motion="off"] .pageProgress { display: none; }
+.home.home [data-section] { scroll-margin-block-start: 0; }
+.home.home [data-section]:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
+.home.home .sectionNavInner {
+  gap: clamp(14px, 1.8vw, 30px); overflow-x: auto; scrollbar-width: thin;
+  scroll-padding-inline: 1.5rem; scrollbar-color: var(--line) transparent;
+}
+.home.home .sectionNavInner > * { flex: 0 0 auto; white-space: nowrap; }
+.home.home .sectionNavInner > a { min-height: 68px; gap: .55rem; }
+.home.home .sectionNavInner > a:focus-visible { outline-offset: -1px; }
+.home.home .sectionNavInner .motionToggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+  padding-inline: .85rem; min-height: 44px; margin-inline: 3px; border: 1px solid var(--line);
+  border-radius: 24px; color: var(--ink); font-size: 13px;
+}
+.home .motionToggle span { width: .85rem; text-align: center; color: var(--gold); }
+.home .motionToggle[aria-pressed="true"] { background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.home.home .openingHeading { isolation: isolate; }
+.rosette {
+  position: absolute; z-index: -1; pointer-events: none; right: -6%; top: 44%;
+  width: min(32vw, 400px); aspect-ratio: 1; transform: translateY(-50%) perspective(1000px) rotateY(-26deg);
+  opacity: .63; color: var(--gold);
+}
+.rosette::before {
+  content: ""; position: absolute; inset: 20%;
+  background: url("/brand/shah-mark-gold-v1.svg") no-repeat center / contain; opacity: .62;
+  filter: drop-shadow(2px 6px 6px #0005);
+}
+.rosette i, .rosette i::before, .rosette i::after {
+  position: absolute; inset: 9%; border: 1px solid currentColor; border-radius: 30% 50%;
+  box-shadow: 1px 2px 0 #0002; opacity: .52;
+}
+.rosette i::before, .rosette i::after { content: ""; inset: -1px; transform: rotate(30deg); }
+.rosette i::after { transform: rotate(60deg); }
+.rosette i:nth-child(2) { transform: rotate(90deg); }
+.rosette i:last-child { inset: -1%; border-radius: 50%; border-style: dotted; opacity: .56; }
+.rosette i:last-child::before, .rosette i:last-child::after { inset: 6%; border-radius: 50%; }
+.rosette i:last-child::after { inset: 18%; }
+.home.home .planLink, .home.home .addressActions button, .home.home .findQuestion button {
+  min-height: 44px; display: inline-flex; align-items: center; gap: .55rem; font-size: .92rem;
+  font-weight: 500; text-decoration: underline; text-underline-offset: .36em; text-decoration-color: var(--gold);
+}
+.home .planLink svg { color: var(--gold); }
+.home.home .primaryButton {
+  background-image: linear-gradient(117deg, #fff4 0%, transparent 58%, #752f0012);
+  box-shadow: 0 3px #976634, 0 10px 20px #0002, inset 0 1px #fff5;
+}
+.home.home .primaryButton:hover { box-shadow: 0 4px #a97635, 0 12px 20px #0003; }
+.home.home .primaryButton:active { box-shadow: inset 0 2px 5px #0003; }
+.home.home .gallerySection[data-gallery-pinned] .galleryFooter {
+  position: relative; border-top: 1px solid var(--line);
+}
+.home.home .gallerySection[data-gallery-pinned] .galleryFooter::before {
+  content: ""; position: absolute; inset: -1px 0 auto; height: 2px;
+  background: var(--gold); transform-origin: left; transform: scaleX(var(--gallery-read, 0));
+}
+.home.home .gallerySection[data-gallery-pinned] .galleryItem {
+  transform: perspective(1050px) translate3d(var(--gallery-x, 0px), var(--gallery-y, 0px), var(--gallery-depth, 0px))
+    rotateY(var(--gallery-turn, 0deg)) scale(var(--gallery-scale, 1));
+  transform-origin: 28% center;
+}
+.home.home .gallerySection[data-gallery-pinned] .galleryContinue { min-height: 44px; }
+.home.home .storyPhoto > div { box-shadow: 8px 8px var(--shah-surface), 9px 9px var(--gold), 18px 22px 42px #0003; }
+.home.home .storyPhoto figcaption { padding-top: 1.6rem; }
+.home.home .storyContent blockquote {
+  border-inline-start: 2px solid var(--gold);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 7%, transparent), transparent);
+  padding-block: .42em;
+}
+.home.home .eveningPhoto, .home.home .visitPhoto {
+  box-shadow: 0 1px 0 var(--gold), 0 12px 24px -8px #0006;
+}
+.home.home .eveningItem { display: flex; flex-direction: column; min-width: 0; }
+.home.home .eveningItem > p { flex: 1; }
+.home.home .eveningItem > .textLink { align-self: flex-start; min-height: 44px; }
+.home.home .occasionLinks > a { gap: clamp(12px, 2vw, 2rem); }
+.home.home .occasionNumber {
+  display: inline-grid; place-items: center; width: 2.8rem; height: 2.8rem; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 50%; box-shadow: inset 0 3px 6px #0002;
+}
+.home.home .reviewsGrid figure {
+  position: relative; padding: clamp(20px, 2.3vw, 36px); border: 1px solid var(--line);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--gold) 7%, transparent), transparent);
+  box-shadow: 0 12px 34px -24px #0008; overflow-wrap: anywhere;
+}
+.home.home .reviewsGrid figure::before {
+  content: "”"; position: absolute; inset: .15em .24em auto auto; font: 5rem/1 Georgia, serif; color: var(--gold); opacity: .55;
+}
+.home.home .addressActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .9rem; margin-block: .3rem .6rem; }
+.addressActions span { color: var(--muted); font-size: .88rem; }
+.home.home .contactLink { min-height: 44px; overflow-wrap: anywhere; }
+.home.home .findQuestion {
+  display: flex; gap: .8rem; align-items: center; padding: .3rem .9rem; margin-bottom: 1.1rem;
+  border-radius: 6px; border: 1px solid var(--line); box-shadow: inset 0 3px 10px #0002;
+  background: var(--shah-surface);
+}
+.home .findQuestion:focus-within { outline: 2px solid var(--gold); outline-offset: 3px; }
+.home .findQuestion input { flex: 1; min-width: 0; color: var(--ink); font-size: 16px; height: 44px; background: transparent; }
+.home .findQuestion input::placeholder { color: var(--muted); }
+.home .findQuestion input::-webkit-search-cancel-button { display: none; }
+.home .findQuestion span { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+.home .noMatches { line-height: 1.8; margin-block: 1.5rem; }
+.home .noMatches a { color: var(--gold); text-decoration: underline; white-space: nowrap; }
+.home.home .faqList details[open] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 6%, transparent), transparent);
+  box-shadow: inset 2px 0 var(--gold);
+}
+.home.home .faqList summary { padding-inline: clamp(12px, 1.5vw, 24px); }
+.home.home .faqList details > p { padding-inline: clamp(12px, 1.5vw, 24px); }
+.home.home .faqList :is(summary, a), .home.home [data-section] :is(button, input) { scroll-margin-block: 4px 92px; }
+.home.home[data-motion="off"] :is([data-parallax], [data-reveal], [data-tilt], .faqList details[open] > p) {
+  transform: none; animation: none; transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home[data-motion="on"] .rosette {
+    transform: translateY(-50%) perspective(1000px) rotateY(calc(var(--scene-progress, .5) * 55deg - 20deg)) rotateZ(calc((var(--scene-progress, .5) - .5) * 36deg));
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home.home[data-motion="on"] [data-tilt]:not([data-reveal="pending"]) {
+    transform: perspective(1050px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform .24s var(--ease-out), box-shadow .22s;
+  }
+  .home.home[data-motion="on"] [data-tilt]:hover { box-shadow: 0 2px 0 var(--gold), 0 20px 34px -10px #0008; }
+  .home.home[data-motion="on"] [data-tilt]::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at var(--light-x, 50%) var(--light-y, 50%), #fff2, transparent 62%);
+  }
+  .home.home[data-motion="on"] [data-tilt]:hover::after { opacity: 1; }
+  .home.home[data-motion="on"] :is(.dish, .occasionLinks a) {
+    transition: transform .32s var(--ease-out), box-shadow .32s var(--ease-out), background-color .32s;
+  }
+  .home.home[data-motion="on"] :is(.dish, .occasionLinks a):is(:hover, :focus-visible) {
+    transform: perspective(1100px) translateZ(8px) rotateX(1.8deg);
+    background-color: color-mix(in srgb, var(--gold) 6%, transparent);
+    box-shadow: 0 13px 22px -16px #0009;
+  }
+}
+@media (max-width: 1100px) {
+  .home.home .chapterLead { display: none; }
+  .home.home .sectionNavInner { justify-content: flex-start; }
+  .rosette { right: -9%; opacity: .29; }
+}
+@media (max-width: 700px) {
+  .home.home .sectionNavInner { gap: 1.25rem; }
+  .home.home .sectionNavInner > a { min-height: 62px; }
+  .home.home .sectionNavInner > a > span { display: none; }
+  .home.home .gallerySection[data-gallery-pinned] .galleryItem[aria-hidden="true"] figcaption { visibility: hidden; }
+  .home.home .gallerySection[data-gallery-pinned] .galleryStage { padding-bottom: max(86px, calc(72px + env(safe-area-inset-bottom))); }
+  .home.home .occasionNumber { width: 2rem; height: 2rem; font-size: .95rem; }
+  .rosette { top: 28%; width: 44vw; opacity: .22; }
+  .home.home .faqList { min-width: 0; }
+  .home.home .findQuestion { gap: .55rem; padding-inline: .65rem; }
+}
+@media (forced-colors: active) {
+  .rosette, .pageProgress { display: none; }
+  .home.home .faqList details[open] { border-inline-start: 3px solid Highlight; }
+}
+@media print {
+  .home :is(.sectionNav, .pageProgress, .findQuestion, .addressActions, .rosette) { display: none; }
+}

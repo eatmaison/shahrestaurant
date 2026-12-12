@@ -26,6 +26,8 @@ export function useHomeChoreography(
     let frame = 0, disposed = false, scanQueued = false;
     const entryFrames = new Set<number>();
     let previousView = "";
+    let previousChapter = "";
+    const progressBar = root.querySelector<HTMLElement>("[data-page-progress]");
     const fine = window.matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)");
 
     const reveal = (node: HTMLElement) => {
@@ -67,7 +69,14 @@ export function useHomeChoreography(
       const viewport = window.innerHeight;
       const filmBounds = track.getBoundingClientRect();
       const sceneMeasurements = [...activeScenes].map(scene => ({ scene, bounds: scene.getBoundingClientRect() }));
-      const travelFactor = enabled ? (fine.matches ? 48 : 20) : 0;
+      // Pick the chapter crossing the reading line, independent of observer entry order.
+      const line = viewport * .38;
+      const chapter = sceneMeasurements.find(({ scene, bounds }) => scene.hasAttribute("data-section") && bounds.top <= line && bounds.bottom > line)?.scene.id;
+      if (chapter && chapter !== previousChapter) { onSection(chapter); previousChapter = chapter; }
+      const scrollable = document.documentElement.scrollHeight - viewport;
+      const fraction = Math.min(1, Math.max(0, window.scrollY / Math.max(1, scrollable)));
+      if (progressBar) progressBar.style.transform = "scaleX(" + fraction.toFixed(5) + ")";
+      const travelFactor = fine.matches ? 48 : 20;
       const dismissed = track.dataset.filmConsumed === "true" || track.dataset.filmHandoff === "true" || !!track.dataset.filmFallback;
       const view = !dismissed && filmBounds.bottom > 1 && filmBounds.top < viewport ? "opening" : "content";
       if (root.dataset.filmView !== view) root.dataset.filmView = view;
@@ -77,8 +86,9 @@ export function useHomeChoreography(
       }
       for (const { scene, bounds } of sceneMeasurements) {
         const progress = Math.max(0, Math.min(1, (viewport - bounds.top) / Math.max(1, viewport + bounds.height)));
+        if (!enabled) continue;
         scene.style.setProperty("--scene-progress", progress.toFixed(4));
-        const travel = enabled ? (0.5 - progress) * travelFactor : 0;
+        const travel = (0.5 - progress) * travelFactor;
         scene.style.setProperty("--scene-shift", `${travel.toFixed(2)}px`);
       }
     };
@@ -88,7 +98,6 @@ export function useHomeChoreography(
         const scene = entry.target as HTMLElement;
         scene.dataset.sceneActive = entry.isIntersecting ? "true" : "false";
         if (entry.isIntersecting) activeScenes.add(scene); else activeScenes.delete(scene);
-        if (entry.isIntersecting && scene.dataset.section !== undefined && scene.id) onSection(scene.id);
       }
       schedule();
     }, { rootMargin: "12% 0px 12% 0px", threshold: 0 });
@@ -216,6 +225,7 @@ export function useHomeChoreography(
       fine.removeEventListener("change", schedule);
       root.querySelectorAll<HTMLElement>("[data-opening-chapter] [data-reveal]").forEach(node => { node.dataset.reveal = "visible"; });
       for (const node of reveals) node.dataset.reveal = "visible";
+      if (progressBar) progressBar.style.removeProperty("transform");
       for (const scene of scenes) {
         scene.style.removeProperty("--scene-progress"); scene.style.removeProperty("--scene-shift");
         delete scene.dataset.sceneActive;

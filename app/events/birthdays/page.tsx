@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { EventHero, GuestGuide, matchGroups } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
 import { FaCakeCandles, FaCheck, FaGift, FaGuitar, FaHeart, FaMusic, FaStar, FaUsers, FaUtensils } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
@@ -10,6 +12,7 @@ import { EventsContactCta } from "../../components/EventsContactCta";
 export default function BirthdaysPage() {
   const { lang } = useLang();
   const nl = lang === "nl";
+  const [guests, setGuests] = useState("");
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -17,8 +20,8 @@ export default function BirthdaysPage() {
     serviceType: nl ? "Verjaardagscatering en privéfeesten" : "Birthday & private party catering",
     provider: { "@id": `${SITE_URL}/#restaurant` },
     areaServed: { "@type": "City", name: "Amsterdam" },
-    audience: { "@type": "PeopleAudience", audienceType: "Private groups up to 100 guests" },
-    url: `https://shahrestaurant.nl${localePath("/events/birthdays", lang)}`,
+    audience: { "@type": "PeopleAudience", audienceType: nl ? "Privégroepen van 4 tot 100 gasten" : "Private groups of 4 to 100 guests" },
+    url: `${SITE_URL}${localePath("/events/birthdays", lang)}`,
     description: nl
       ? "Verjaardagen, jubilea en privéfeesten bij Shah Restaurant Amsterdam - gepersonaliseerd Indiaas menu, warme sfeer en toegewijde service."
       : "Birthdays, anniversaries and private parties at Shah Restaurant Amsterdam - personalised Indian menus, warm ambiance and dedicated service.",
@@ -27,7 +30,8 @@ export default function BirthdaysPage() {
   const packages = [
     {
       Icon: FaCakeCandles,
-      title: nl ? "Intieme verjaardag (4–20)" : "Intimate birthday (4–20)",
+      title: nl ? "Intieme verjaardag" : "Intimate birthday",
+      min: 4, max: 20,
       price: nl ? "vanaf €42 p.p." : "from €42 p.p.",
       features: [
         nl ? "Driegangen Indiaas menu met keuze" : "Three-course Indian menu with choice",
@@ -37,7 +41,8 @@ export default function BirthdaysPage() {
     },
     {
       Icon: FaGift,
-      title: nl ? "Middelgroot feest (20–60)" : "Mid-size party (20–60)",
+      title: nl ? "Middelgroot feest" : "Mid-size party",
+      min: 20, max: 60,
       price: nl ? "vanaf €62 p.p." : "from €62 p.p.",
       features: [
         nl ? "Half-privé sectie in de zaal" : "Semi-private section of the dining room",
@@ -47,7 +52,8 @@ export default function BirthdaysPage() {
     },
     {
       Icon: FaUsers,
-      title: nl ? "Groot privéfeest (60–100)" : "Large private event (60–100)",
+      title: nl ? "Groot privéfeest" : "Large private event",
+      min: 60, max: 100,
       price: nl ? "vanaf €72 p.p." : "from €72 p.p.",
       features: [
         nl ? "Volledige zaal exclusief voor u" : "Full venue buyout",
@@ -103,8 +109,8 @@ export default function BirthdaysPage() {
     {
       q: nl ? "Kunt u dieetwensen en allergieën aan?" : "Can you accommodate dietary requirements and allergies?",
       a: nl
-        ? "Ja. Elke gast kan zijn voorkeuren en allergieën vooraf doorgeven; onze chefs bereiden afzonderlijke gerechten die naadloos passen in het menu."
-        : "Yes. Every guest can submit preferences and allergies in advance; our chefs prepare separate dishes that fit seamlessly into the menu.",
+        ? "Bespreek allergieën en dieetwensen vooraf met ons team. We bekijken samen wat mogelijk is. Kruisbesmetting in de keuken kunnen we niet uitsluiten."
+          : "Contact us before booking to discuss allergies, dietary needs and the options for your guests. We cannot rule out cross-contact in the kitchen.",
     },
     {
       q: nl ? "Mag ik een taart of decoratie meebrengen?" : "May I bring a cake or my own decoration?",
@@ -126,34 +132,21 @@ export default function BirthdaysPage() {
     },
   ];
 
+  const filtered = matchGroups(packages, guests);
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/birthdays" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(217,126,38,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Verjaardagen & feesten" : "Birthdays & parties"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl
-              ? "Vier uw verjaardag bij Shah Restaurant"
-              : "Celebrate your birthday at Shah Restaurant"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Mijlpaal-verjaardagen, jubilea, diploma-uitreikingen en privéfeesten - met een gepersonaliseerd Indiaas menu, de gloed van de tandoor en service die uw gasten nog jaren zullen onthouden. Groepen van 4 tot 100 personen."
-              : "Milestone birthdays, anniversaries, graduations and private parties - with personalised Indian menus, the glow of the tandoor and service your guests will remember for years. Groups from 4 to 100."}
-          </p>
-        </div>
-      </section>
+      <EventHero scene="birthday" eyebrow={nl ? "Verjaardagen & feesten" : "Birthdays & parties"}
+        title={nl ? "Vier uw verjaardag bij Shah Restaurant" : "Celebrate your birthday at Shah Restaurant"}
+        intro={nl
+          ? "Een lange tafel voor uw familie of de hele zaal voor een privéfeest? Kies een Indiaas menu voor uw gezelschap in Amsterdam-Noord."
+          : "One long table for your family or the whole dining room for a private party? Choose an Indian menu for your gathering in Amsterdam-Noord."}
+        detail={nl ? "4 tot 100 gasten" : "4 to 100 guests"}
+        jump={nl ? "Vergelijk pakketten" : "Compare packages"} />
 
-      {/* Packages */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section id="event-options" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="lux-overline text-emerald-600 dark:text-emerald-400">
             {nl ? "Pakketten" : "Packages"}
@@ -162,8 +155,9 @@ export default function BirthdaysPage() {
             {nl ? "Kies wat past bij uw feest" : "Choose the format that fits your party"}
           </h2>
         </div>
+        <GuestGuide value={guests} onChange={setGuests} count={filtered.length} />
         <div className="mt-10 grid gap-5 md:grid-cols-2">
-          {packages.map(({ Icon, title, price, features }) => (
+          {filtered.map(({ Icon, title, min, max, price, features }) => (
             <article
               key={title}
               className="animate-fade-up group flex flex-col rounded-3xl border border-emerald-500/15 bg-white p-7 transition hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-900/10 dark:border-emerald-400/10 dark:bg-white/5"
@@ -173,7 +167,7 @@ export default function BirthdaysPage() {
                   <Icon />
                 </span>
                 <div>
-                  <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+                  <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">{title}{min && " · " + min + "–" + max}</h3>
                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{price}</p>
                 </div>
               </div>
@@ -184,6 +178,11 @@ export default function BirthdaysPage() {
                   </li>
                 ))}
               </ul>
+              <a className="mt-auto inline-flex items-center gap-2 pt-3 font-semibold underline underline-offset-4"
+                href={"mailto:info@shahrestaurant.nl?subject=" + encodeURIComponent(title)}
+                aria-label={(nl ? "Vraag naar dit pakket · " : "Enquire about this package · ") + title}>
+                {nl ? "Vraag naar dit pakket" : "Enquire about this package"} <span aria-hidden="true">↗</span>
+              </a>
             </article>
           ))}
         </div>
@@ -238,7 +237,7 @@ export default function BirthdaysPage() {
         </div>
       </section>
 
-      <EventsContactCta />
+      <EventsContactCta topic={nl ? "Verjaardagen & feesten" : "Birthdays & parties"} />
     </div>
   );
 }

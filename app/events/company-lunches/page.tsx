@@ -1,7 +1,8 @@
 "use client";
 
+import { EventHero } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
-import { FaBoxesStacked, FaBreadSlice, FaCalendarDays, FaCarrot, FaCheck, FaClock, FaFileInvoice, FaLeaf, FaMugSaucer, FaSeedling, FaTruck } from "../../components/icons/fa6";
+import { FaBreadSlice, FaCalendarDays, FaCarrot, FaCheck, FaFileInvoice, FaLeaf, FaMugSaucer, FaSeedling, FaTruck } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
 import { localePath } from "../../lib/locale";
 import { SITE_URL } from "../../lib/seo";
@@ -14,14 +15,14 @@ export default function CompanyLunchesPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
-    name: "Shah Restaurant - Company Lunches Amsterdam",
+    name: nl ? "Bedrijfslunches in Amsterdam bij Shah Restaurant" : "Company lunches in Amsterdam by Shah Restaurant",
     serviceType: nl ? "Bedrijfslunches" : "Company lunches",
     provider: { "@id": `${SITE_URL}/#restaurant` },
     description: nl
       ? "Vers bezorgde bedrijfslunches in Amsterdam - dagelijkse of wekelijkse levering, maandelijkse facturatie."
       : "Fresh delivered company lunches across Amsterdam - daily or weekly delivery, monthly invoicing.",
     areaServed: { "@type": "City", name: "Amsterdam" },
-    url: `https://shahrestaurant.nl${localePath("/events/company-lunches", lang)}`,
+    url: `${SITE_URL}${localePath("/events/company-lunches", lang)}`,
   };
 
   const formats = [
@@ -69,11 +70,11 @@ export default function CompanyLunchesPage() {
       title: nl ? "Executive plated lunch" : "Executive plated lunch",
       price: nl ? "€48 p.p." : "€48 p.p.",
       description: nl
-        ? "Verfijnde tweegangen op bord geserveerd door onze staff - voor board meetings, klantvergaderingen of bestuurslunches."
-        : "Refined two-course plated lunch served by our staff - for board meetings, client conferences or leadership lunches.",
+        ? "Een lunch aan tafel voor een bestuursvergadering of een afspraak met klanten."
+        : "A seated lunch for a board meeting or a conversation with clients.",
       features: [
-        nl ? "Drie gangen op bord" : "Three-course plated service",
-        nl ? "Serveerstaff inbegrepen" : "Service staff included",
+        nl ? "Bespreek het aantal gangen" : "Ask us about the number of courses",
+        nl ? "Bediening inbegrepen" : "Service staff included",
         nl ? "Inclusief één glas wijn" : "Includes one glass of wine",
       ],
     },
@@ -126,51 +127,23 @@ export default function CompanyLunchesPage() {
   ];
 
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/company-lunches" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(217,126,38,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Bedrijfslunches" : "Company lunches"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl
-              ? "Bedrijfslunches & kantoor-catering in Amsterdam"
-              : "Company lunches & office catering in Amsterdam"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Dagelijkse, wekelijkse of maandelijkse lunches bezorgd bij uw kantoor in Amsterdam. Verfijnd, gezond en aangepast aan het dieet van uw team - met maandelijkse facturatie."
-              : "Daily, weekly or monthly lunches delivered to your Amsterdam office. Refined, wholesome and adapted to your team's dietary needs - with monthly invoicing."}
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            {[
-              { Icon: FaClock, label: nl ? "Aankomst voor 12:00" : "Arrives before 12:00" },
-              { Icon: FaBoxesStacked, label: nl ? "Vanaf 10 personen" : "From 10 people" },
-              { Icon: FaFileInvoice, label: nl ? "Maandelijkse facturatie" : "Monthly invoicing" },
-            ].map(({ Icon, label }) => (
-              <span
-                key={label}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-              >
-                <Icon /> {label}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+      <EventHero scene="lunch" eyebrow={nl ? "Lunch op locatie" : "Office delivery"}
+        title={nl ? "Bedrijfslunches & kantoor-catering in Amsterdam" : "Company lunches & office catering in Amsterdam"}
+        intro={nl
+          ? "Kies voor een lunch bij uw vergadering of een terugkerende teamlunch op kantoor. Bespreek de bezorgdagen en dieetwensen met ons team."
+          : "Choose lunch for a meeting or a regular delivery to your Amsterdam office. Talk to us about delivery days and dietary requirements."}
+        detail={nl ? "Vanaf 10 personen · Maandelijkse facturatie" : "From 10 people · Monthly invoicing"}
+        jump={nl ? "Vergelijk lunches" : "Compare lunches"} />
 
-      {/* Formats */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section id="event-options" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="lux-overline text-emerald-600 dark:text-emerald-400">{nl ? "Formats" : "Lunch formats"}</span>
+          <span className="lux-overline text-emerald-600 dark:text-emerald-400">{nl ? "Lunchvormen" : "Lunch formats"}</span>
           <h2 className="font-display mt-3 text-2xl font-semibold text-slate-900 dark:text-white sm:text-3xl">
-            {nl ? "Van dagelijkse broodjes tot geplaatste executive lunches" : "From everyday sandwiches to plated executive lunches"}
+            {nl ? "Van broodjes tot een lunch aan tafel" : "From sandwiches to a seated lunch"}
           </h2>
         </div>
         <div className="mt-10 grid gap-5 md:grid-cols-2">
@@ -257,7 +230,7 @@ export default function CompanyLunchesPage() {
         </p>
       </section>
 
-      <EventsContactCta />
+      <EventsContactCta office topic={nl ? "Lunch op locatie" : "Office delivery"} />
     </div>
   );
 }

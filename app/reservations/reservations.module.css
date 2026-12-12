@@ -147,3 +147,114 @@
 @media (max-width: 540px) {
   .page .thali { float: none; margin: 0 auto 1rem; width: min(100%, 210px); }
 }
+
+/* Follow the same three landmarks from table selection to the final review. */
+.page [data-booking-form] :is(button,input,select,textarea),
+.page [data-reservation-form-panel] :is(h2,h3) { scroll-margin-block: 8rem; }
+.page [data-booking-form] :is(fieldset, label, input, select, textarea) { min-width: 0; }
+.page [data-booking-form] .stage {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.65rem 0 1rem;
+  font: 600 clamp(1.3rem, 3vw, 1.65rem)/1.15 var(--font-display, Georgia), serif;
+  color: var(--booking-ink);
+  overflow-wrap: anywhere;
+}
+.page [data-booking-form] .stage > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  aspect-ratio: 1;
+  background: linear-gradient(155deg, #f8d993, var(--shah-metal));
+  color: #172f30;
+  font: 700 .8rem/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+  box-shadow: inset 0 1px #fff9, 0 2px #ad823b, 0 5px 8px #071a1d2b;
+}
+.stage::after { content: ""; flex: auto; height: 1px; background: linear-gradient(to right, var(--booking-border), transparent); }
+.jump { display: flex; justify-content: center; padding-top: .5rem; }
+.jump button, .alternative, .reviewEdits button {
+  display: inline-flex; gap: .5rem; align-items: center; justify-content: center;
+  color: var(--booking-ink); text-decoration: underline; text-underline-offset: .22em; font-weight: 600; font-size: .875rem;
+}
+.page [data-booking-form] .jump + [data-christmas] { margin-top: .5rem; }
+.page [data-booking-form] .alternative { color: var(--booking-gold); }
+.quick, .sizes { display: grid; gap: .5rem; perspective: 700px; }
+.quick { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); margin-top: .85rem; }
+.quick[data-time-shortcuts] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr)); }
+.sizes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.counter { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+.page [data-booking-form] .counter label { color: var(--booking-muted); font-weight: 600; font-size: .825rem; }
+.page [data-booking-form] .counter input { padding: .3rem; width: 4.25rem; appearance: textfield; }
+.counter input::-webkit-inner-spin-button, .counter input::-webkit-outer-spin-button { appearance: none; }
+.page [data-booking-form] :is(.quick,.sizes,.counter) button {
+  padding: .35rem .25rem;
+  min-height: 46px;
+  color: var(--booking-ink);
+  background: linear-gradient(150deg, var(--booking-surface), var(--shah-soft));
+  border: 1px solid var(--booking-border);
+  border-radius: .6rem;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: inset 0 1px var(--shah-edge), 0 2px var(--booking-border);
+}
+.page [data-booking-form] .counter button { font-size: 1.3rem; }
+.page [data-booking-form] .counter button:disabled { opacity: .48; }
+.page [data-booking-form] :is(.quick,.sizes) button[aria-pressed="true"] {
+  color: #172f30;
+  background: linear-gradient(145deg, #f8d993, var(--shah-metal));
+  border-color: #b28234;
+  font-weight: 800;
+  box-shadow: inset 0 1px #fff8, 0 3px #ad823b, 0 5px 12px #071a1d24;
+}
+.page [data-booking-form] input[aria-invalid="true"] { border-color: var(--booking-gold); }
+.page.page [data-booking-form] .correction {
+  display: block; margin-top: .55rem; padding-left: .65rem;
+  color: var(--booking-ink); border-left: 3px solid var(--booking-gold);
+  font-size: .875rem; line-height: 1.5; letter-spacing: 0; overflow-wrap: anywhere;
+}
+
+/* Warm glancing light and fine edges distinguish the final review from editable inputs. */
+.review {
+  margin-top: 1.4rem;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid color-mix(in srgb, var(--booking-gold) 55%, var(--booking-border));
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 92% 0, #e0af591b, transparent 55%), var(--shah-soft);
+  box-shadow: inset 0 1px var(--shah-edge), 0 3px var(--booking-border), 0 14px 36px #071a1d1c;
+  overflow-wrap: anywhere;
+}
+.page [data-booking-form] .review .stage { margin-top: 0; }
+.review output { display: grid; color: var(--booking-ink); gap: .65rem; font-size: .94rem; line-height: 1.45; }
+.reviewRow, .total { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.reviewRow > span { flex: 0 0 auto; color: var(--booking-muted); }
+.reviewRow > :last-child { font-weight: 600; text-align: right; }
+.reviewDetail { text-align: right; }
+.bill { display: grid; gap: .45rem; border-top: 1px solid var(--booking-border); padding-top: .95rem; }
+.bill > span:last-child { color: var(--booking-muted); font-size: .85rem; }
+.total { font-weight: 600; color: var(--booking-gold); }
+.total b { font-size: 1.45rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reviewEdits { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: .9rem; padding-top: .4rem; border-top: 1px solid var(--booking-border); }
+.reviewEdits button { font-size: .84rem; }
+@media (max-width: 400px) {
+  .page [data-booking-form] .quick button { font-size: .8rem; }
+  .reviewRow, .total { gap: .5rem; }
+  .review output { font-size: .875rem; }
+}
+@media (max-width: 480px) {
+  .page [data-booking-form] div[data-reservation-occasions] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page [data-booking-form] div[data-reservation-occasions] > button { font-size: .8rem; overflow-wrap: anywhere; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .quick button, .sizes button, .counter button { transition: transform .18s ease; }
+  .quick button:enabled:hover, .sizes button:enabled:hover { transform: translateZ(6px) rotateX(5deg); }
+  .page [data-booking-form] :is(.quick,.sizes,.counter) button:enabled:active { transform: translateY(2px); }
+}
+@media (forced-colors: active) {
+  .page [data-booking-form] button[aria-pressed="true"] { border: 3px double Highlight; text-decoration: underline; }
+}

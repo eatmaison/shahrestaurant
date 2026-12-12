@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { EventHero, GuestGuide, matchGroups } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
 import { FaBriefcase, FaCheck, FaChartLine, FaEarthEurope, FaHandshake, FaPeopleGroup, FaReceipt, FaRocket, FaWineGlass } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
@@ -10,6 +12,7 @@ import { EventsContactCta } from "../../components/EventsContactCta";
 export default function CompanyCateringPage() {
   const { lang } = useLang();
   const nl = lang === "nl";
+  const [guests, setGuests] = useState("");
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -17,8 +20,8 @@ export default function CompanyCateringPage() {
     serviceType: nl ? "Zakelijke catering en bedrijfsdiners" : "Corporate catering and business dinners",
     provider: { "@id": `${SITE_URL}/#restaurant` },
     areaServed: { "@type": "City", name: "Amsterdam" },
-    audience: { "@type": "BusinessAudience", audienceType: "Corporate clients and business teams up to 100 attendees" },
-    url: `https://shahrestaurant.nl${localePath("/events/company-catering", lang)}`,
+    audience: { "@type": "BusinessAudience", audienceType: nl ? "Zakelijke groepen tot 100 gasten" : "Corporate groups up to 100 guests" },
+    url: `${SITE_URL}${localePath("/events/company-catering", lang)}`,
     description: nl
       ? "Zakelijke diners, klantrecepties, productlanceringen en board-diners in Amsterdam. Maandelijkse facturatie beschikbaar."
       : "Corporate dinners, client receptions, product launches and board dinners in Amsterdam. Monthly invoicing available.",
@@ -31,7 +34,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Onthaal klanten met een verfijnde receptie: welkomstcocktail, canapés en gerichte gesprekken in een discrete setting."
         : "Welcome clients with a refined reception: welcome cocktail, canapés and focused conversations in a discreet setting.",
-      capacity: nl ? "20–100 gasten" : "20–100 guests",
+      min: 20, max: 100,
     },
     {
       Icon: FaBriefcase,
@@ -39,7 +42,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Rustige, discrete diners voor bestuur en directie. Privé-eetzaal, sommelier, en volledige menuvertrouwelijkheid."
         : "Quiet, discreet dinners for board and leadership. Private dining room, sommelier, and full menu confidentiality.",
-      capacity: nl ? "4–20 gasten" : "4–20 guests",
+      min: 4, max: 20,
     },
     {
       Icon: FaRocket,
@@ -47,7 +50,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Volledige productie voor productlanceringen: podium, AV, foto/video, styling en catering - één contactpersoon."
         : "Full production for product launches: stage, AV, photo/video, styling and catering - with one dedicated contact.",
-      capacity: nl ? "30–100 gasten" : "30–100 guests",
+      min: 30, max: 100,
     },
     {
       Icon: FaPeopleGroup,
@@ -55,7 +58,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Vier successen als team met een gezamenlijk diner, drankarrangement en optioneel entertainment."
         : "Celebrate wins as a team with a shared dinner, drinks package and optional entertainment.",
-      capacity: nl ? "10–80 gasten" : "10–80 guests",
+      min: 10, max: 80,
     },
     {
       Icon: FaChartLine,
@@ -63,7 +66,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Elegante avonden voor investeerders en donateurs. Presentatie, meergangenmenu en discrete afhandeling."
         : "Elegant evenings for investors and donors. Presentation, multi-course menu and discreet execution.",
-      capacity: nl ? "20–100 gasten" : "20–100 guests",
+      min: 20, max: 100,
     },
     {
       Icon: FaEarthEurope,
@@ -71,7 +74,7 @@ export default function CompanyCateringPage() {
       text: nl
         ? "Meertalige service, cultureel bewust menu-ontwerp en aandacht voor dieetwensen - ideaal voor internationale gasten."
         : "Multilingual service, culturally aware menu design and dietary attention - ideal for international visitors.",
-      capacity: nl ? "6–60 gasten" : "6–60 guests",
+      min: 6, max: 60,
     },
   ];
 
@@ -130,44 +133,32 @@ export default function CompanyCateringPage() {
     },
   ];
 
+  const filtered = matchGroups(scenarios, guests);
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/company-catering" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(217,126,38,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Bedrijfscatering" : "Corporate catering"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl
-              ? "Bedrijfscatering"
-              : "Corporate catering"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Klantrecepties, board-diners, productlanceringen en team-vieringen - verzorgd bij Shah Restaurant of op uw locatie. Maandelijkse facturatie, één contactpersoon en volledige productie inbegrepen."
-              : "Client receptions, board dinners, product launches and team celebrations - hosted at Shah Restaurant or delivered on-site. Monthly invoicing, single point of contact and full production included."}
-          </p>
-        </div>
-      </section>
+      <EventHero scene="catering" eyebrow={nl ? "Zakelijke evenementen" : "Business events"}
+        title={nl ? "Bedrijfscatering" : "Corporate catering"}
+        intro={nl
+          ? "Een diner met collega’s, een klantreceptie of een productlancering? Ontvang uw gasten bij Shah Restaurant in Amsterdam-Noord of kies voor catering op uw eigen locatie."
+          : "Planning a team dinner, reception or product launch? Welcome your guests to Shah Restaurant in Amsterdam-Noord or arrange catering at your own venue."}
+        detail={nl ? "Tot 100 gasten in het restaurant" : "Up to 100 guests in the restaurant"}
+        jump={nl ? "Vergelijk groepsgroottes" : "Compare group sizes"} />
 
-      {/* Scenarios */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section id="event-options" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="lux-overline text-emerald-600 dark:text-emerald-400">
             {nl ? "Zakelijke scenario's" : "Business scenarios"}
           </span>
           <h2 className="font-display mt-3 text-2xl font-semibold text-slate-900 dark:text-white sm:text-3xl">
-            {nl ? "Wij weten wat elke bedrijfsavond nodig heeft" : "We know what every business evening needs"}
+            {nl ? "Met hoeveel gasten komt u?" : "How many guests are you bringing?"}
           </h2>
         </div>
+        <GuestGuide value={guests} onChange={setGuests} count={filtered.length} />
         <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {scenarios.map(({ Icon, title, text, capacity }) => (
+          {filtered.map(({ Icon, title, text, min, max }) => (
             <article
               key={title}
               className="animate-fade-up group flex flex-col rounded-3xl border border-emerald-500/15 bg-white p-7 transition hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-900/10 dark:border-emerald-400/10 dark:bg-white/5"
@@ -178,7 +169,7 @@ export default function CompanyCateringPage() {
               <h3 className="font-display mt-5 text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
               <p className="mt-2 flex-1 text-sm leading-7 text-slate-600 dark:text-slate-400">{text}</p>
               <span className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                {capacity}
+                {min}–{max} {nl ? "gasten" : "guests"}
               </span>
             </article>
           ))}
@@ -190,10 +181,10 @@ export default function CompanyCateringPage() {
         <div className="mx-auto max-w-2xl text-center">
           <span className="lux-overline text-emerald-600 dark:text-emerald-400">{nl ? "Voordelen" : "Corporate benefits"}</span>
           <h2 className="font-display mt-3 text-2xl font-semibold text-slate-900 dark:text-white sm:text-3xl">
-            {nl ? "Zakelijk verfijnd, administratief simpel" : "Corporate polish, administratively simple"}
+            {nl ? "Wie regelt wat?" : "Who takes care of what?"}
           </h2>
         </div>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-5 sm:grid-cols-3">
           {benefits.map(({ Icon, title, text }) => (
             <article
               key={title}
@@ -214,12 +205,12 @@ export default function CompanyCateringPage() {
         <div className="relative overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-gradient-to-br from-emerald-950 via-[#241204] to-[#170d04] p-8 text-white shadow-2xl shadow-emerald-900/30 sm:p-10">
           <span className="lux-overline text-emerald-300/90">{nl ? "Menu-opties" : "Menu formats"}</span>
           <h2 className="font-display mt-3 text-2xl font-semibold sm:text-3xl">
-            {nl ? "Formats voor elk doel" : "Formats for every objective"}
+            {nl ? "Menu’s en prijzen per persoon" : "Menus and prices per person"}
           </h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {menuOptions.map((m) => (
               <div key={m.title} className="rounded-2xl bg-white/5 p-5 backdrop-blur">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <h3 className="font-display text-base font-bold">{m.title}</h3>
                   <span className="shrink-0 rounded-full bg-emerald-500/20 px-2.5 py-1 text-[0.65rem] font-bold text-emerald-300">
                     {m.price}
@@ -253,7 +244,7 @@ export default function CompanyCateringPage() {
         </div>
       </section>
 
-      <EventsContactCta />
+      <EventsContactCta topic={nl ? "Zakelijke evenementen" : "Business events"} />
     </div>
   );
 }

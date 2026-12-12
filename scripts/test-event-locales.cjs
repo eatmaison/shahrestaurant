@@ -33,8 +33,12 @@ const christmas = load("app/lib/christmas.ts");
 let amsterdamNow = "2026-12-12T18:00";
 const clock = { amsterdamDateTime: () => amsterdamNow };
 const festive = load("app/lib/festive.ts", { "./christmas": christmas, "./restaurantClock": clock });
-const site = load("app/lib/seo.ts", { "./locale": locale, "./christmas": christmas, "./restaurantClock": clock, "./festive": festive });
 const interior = load("app/lib/interiorPhotography.ts");
+const editedPhotos = load("app/lib/editedRestaurantPhotos.ts");
+const site = load("app/lib/seo.ts", {
+  "./locale": locale, "./christmas": christmas, "./restaurantClock": clock, "./festive": festive,
+  "./interiorPhotography": interior, "./editedRestaurantPhotos": editedPhotos, "./homeContent": load("app/lib/homeContent.ts"),
+});
 const assets = load("app/lib/interiorPhotoAssets.ts");
 const eventSeo = load("app/lib/eventSeo.ts", { "./locale": locale, "./seo": site });
 const shell = load("app/components/EventsShell.tsx", { "../lib/seo": site });
@@ -54,13 +58,16 @@ const crumbs = load("app/components/EventBreadcrumbs.tsx", { "./LocaleLink": { d
 const cta = load("app/components/EventsContactCta.tsx", { "./LocaleLink": { default: Link }, "../providers": providers });
 const galleryPhotos = load("app/lib/eventGalleryPhotos.ts");
 const galleryFallbacks = load("app/lib/eventGalleryJpegFallbacks.ts");
-const editedPhotos = load("app/lib/editedRestaurantPhotos.ts");
 const galleryPhoto = load("app/components/EventGalleryPhoto.tsx", {
   "../lib/interiorPhotoAssets": assets,
   "../lib/editedRestaurantPhotos": editedPhotos,
   "../lib/eventGalleryPhotos": galleryPhotos,
   "../lib/eventGalleryJpegFallbacks": galleryFallbacks,
   "next/image": { default: ({ src, alt }) => React.createElement("img", { src, alt }) },
+});
+const hero = load("app/events/EventHero.tsx", {
+  "../components/LocaleLink": { default: Link }, "../components/EventGalleryPhoto": galleryPhoto,
+  "../lib/interiorPhotography": interior, "../providers": providers,
 });
 const diningImports = { "next/link": { default: NativeLink }, "../lib/locale": locale, "../lib/festive": festive, "../lib/christmas": christmas };
 const dinner = load("app/kerstdiner-amsterdam/ChristmasDinner.tsx", {
@@ -179,6 +186,7 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
     titles.push(title); descriptions.push(m.description); stats.eventMetadata++;
     const segment = paths.nl.slice("/events".length), base = "app" + paths.nl + "/page.tsx";
     const view = load(base, {
+      "./EventHero": hero, "../EventHero": hero, "../components/EventsContactCta": cta,
       [segment ? "../../components/EventBreadcrumbs" : "../components/EventBreadcrumbs"]: crumbs,
       [segment ? "../../components/LocaleLink" : "../components/LocaleLink"]: { default: Link },
       [segment ? "../../providers" : "../providers"]: providers,
@@ -329,6 +337,7 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
   console.log(`Verified ${photos.length} festive photos and ${outputs.size} uncropped files`);
   amsterdamNow = "2026-12-12T18:00";
   const makeSitemap = load("app/sitemap.ts", {
+    "./lib/editedRestaurantPhotos": editedPhotos, "./lib/eventGalleryJpegFallbacks": galleryFallbacks,
     "./lib/christmas": christmas, "./lib/restaurantClock": clock,
     "./lib/locale": locale, "./lib/seo": site, "./lib/festive": festive, "./lib/interiorPhotography": interior,
   }).default;

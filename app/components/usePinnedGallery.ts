@@ -21,10 +21,12 @@ export function usePinnedGallery(rootRef: RefObject<HTMLDivElement | null>, enab
       pinned = false; last = -1;
       delete scene.dataset.galleryPinned; delete scene.dataset.galleryActive;
       delete scene.dataset.galleryStep;
+      scene.style.removeProperty("--gallery-read");
+      if (counter) counter.textContent = "01";
       scene.style.removeProperty("--gallery-scroll-distance");
       for (const card of cards) {
         card.inert = false; card.removeAttribute("aria-hidden");
-        for (const name of ["--gallery-x", "--gallery-y", "--gallery-scale", "--gallery-opacity"]) card.style.removeProperty(name);
+        for (const name of ["--gallery-x", "--gallery-y", "--gallery-scale", "--gallery-opacity", "--gallery-turn", "--gallery-depth"]) card.style.removeProperty(name);
       }
     };
     const sample = () => {
@@ -42,22 +44,28 @@ export function usePinnedGallery(rootRef: RefObject<HTMLDivElement | null>, enab
       const progress = clamp((inset - bounds.top) / distance);
       if (Math.abs(progress - last) < 0.0001) return;
       last = progress;
+      scene.style.setProperty("--gallery-read", String(progress));
       const phases = cards.map((_, i) => {
-        const t = clamp((progress * cards.length - i) / 0.84);
+        if (i === 0) return 1;
+        const t = clamp((progress * (cards.length - 1) - (i - 1) - .07) / .77);
         return t * t * (3 - 2 * t);
       });
       cards.forEach((card, i) => {
         const phase = phases[i];
-        const opacity = phase * (compact ? 1 - (phases[i + 1] ?? 0) : 1);
+        const outgoing = compact ? (phases[i + 1] ?? 0) : 0;
+        const opacity = phase * (1 - outgoing);
+        const turn = -25 * (1 - phase) + outgoing * 14;
+        card.style.setProperty("--gallery-turn", turn.toFixed(2) + "deg");
+        card.style.setProperty("--gallery-depth", (-92 * (1 - phase) - outgoing * 96).toFixed(2) + "px");
         const hidden = opacity < 0.5;
         if (hidden && card.contains(document.activeElement)) continueLink?.focus({ preventScroll: true });
         card.inert = hidden; card.setAttribute("aria-hidden", String(hidden));
-        card.style.setProperty("--gallery-x", `${((1 - phase) * entrances[i]).toFixed(2)}px`);
+        card.style.setProperty("--gallery-x", `${((1 - phase) * entrances[i] - outgoing * 80).toFixed(2)}px`);
         card.style.setProperty("--gallery-y", `${((1 - phase) * 14).toFixed(2)}px`);
         card.style.setProperty("--gallery-scale", String(0.97 + phase * 0.03));
         card.style.setProperty("--gallery-opacity", opacity.toFixed(4));
       });
-      const step = Math.min(cards.length, Math.floor(progress * cards.length) + 1);
+      const step = Math.max(1, phases.filter(phase => phase >= .5).length);
       if (scene.dataset.galleryStep !== String(step)) {
         scene.dataset.galleryStep = String(step);
         if (counter) counter.textContent = String(step).padStart(2, "0");
@@ -70,11 +78,12 @@ export function usePinnedGallery(rootRef: RefObject<HTMLDivElement | null>, enab
       clear();
       if (!tall.matches) return;
       scene.dataset.galleryPinned = "true";
-      scene.style.setProperty("--gallery-scroll-distance", `${Math.round(innerHeight * 1.9)}px`);
+      scene.style.setProperty("--gallery-scroll-distance", `${Math.round(innerHeight * (innerWidth <= 700 ? 1.25 : 1.4))}px`);
       // Narrow/short windows retain ordinary flow whenever the complete stage cannot fit.
       const footer = scene.querySelector<HTMLElement>("[data-gallery-footer]");
       const stageBounds = stage.getBoundingClientRect();
-      if (footer && footer.getBoundingClientRect().bottom > stageBounds.bottom + 1) { clear(); return; }
+      const dock = rootRef.current?.querySelector<HTMLElement>("[data-mobile-actions]")?.offsetHeight ?? 0;
+      if (footer && footer.getBoundingClientRect().bottom > stageBounds.bottom - dock + 1) { clear(); return; }
       const gridBounds = grid.getBoundingClientRect();
       compact = innerWidth <= 700;
       entrances = cards.map(card => Math.max(80, innerWidth - gridBounds.left - card.offsetLeft + 24));

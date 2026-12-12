@@ -1,5 +1,6 @@
 "use client";
 
+import { EventHero } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
 import { FaArrowRight, FaChampagneGlasses, FaCheck, FaGem, FaHandshake, FaHeart, FaMusic, FaRing, FaStar } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
@@ -18,7 +19,7 @@ export default function CelebrationsPage() {
     provider: { "@id": `${SITE_URL}/#restaurant` },
     areaServed: { "@type": "City", name: "Amsterdam" },
     audience: { "@type": "PeopleAudience", audienceType: nl ? "Bruiloften en vieringen tot 100 gasten in het restaurant" : "Weddings and celebrations for up to 100 guests at the restaurant" },
-    url: `https://shahrestaurant.nl${localePath("/events/celebrations", lang)}`,
+    url: `${SITE_URL}${localePath("/events/celebrations", lang)}`,
     description: nl
       ? "Vier uw bruiloft bij Shah Restaurant in Amsterdam-Noord met een Indiaas diner voor maximaal 100 gasten. Bespreek ook de catering op uw eigen locatie."
       : "Plan your wedding reception or engagement dinner for up to 100 guests at Shah Restaurant in Amsterdam-Noord. Ask about Indian catering at your own venue.",
@@ -125,33 +126,18 @@ export default function CelebrationsPage() {
   ];
 
   return (
-    <div className="overflow-hidden">
+    <div>
       <EventBreadcrumbs route="/events/celebrations" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(217,126,38,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-14 text-center sm:px-6 lg:pt-20">
-          <span className="lux-overline inline-flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-            <span className="h-px w-10 bg-emerald-500/60" /> {nl ? "Vieringen & bruiloften" : "Celebrations & weddings"}{" "}
-            <span className="h-px w-10 bg-emerald-500/60" />
-          </span>
-          <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            {nl
-              ? "Bruiloften & vieringen bij Shah Restaurant"
-              : "Weddings & celebrations at Shah Restaurant"}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-            {nl
-              ? "Vier uw bruiloftsreceptie met 60 tot 100 gasten in onze ruime zaal in Amsterdam-Noord. Verwacht u tot 200 gasten? Vraag ons naar de mogelijkheden voor catering op uw eigen locatie."
-              : "Host your wedding reception for 60 to 100 guests in our spacious dining room in Amsterdam-Noord. Expecting up to 200 guests? Ask us about catering at your own venue."}
-          </p>
-        </div>
-      </section>
+      <EventHero scene="wedding" eyebrow={nl ? "Vieringen & bruiloften" : "Celebrations & weddings"}
+        title={nl ? "Bruiloften & vieringen bij Shah Restaurant" : "Weddings & celebrations at Shah Restaurant"}
+        intro={nl
+          ? "Vier uw bruiloftsreceptie met 60 tot 100 gasten in onze ruime zaal in Amsterdam-Noord. Verwacht u tot 200 gasten? Vraag ons naar catering op uw eigen locatie."
+          : "Host a wedding reception for 60 to 100 guests in our spacious Amsterdam-Noord dining room. Expecting up to 200 guests? Ask us about catering at your own venue."}
+        jump={nl ? "Bekijk de mogelijkheden" : "Explore celebrations"} />
 
-      {/* Services */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section id="event-options" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {services.map(({ Icon, title, text }) => (
             <article
@@ -164,7 +150,7 @@ export default function CelebrationsPage() {
               <h2 className="font-display mt-5 text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
               <p className="mt-2 flex-1 text-sm leading-7 text-slate-600 dark:text-slate-400">{text}</p>
               <a
-                href="#event-contact"
+                href="#event-contact" aria-label={(nl ? "Bespreek uw plannen · " : "Discuss your plans · ") + title}
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500"
               >
                 {nl ? "Bespreek uw plannen" : "Discuss your plans"} <FaArrowRight className="text-[0.6rem]" />
@@ -179,12 +165,12 @@ export default function CelebrationsPage() {
         <div className="mx-auto max-w-2xl text-center">
           <span className="lux-overline text-emerald-600 dark:text-emerald-400">{nl ? "Hoe wij werken" : "How we work"}</span>
           <h2 className="font-display mt-3 text-2xl font-semibold text-slate-900 dark:text-white sm:text-3xl">
-            {nl ? "Van visie tot vlekkeloze uitvoering" : "From vision to flawless execution"}
+            {nl ? "Uw receptie stap voor stap" : "Planning your reception"}
           </h2>
         </div>
-        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4" role="list">
           {process.map(({ step, title, text }) => (
-            <article
+            <article role="listitem"
               key={step}
               className="animate-fade-up rounded-3xl border border-emerald-500/15 bg-white p-6 dark:border-emerald-400/10 dark:bg-white/5"
             >
@@ -203,11 +189,11 @@ export default function CelebrationsPage() {
         <div className="relative overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-gradient-to-br from-emerald-950 via-[#241204] to-[#170d04] p-8 text-white shadow-2xl shadow-emerald-900/30 sm:p-10">
           <span className="lux-overline text-emerald-300/90">{nl ? "Standaard inbegrepen" : "Standard inclusions"}</span>
           <h2 className="font-display mt-3 text-2xl font-semibold sm:text-3xl">
-            {nl ? "Alles wat u nodig heeft, in één handdruk" : "Everything you need, in one handshake"}
+            {nl ? "Wat hoort bij uw receptie?" : "What comes with your reception?"}
           </h2>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {[
-              nl ? "Dedicated event manager" : "Dedicated event manager",
+              nl ? "Een vaste contactpersoon" : "Dedicated event manager",
               nl ? "Menu-ontwerp op maat" : "Custom-designed menu card",
               nl ? "Bloemstukken op elke tafel" : "Fresh flowers on every table",
               nl ? "Toespraken & timing coördinatie" : "Speech and timing coordination",
@@ -253,7 +239,7 @@ export default function CelebrationsPage() {
         </div>
       </section>
 
-      <EventsContactCta />
+      <EventsContactCta topic={nl ? "Vieringen & bruiloften" : "Celebrations & weddings"} />
     </div>
   );
 }

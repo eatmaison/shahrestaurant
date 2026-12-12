@@ -8,12 +8,12 @@ import Image from "next/image";
 import Link from "../components/LocaleLink";
 import { MenuSchema } from "../components/MenuSchema";
 import { CatalogFeedback } from "../components/CatalogFeedback";
-import { firstMenuQueryValue, matchesMenuSearch, MENU_SEARCH_MAX_LENGTH, menuSearchInput, normalizeMenuSearch, type MenuSearchParams } from "../lib/menuSearch";
+import { firstMenuQueryValue, MENU_SEARCH_MAX_LENGTH, menuSearchInput, normalizeMenuSearch, type MenuSearchParams } from "../lib/menuSearch";
 import { localePath } from "../lib/locale";
 import { useRestaurantClock } from "../lib/useRestaurantClock";
 import { OrderConfirmation } from "../components/OrderConfirmation";
 import type { Order } from "../lib/types";
-import { use, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { use, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   FaArrowRight,
@@ -61,6 +61,8 @@ import { cartKeyForProduct, grillSideLabel, GRILL_SIDE_OPTIONS, isGrillSideRequi
 import type { Brand, Category, GrillSideChoice, MenuUpgrades, Product } from "../lib/types";
 import { cartMenuPriceTotals, normalizeMenuUpgrades, softDrinksForMenu } from "../lib/menuUpgrades";
 import styles from "./order.module.css";
+import design from "./menuDiscovery.module.css";
+import { dishCount, indexMenu, menuCopy, menuSearchPath, searchMenu, selectMenu, type MenuSort, type MenuView } from "./menuDiscovery";
 import { OrderSheet } from "./OrderSheet";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
 import { catalogForDisplay, initialCatalogSelection } from "../lib/catalogDisplay";
@@ -204,6 +206,22 @@ function MobileMenuScrollRow({ children, className = "", showScrollButtons = tru
   );
 }
 
+function useMenuDiscovery(menuProducts: Product[], brands: PublicCatalogSnapshot["brands"], activeBrand: Brand, deferredSearch: string) {
+  const searching = Boolean(normalizeMenuSearch(deferredSearch));
+  const index = useMemo(() => searching ? indexMenu(menuProducts, brands) : [], [searching, menuProducts, brands]);
+  const matches = useMemo(() => searching ? searchMenu(index, deferredSearch) : menuProducts, [searching, index, deferredSearch, menuProducts]);
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const product of menuProducts) {
+      if (product.brand !== activeBrand) continue;
+      counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+      if (product.category !== "Drinks" && isDrinkCategory(product.category)) counts.set("Drinks", (counts.get("Drinks") ?? 0) + 1);
+    }
+    return counts;
+  }, [menuProducts, activeBrand]);
+  return { searching, matches, categoryCounts };
+}
+
 export default function OrderExperience({ searchParams, initialCatalog = null, initialDesktop }: { searchParams: Promise<MenuSearchParams>; initialCatalog?: PublicCatalogSnapshot | null; initialDesktop?: boolean }) {
   const query = use(searchParams);
   const cinematicRootRef = useRef<HTMLDivElement>(null);
@@ -220,11 +238,47 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   const [initialSelection] = useState(() => initialCatalogSelection(initialCatalog));
   const [search, setSearch] = useState(() => menuSearchInput(query.q));
   const searchRef = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<MenuView>("category");
+  const [sort, setSort] = useState<MenuSort>("default");
+  const copy = menuCopy[lang];
+  const focusSearch = () => {
+    searchRef.current?.focus({ preventScroll: true });
+    searchRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  };
+  const publishQuery = (value: string) => {
+    const current = new URL(window.location.href);
+    const path = menuSearchPath(current, value);
+    if (path !== current.pathname + current.search + current.hash) window.history.pushState(null, "", path);
+  };
+  const clearSearch = () => {
+    setSearch("");
+    setView("category");
+    publishQuery("");
+  };
+  const resetSearch = () => {
+    clearSearch();
+    focusSearch();
+  };
+  const revealResults = () => {
+    requestAnimationFrame(() => {
+      const root = cinematicRootRef.current;
+      if (!root) return;
+      const target = Array.from(root.querySelectorAll<HTMLElement>("[data-menu-results]")).find(el => el.offsetWidth);
+      if (!target) return;
+      const offset = (parseFloat(getComputedStyle(root).getPropertyValue("--site-header-height")) || 76)
+        + (root.querySelector<HTMLElement>("[data-menu-tabs]")?.offsetHeight ?? 0) + 10;
+      const top = target.getBoundingClientRect().top;
+      if (top < offset || top > window.innerHeight * .65) window.scrollBy({ top: top - offset, behavior: "instant" });
+    });
+  };
   const addressableQuery = useSearchParams().get("q");
 
   // Native history changes keep the checkout draft mounted, including Back/Forward.
   useEffect(() => {
-    queueMicrotask(() => setSearch(menuSearchInput(addressableQuery ?? undefined)));
+    queueMicrotask(() => {
+      setSearch(menuSearchInput(addressableQuery ?? undefined));
+      if (addressableQuery) setView("category");
+    });
   }, [addressableQuery]);
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -237,11 +291,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       }
     }
     const submitted = menuSearchInput(searchRef.current?.value ?? search);
-    const next = new URL(current);
-    next.searchParams.set("q", submitted);
-    if (next.href !== current.href) window.history.pushState(null, "", next.pathname + next.search + next.hash);
     event.preventDefault();
-    setSearch(submitted);
+    publishQuery(submitted);
+    setSearch(submitted.trim());
+    setView("category");
+    searchRef.current?.blur();
+    revealResults();
   };
 
   // Keep both SSR lists for native/no-JS access; hydrate only the visible cards thereafter.
@@ -341,10 +396,10 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   }, [products, hydrated]);
 
   const menuProducts = catalog.products;
-  const subcategoriesOf = (brandId: string, categoryName: string) =>
-    brands.find((b) => b.id === brandId)?.categories.find((c) => c.name === categoryName)?.subcategories ?? [];
+  const subcategoriesOf = useCallback((brandId: string, categoryName: string) =>
+    brands.find((b) => b.id === brandId)?.categories.find((c) => c.name === categoryName)?.subcategories ?? [], [brands]);
 
-  const categoryMatchesProduct = (product: Product, category: Category) => {
+  const categoryMatchesProduct = useCallback((product: Product, category: Category) => {
     if (category === "Drinks") {
       if (!isDrinkCategory(product.category)) return false;
     } else if (product.category !== category) {
@@ -352,13 +407,16 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     }
     if (subcategoriesOf(activeBrand, category).length === 0) return true;
     return activeSubcategory === "all" || product.subcategory === activeSubcategory;
-  };
+  }, [activeBrand, activeSubcategory, subcategoriesOf]);
 
-  const searchTerms = normalizeMenuSearch(deferredSearch).split(/\s+/).filter(Boolean);
-  const visible = menuProducts.filter((product) => {
-    if (!searchTerms.length) return product.brand === activeBrand && categoryMatchesProduct(product, activeCategory);
-    return matchesMenuSearch(product, deferredSearch);
-  });
+  const { searching, matches, categoryCounts } = useMenuDiscovery(menuProducts, brands, activeBrand, deferredSearch);
+  const acrossMenu = searching || view !== "category";
+  const section = acrossMenu ? matches : menuProducts.filter(product => product.brand === activeBrand && categoryMatchesProduct(product, activeCategory));
+  const visible = selectMenu(section, view, sort, lang);
+  const filters = (["all", "popular", "new", "offer"] as const).filter(key => key === "all" ||
+    key === view || menuProducts.some(p => key === "popular" ? p.isPopular : key === "new" ? p.isNew : p.bogoEnabled));
+  const heading = searching ? pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска") :
+    view !== "category" ? copy[view] : categoryLabel(activeSubcategory === "all" ? activeCategory : activeSubcategory, lang);
 
   /** The active restaurant's admin-managed config (safe fallback while loading). */
   const activeBrandCfg = brands.find((b) => b.id === activeBrand) ?? brands[0];
@@ -396,12 +454,13 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         setActiveSubcategory("all");
       });
     }
-  }, [brands, menuProducts, activeBrand, activeCategory, activeSubcategory]);
+  }, [brands, menuProducts, activeBrand, activeCategory, activeSubcategory, categoryMatchesProduct, subcategoriesOf]);
 
   // Switch restaurant/brand and jump to that brand's first category.
   const selectBrand = (brand: Brand) => {
     categorySelectionTouched.current = true;
-    setSearch("");
+    clearSearch();
+    revealResults();
     if (brand === activeBrand) return;
     setActiveBrand(brand);
     setActiveCategory(brands.find((b) => b.id === brand)?.categories[0]?.name ?? "");
@@ -410,13 +469,16 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
   const selectCategory = (category: Category) => {
     categorySelectionTouched.current = true;
-    setSearch("");
+    clearSearch();
+    revealResults();
     setActiveCategory(category);
     setActiveSubcategory("all");
   };
 
   const selectSubcategory = (subcategory: Category | "all") => {
     categorySelectionTouched.current = true;
+    clearSearch();
+    revealResults();
     setActiveSubcategory(subcategory);
   };
 
@@ -450,7 +512,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
     return !product || choices.some((choice) => !softDrinksForMenu(product, products).some((drink) => drink.id === choice));
   });
   const { subtotal, foodSubtotal } = cartMenuPriceTotals(cartLines, selectedMenuUpgrades);
-  const bogoProducts = [...new Map(menuProducts.filter((product) => product.bogoEnabled).map((product) => [product.name, product])).values()];
+  const sideName = (side: GrillSideChoice) => lang === "ru" ? side === "rice" ? "Рис" : "Картофель фри" : grillSideLabel(side, lang);
   const isCompany = currentUser?.accountType === "company";
   const isVip = !isCompany && !!currentUser?.isVip;
   const discountPct = isCompany ? COMPANY_DISCOUNT_PCT : isVip ? VIP_DISCOUNT_PCT : 0;
@@ -468,6 +530,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   const total = cartLines.length > 0 ? +(payableBeforePoints - pointsUsed + delivery).toFixed(2) : 0;
   const itemCount = cartLines.reduce((sum, l) => sum + l.qty * (l.product.bogoEnabled ? 2 : 1), 0);
   const belowMinOrder = cartLines.length > 0 && !isPickup && subtotal < minOrder;
+  const deliveryGap = belowMinOrder ? copy.more + " · " + formatEuro(minOrder - subtotal, lang) : "";
   // Loyalty points this order will earn (1 point per €10 actually paid, matching the server).
   const pointsToEarn = Math.floor(Math.max(0, payableBeforePoints - pointsUsed) / POINTS_EARN_EVERY);
 
@@ -662,7 +725,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   );
 
   const ProductsGrid = () => (
-    <div key={`${activeBrand}-${activeCategory}`} data-menu-products className={`${styles.products} grid grid-cols-2 gap-4 lg:grid-cols-2`}>
+    <div key={`${activeBrand}-${activeCategory}`} data-menu-products aria-busy={!menuReady || deferredSearch !== search} className={`${styles.products} grid grid-cols-2 gap-4 lg:grid-cols-2`}>
       {!menuReady && menuProducts.length === 0 && (
         [0, 1, 2, 3].map((index) => (
           <div key={index} className="premium-panel ember-border lux-sweep rounded-2xl p-3">
@@ -680,11 +743,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-2xl text-emerald-600 dark:text-emerald-400">
             <FaStore />
           </span>
-          <p className="font-display mt-4 text-lg font-bold text-slate-900 dark:text-white">{searchTerms.length ? (pick3(lang, "Geen gerechten gevonden", "No dishes found", "Блюда не найдены")) : activeCategory}</p>
+          <p className="font-display mt-4 text-lg font-bold text-slate-900 dark:text-white">{pick3(lang, "Geen gerechten gevonden", "No dishes found", "Блюда не найдены")}</p>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            {searchTerms.length ? (pick3(lang, "Probeer een andere naam of wis uw zoekopdracht.", "Try another name or clear your search.", "Попробуйте другое название или очистите поиск.")) : (pick3(lang, "Deze categorie wordt binnenkort aangevuld.", "This category is being refreshed soon.", "Этот раздел скоро пополнится."))}
+            {searching ? pick3(lang, "Probeer een gerecht, ingrediënt of categorie.", "Try a dish, ingredient or category.", "Попробуйте название блюда, ингредиент или раздел.") :
+              pick3(lang, "Kies een andere categorie.", "Choose another category.", "Выберите другой раздел.")}
           </p>
-          {searchTerms.length > 0 && <button type="button" className={styles.resetSearch} onClick={() => { setSearch(""); searchRef.current?.focus(); }}><FaXmark aria-hidden="true" />{pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")}</button>}
+          {acrossMenu && <button type="button" className={styles.resetSearch} onClick={resetSearch}><FaXmark aria-hidden="true" />{copy.clear}</button>}
         </div>
       )}
       {visible.map((p, imageIndex) => {
@@ -697,6 +761,8 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
           <article
             key={p.id}
             data-menu-dish
+            data-selected={qty > 0 || undefined}
+            aria-label={p.name}
             className={`premium-panel magnetic-card lux-sweep group flex flex-col overflow-hidden rounded-2xl ${
               qty > 0
                 ? "ring-1 ring-emerald-500/40 shadow-lg shadow-emerald-600/10"
@@ -711,37 +777,37 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                   <Icon />
                 </span>
               )}
-              {/* Steam wisps rising off the dish on hover - fresh from the tandoor */}
-              <span className="pointer-events-none absolute left-1/2 top-[55%] z-10 opacity-0 transition-opacity duration-500 group-hover:opacity-100" aria-hidden>
-                <span className="steam" style={{ left: "-14px" }} />
-                <span className="steam" style={{ animationDelay: "1.2s" }} />
-                <span className="steam" style={{ left: "12px", animationDelay: "0.6s" }} />
-              </span>
               {/* In-cart quantity badge */}
               {qty > 0 && (
                 <span
                   key={qty}
                   className="animate-pop absolute left-2 top-2 z-10 grid h-7 min-w-7 place-items-center rounded-full bg-emerald-600 px-2 text-xs font-black text-white shadow-lg shadow-emerald-600/40"
                 >
-                  ×{qty}
+                  <span className="sr-only">{copy.inCart} </span>×{p.bogoEnabled ? 2 * qty : qty}
                 </span>
               )}
-              {/* Read More Button (top-right on image) */}
-              {p.detailedDescription && (
-                <button
-                  onClick={() => setSelectedProduct(p)}
-                  aria-label={t.order.readMore}
-                  title={t.order.readMore}
-                  className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-slate-700 shadow-md backdrop-blur transition hover:bg-white hover:text-emerald-600 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:bg-slate-900 dark:hover:text-emerald-400"
-                >
-                  <MdMenuBook className="text-lg" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(p)}
+                aria-label={`${t.order.readMore}: ${p.name}`}
+                title={t.order.readMore}
+                aria-haspopup="dialog"
+                className={design.detailsButton}
+              >
+                <MdMenuBook className="text-lg" aria-hidden="true" />
+              </button>
             </div>
             <div className="flex flex-1 flex-col py-2 px-1.5">
-              {searchTerms.length > 0 && <p className={styles.productBrand}><FaStore aria-hidden="true" />{brands.find((brand) => brand.id === p.brand)?.name ?? p.brand}</p>}
-              <div className="flex items-start justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2"><h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">{p.name}</h3>{p.isPopular && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black uppercase text-amber-700">Popular</span>}{p.isNew && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-700">New</span>}</div>
+              {acrossMenu && <p className={styles.productBrand}><FaStore aria-hidden="true" />{brands.find((brand) => brand.id === p.brand)?.name ?? p.brand} · {categoryLabel(p.category, lang)}</p>}
+              <div className={design.dishTitle}>
+                <div>
+                  <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">{p.name}</h3>
+                  {(p.isPopular || p.isNew || p.bogoEnabled) && <div className={design.labels}>
+                    {p.isPopular && <span>{copy.popular}</span>}
+                    {p.isNew && <span>{copy.new}</span>}
+                    {p.bogoEnabled && <span title={copy.promo}>{copy.offer}</span>}
+                  </div>}
+                </div>
                 {discountPct > 0 && !isDrinkCategory(p.category) ? (
                   <span className="flex shrink-0 flex-col items-end">
                     <span className="text-xs text-slate-400 line-through dark:text-slate-500">{formatEuro(p.price, lang)}</span>
@@ -764,7 +830,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               <p className="mt-1.5 flex-1 text-xs leading-6 text-slate-500 dark:text-slate-400">
                 {(lang === "nl" && p.descriptionNl) || p.description}
               </p>
-              <fieldset disabled={catalog.usingInitial} className="mt-3 flex min-w-0 flex-col gap-2">
+              <fieldset aria-label={p.name} disabled={catalog.usingInitial} className="mt-3 flex min-w-0 flex-col gap-2">
                 {/* Add/Remove Buttons */}
                 {needsSideChoice ? (
                   <div className="space-y-1.5 rounded-2xl bg-slate-50 p-2 dark:bg-white/5">
@@ -776,22 +842,23 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                       return optionQty === 0 ? (
                         <button
                           key={option.id}
+                          type="button" aria-label={`${t.common.add}: ${p.name} · ${sideName(option.id)}`}
                           onClick={() => addToCart(p.id, option.id)}
                           className="flex w-full items-center justify-between rounded-full bg-white px-3 py-2 text-xs font-bold text-slate-700 ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:text-emerald-700 dark:bg-white/10 dark:text-slate-200 dark:ring-white/10 dark:hover:bg-emerald-500/15"
                         >
-                          <span>{grillSideLabel(option.id, lang)}</span>
+                          <span>{sideName(option.id)}</span>
                           <FaPlus className="text-[0.65rem]" />
                         </button>
                       ) : (
-                        <div key={option.id} className="flex items-center justify-between rounded-full bg-emerald-500/10 p-1">
+                        <div key={option.id} className={`${design.sideControls} flex items-center justify-between rounded-full bg-emerald-500/10 p-1`}>
                           <span className="ml-2 min-w-0 truncate text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                            {grillSideLabel(option.id, lang)}
+                            {sideName(option.id)}
                           </span>
                           <span className="flex items-center gap-1.5">
                             <button
                               onClick={() => removeFromCart(p.id, option.id)}
                               className="grid h-11 w-11 place-items-center rounded-full bg-white text-slate-700 transition hover:text-red-600 dark:bg-white/10 dark:text-slate-200"
-                              type="button" aria-label={`${t.common.remove}: ${p.name}`}
+                              type="button" aria-label={`${t.common.remove}: ${p.name} · ${sideName(option.id)}`}
                             >
                               {optionQty <= 1 ? <FaTrash className="text-[0.6rem]" /> : <FaMinus className="text-[0.6rem]" />}
                             </button>
@@ -799,7 +866,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                             <button
                               onClick={() => addToCart(p.id, option.id)}
                               className="grid h-11 w-11 place-items-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-500"
-                              type="button" aria-label={`${t.common.add}: ${p.name}`} disabled={qty >= 99}
+                              type="button" aria-label={`${t.common.add}: ${p.name} · ${sideName(option.id)}`} disabled={qty >= 99}
                             >
                               <FaPlus className="text-[0.6rem]" />
                             </button>
@@ -810,6 +877,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                   </div>
                 ) : qty === 0 ? (
                   <button
+                    type="button" aria-label={`${t.common.add}: ${p.name}`}
                     onClick={() => addToCart(p.id)}
                     className="btn-shine inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-600/30 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                   >
@@ -916,8 +984,11 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   };
 
   return (
-    <div ref={cinematicRootRef} data-menu-page className={`${styles.page} page-stage min-h-screen`}>
+    <div ref={cinematicRootRef} data-menu-page className={`${styles.page} ${design.menu} page-stage min-h-screen`}>
       <MenuSchema products={visible} />
+      <div role="status" aria-atomic="true" className="sr-only">
+        {hydrated && `${copy.inCart} · ${itemCount} · ${formatEuro(total, lang)}`}
+      </div>
       {/* Closed notice - ordering stays possible, preparation starts at the next opening */}
       {preOrderNote && (
         <details data-menu-ordering-note className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -926,19 +997,25 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         </details>
       )}
 
-      {/* Header - Desktop only */}
-      <div className="order-hero-strip relative overflow-hidden px-4 py-6 sm:px-6 lg:mx-auto lg:max-w-7xl lg:px-8">
+      {/* Use the restaurant photograph at both viewport sizes. */}
+      <div data-menu-hero className="order-hero-strip relative overflow-hidden px-4 py-6 sm:px-6 lg:mx-auto lg:max-w-7xl lg:px-8">
         <span className="lux-overline relative inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-          <span className="ornament-gem" aria-hidden /> {t.order.categoryHint}
+          <span className="ornament-gem" aria-hidden /> Shah · Amsterdam-Noord
         </span>
         <h1 className="font-display relative mt-2 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
-          <span className="ember-text">{t.order.title}</span><span className="sr-only"> — {pick3(lang, "Indiase menukaart Amsterdam-Noord", "Indian menu Amsterdam-Noord", "Меню индийской кухни, Амстердам-Норд")}</span>
+          <span className="ember-text">{pick3(lang, "Menukaart", "Menu", "Меню")}</span><span className="sr-only"> — {pick3(lang, "Indiase keuken in Amsterdam-Noord", "Indian dining in Amsterdam-Noord", "Индийская кухня в Амстердам-Норд")}</span>
         </h1>
         <p className="relative mt-2 text-sm text-slate-600 dark:text-slate-400">{t.order.subtitle}</p>
-        <div className="gold-rule relative mt-5" />
-        {/* A real image (not a CSS background) so it paints as soon as it loads; hidden on phones, where the dishes come first. */}
+        <div className={design.heroActions}>
+          <button type="button" onClick={focusSearch} className={design.explore}>
+            <FaMagnifyingGlass aria-hidden="true" />{copy.find}
+          </button>
+          <Link href="/reservations" className={design.reserve}>
+            <FaCalendarDays aria-hidden="true" />{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<FaArrowRight aria-hidden="true" />
+          </Link>
+        </div>
         <figure className="order-hero-photo shah-frame" data-ratio="3/2" aria-hidden="true">
-          <RestaurantPhoto src="/brand/shah-table-v1.webp" alt="" fill sizes="(max-width: 899px) 1px, 40vw" loading="eager" />
+          <RestaurantPhoto src="/brand/shah-table-v1.webp" alt="" fill sizes="(max-width: 899px) 42vw, 40vw" loading="eager" fetchPriority="high" />
         </figure>
       </div>
 
@@ -948,71 +1025,108 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
           {(["dish", "cart"] as const).map(name => <input key={name} type="hidden" name={name} defaultValue={firstMenuQueryValue(query[name]) ?? ""} disabled={firstMenuQueryValue(query[name]) === undefined} />)}
           <FaMagnifyingGlass aria-hidden="true" />
           <label htmlFor="order-search" className="sr-only">{pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")}</label>
-          <input id="order-search" name="q" ref={searchRef} type="search" maxLength={MENU_SEARCH_MAX_LENGTH} autoComplete="off" spellCheck={false} enterKeyHint="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={pick3(lang, "Zoek in alle restaurants", "Search all restaurants", "Поиск по всем ресторанам")} aria-describedby="order-search-results" />
-          {search && <button type="button" onClick={() => { setSearch(""); searchRef.current?.focus(); }} aria-label={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")} title={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")}><FaXmark aria-hidden="true" /></button>}
+          <input id="order-search" name="q" ref={searchRef} type="search" maxLength={MENU_SEARCH_MAX_LENGTH} autoComplete="off" spellCheck={false} enterKeyHint="search" value={search} onChange={(event) => {
+            setView("category");
+            setSearch(event.target.value);
+            if (!event.target.value) publishQuery("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && search && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              resetSearch();
+            }
+          }}
+          placeholder={pick3(lang, "Gerecht of ingrediënt", "Dish or ingredient", "Блюдо или ингредиент")} aria-describedby="order-search-results" />
+          {search && <button type="button" onClick={resetSearch} aria-label={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")} title={pick3(lang, "Zoekopdracht wissen", "Clear search", "Очистить поиск")}><FaXmark aria-hidden="true" /></button>}
           <button type="submit" aria-label={pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")} title={pick3(lang, "Zoek gerechten", "Search dishes", "Поиск блюд")}><FaArrowRight aria-hidden="true" /></button>
         </form>
-        <p id="order-search-results" role="status" aria-live="polite">{searchTerms.length ? (pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны")) : activeBrandCfg?.name} · {menuReady ? `${visible.length} ${t.common.items}` : (pick3(lang, "Menukaart laden", "Loading menu", "Загружаем меню"))}</p>
+        <p id="order-search-results" role="status" aria-live="polite" aria-atomic="true" aria-busy={deferredSearch !== search}>
+          {acrossMenu ? pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны") : activeBrandCfg?.name} · {heading} · {menuReady ? dishCount(visible.length, lang) : pick3(lang, "Menukaart laden", "Loading menu", "Загружаем меню")}
+        </p>
         </div>
         <details data-menu-loyalty className={styles.loyaltyNotice} style={{ visibility: hydrated && !currentUser ? "visible" : "hidden" }} aria-hidden={!hydrated || !!currentUser}><summary><FaStar aria-hidden="true" /><strong>{pick3(lang, "Maak een account en spaar punten", "Register and start earning loyalty points", "Зарегистрируйтесь и копите баллы")}</strong><FaChevronRight aria-hidden="true" /></summary><div><p>{pick3(lang, "Spaar bij uw bestellingen en gebruik uw punten voor korting.", "Earn points with your orders and redeem them for discounts.", "Копите баллы с каждым заказом и используйте их для скидок.")}</p><Link href="/account#register">{pick3(lang, "Registreren", "Register", "Регистрация")}<FaArrowRight aria-hidden="true" /></Link></div></details>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6"><CatalogFeedback /></div>
+      <div className={design.toolbar} role="group" aria-label={copy.browse}>
+        <div className={design.filters}>
+          {filters.map(key => <button key={key} type="button" aria-pressed={view === key} onClick={() => {
+            clearSearch();
+            setView(view === key ? "category" : key);
+            revealResults();
+          }}>{copy[key]}</button>)}
+          {acrossMenu && <button type="button" onClick={resetSearch}><FaXmark aria-hidden="true" />{copy.clear}</button>}
+        </div>
+        <label className={design.sort}>
+          <span>{copy.sort}</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value as MenuSort)}>
+            <option value="default">{searching ? copy.relevance : copy.default}</option>
+            <option value="low">{copy.low}</option>
+            <option value="high">{copy.high}</option>
+            <option value="name">{copy.name}</option>
+          </select>
+        </label>
+      </div>
+      <div className={design.feedback}><CatalogFeedback /></div>
       {/* Mobile & Tablet: Brand switch + Categories Bar (Sticky) */}
-      <div className={`${styles.categoryBar} sticky z-40 border-b border-emerald-500/20 bg-white/90 shadow-lg shadow-emerald-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-[#0c0703]/90 lg:hidden`}>
+      <div data-menu-tabs className={`${styles.categoryBar} sticky z-40 border-b border-emerald-500/20 bg-white/90 shadow-lg shadow-emerald-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-[#0c0703]/90 lg:hidden`}>
         {/* Restaurant switcher */}
-        <MobileMenuScrollRow className="px-3 pt-2" showScrollButtons={false}>
+        {sortedBrands.length > 1 && <MobileMenuScrollRow className="px-3 pt-2" showScrollButtons={false}>
           {sortedBrands.map((b) => {
-            const active = b.id === activeBrand;
+            const active = !acrossMenu && b.id === activeBrand;
             return (
               <button
                 key={b.id}
-                onClick={() => selectBrand(b.id)}
+                aria-pressed={!acrossMenu && active} onClick={() => selectBrand(b.id)}
                 className={`flex shrink-0 snap-start items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                   active
-                    ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    ? "border-emerald-500 bg-emerald-500/10"
                     : "border-slate-200 bg-white text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400"
                 }`}
               >
                 <span className="relative grid h-5 w-5 place-items-center overflow-hidden rounded-full bg-white">
-                  {b.logo ? <Image src={b.logo} alt={b.name} fill sizes="20px" className="object-contain" /> : <FaStore className="text-[10px] text-slate-400" />}
+                  {b.logo ? <Image src={b.logo} alt="" fill sizes="20px" className="object-contain" /> : <FaStore className="text-[10px] text-slate-400" />}
                 </span>
                 {b.name}
               </button>
             );
           })}
-        </MobileMenuScrollRow>
-        <MobileMenuScrollRow className="px-3 py-2" showScrollButtons={false}>
+        </MobileMenuScrollRow>}
+        <div className={design.categoryRow} role="group" aria-label={copy.categories}>
+          <button type="button" className={design.find} onClick={focusSearch} aria-label={copy.find}>
+            <FaMagnifyingGlass aria-hidden="true" />
+          </button>
+          <MobileMenuScrollRow className="px-2 py-2" showScrollButtons={false}>
           {(activeBrandCfg?.categories ?? []).map((c) => {
             const cat = c.name;
             const Icon = categoryIconFor(brands, cat);
-            const active = cat === activeCategory;
+            const active = !acrossMenu && cat === activeCategory;
             return (
               <button
                 key={cat}
-                onClick={() => selectCategory(cat)}
+                aria-pressed={!acrossMenu && cat === activeCategory} onClick={() => selectCategory(cat)}
                 className={`flex shrink-0 snap-start items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                   active
                     ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/30"
                     : "border border-slate-100 bg-white text-slate-600 hover:border-emerald-400 hover:bg-emerald-50 dark:border-white/5 dark:bg-white/5 dark:text-slate-300"
                 }`}
               >
-                <Icon className="text-xs" /> <span className="whitespace-nowrap">{categoryLabel(cat, lang)}</span>
+                <Icon className="text-xs" /> <span className="whitespace-nowrap">{categoryLabel(cat, lang)}</span><span className={design.number}>{categoryCounts.get(cat) ?? 0}</span>
               </button>
             );
           })}
-        </MobileMenuScrollRow>
-        {subcategoriesOf(activeBrand, activeCategory).length > 0 && (
+          </MobileMenuScrollRow>
+        </div>
+        {!acrossMenu && subcategoriesOf(activeBrand, activeCategory).length > 0 && (
           <MobileMenuScrollRow className="px-3 pb-2" showScrollButtons={false}>
             <button
-              onClick={() => selectSubcategory("all")}
+              aria-pressed={activeSubcategory === "all"} onClick={() => selectSubcategory("all")}
               className={`flex shrink-0 snap-start items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                 activeSubcategory === "all"
                   ? "bg-sky-600 text-white shadow-md shadow-sky-600/25"
                   : "border border-slate-100 bg-white text-slate-600 hover:border-sky-400 hover:bg-sky-50 dark:border-white/5 dark:bg-white/5 dark:text-slate-300"
               }`}
             >
-              All {activeCategory.toLowerCase()}
+              {pick3(lang, "Alles", "All", "Все")} · {categoryLabel(activeCategory, lang)}
             </button>
             {subcategoriesOf(activeBrand, activeCategory).map((sub) => {
               const Icon = categoryIconFor(brands, sub.name);
@@ -1020,7 +1134,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               return (
                 <button
                   key={sub.name}
-                  onClick={() => selectSubcategory(sub.name)}
+                  aria-pressed={sub.name === activeSubcategory} onClick={() => selectSubcategory(sub.name)}
                   className={`flex shrink-0 snap-start items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                     active
                       ? "bg-sky-600 text-white shadow-md shadow-sky-600/25"
@@ -1036,12 +1150,6 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       </div>
 
       {/* Desktop Layout (Hidden on mobile) */}
-      {bogoProducts.length > 0 && (
-        <div className="mx-auto mb-5 max-w-7xl animate-pop rounded-2xl border-2 border-rose-400 bg-rose-50 px-5 py-4 text-center shadow-lg shadow-rose-500/20 dark:border-rose-400/70 dark:bg-rose-950/40">
-          <p className="text-lg font-black uppercase tracking-wide text-rose-700 dark:text-rose-200">BUY 1 GET 1 FREE</p>
-          <p className="mt-1 text-sm font-bold text-rose-600 dark:text-rose-300">Buy one, get the second one free: {bogoProducts.map((product) => product.name).join(", ")}</p>
-        </div>
-      )}
       <div data-menu-desktop className="mx-auto hidden max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid lg:grid-cols-[210px_1fr_300px] lg:px-8">
         {/* Desktop: Restaurant + Categories Sidebar */}
         <aside className={`${styles.categorySidebar} sticky top-[76px] self-start`} aria-label={pick3(lang, "Restaurants en categorieën", "Restaurants and categories", "Рестораны и разделы")}>
@@ -1059,11 +1167,11 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                 >
                   {/* Brand header (logo) - click to switch restaurant */}
                   <button
-                    onClick={() => selectBrand(b.id)}
+                    aria-pressed={!acrossMenu && active} onClick={() => selectBrand(b.id)}
                     className={`${styles.brandHeader} flex w-full items-center gap-3 px-3 py-3 text-left transition`}
                   >
                     <span className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 dark:ring-white/10">
-                      {b.logo ? <Image src={b.logo} alt={b.name} fill sizes="44px" className="object-contain p-1" /> : <FaStore className="text-slate-400" />}
+                      {b.logo ? <Image src={b.logo} alt="" fill sizes="44px" className="object-contain p-1" /> : <FaStore className="text-slate-400" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={`${styles.brandName} block text-sm font-black text-slate-900 dark:text-white`}>{b.name}</span>
@@ -1079,30 +1187,31 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                       {b.categories.map((c) => {
                         const cat = c.name;
                         const Icon = categoryIconFor(brands, cat);
-                        const isActive = cat === activeCategory;
+                        const isActive = !acrossMenu && cat === activeCategory;
                         return (
                           <div key={cat}>
                           <button
-                            onClick={() => selectCategory(cat)}
+                            aria-pressed={!acrossMenu && cat === activeCategory} onClick={() => selectCategory(cat)}
                             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition duration-200 ${
                               isActive
                                 ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/30"
                                 : "text-slate-600 hover:translate-x-1 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-white/10"
                             }`}
                           >
-                            <Icon className="shrink-0 text-base" /> <span className="truncate">{cat}</span>
+                            <Icon className="shrink-0 text-base" /> <span className="truncate">{categoryLabel(cat, lang)}</span>
+                            <span className={design.number}>{categoryCounts.get(cat) ?? 0}</span>
                           </button>
                           {isActive && subcategoriesOf(activeBrand, cat).length > 0 && (
                             <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-2 dark:border-white/10">
                               <button
-                                onClick={() => selectSubcategory("all")}
+                                aria-pressed={activeSubcategory === "all"} onClick={() => selectSubcategory("all")}
                                 className={`flex w-full items-center rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition ${
                                   activeSubcategory === "all"
                                     ? "bg-sky-600 text-white"
                                     : "text-slate-500 hover:bg-sky-50 hover:text-sky-700 dark:text-slate-400 dark:hover:bg-white/10"
                                 }`}
                               >
-                                All {cat.toLowerCase()}
+                                {pick3(lang, "Alles", "All", "Все")} · {categoryLabel(cat, lang)}
                               </button>
                               {subcategoriesOf(activeBrand, cat).map((sub) => {
                                 const SubIcon = categoryIconFor(brands, sub.name);
@@ -1110,7 +1219,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                                 return (
                                   <button
                                     key={sub.name}
-                                    onClick={() => selectSubcategory(sub.name)}
+                                    aria-pressed={sub.name === activeSubcategory} onClick={() => selectSubcategory(sub.name)}
                                     className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition ${
                                       subActive
                                         ? "bg-sky-600 text-white"
@@ -1135,22 +1244,23 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         </aside>
 
         {/* Desktop: Products Section */}
-        <section>
+        <section data-menu-results>
           <div className="mb-4 flex items-center gap-3">
             <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 dark:ring-white/10">
-              {searchTerms.length > 0 ? <FaMagnifyingGlass className="text-emerald-600" aria-hidden="true" /> : activeBrandCfg?.logo ? (
+              {acrossMenu ? <FaMagnifyingGlass className="text-emerald-600" aria-hidden="true" /> : activeBrandCfg?.logo ? (
                 <Image src={activeBrandCfg.logo} alt={activeBrandCfg.name} fill sizes="36px" className="object-contain p-1" />
               ) : (
                 <FaStore className="text-slate-400" />
               )}
             </span>
             <div>
-              <h2 className="font-display text-lg font-bold leading-tight text-slate-900 dark:text-white">{searchTerms.length ? (pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны")) : activeBrandCfg?.name ?? ""}</h2>
+              <h2 className="font-display text-lg font-bold leading-tight text-slate-900 dark:text-white">{acrossMenu ? (pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны")) : activeBrandCfg?.name ?? ""}</h2>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                {searchTerms.length ? (pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска")) : categoryLabel(activeCategory, lang)}{!searchTerms.length && activeSubcategory !== "all" ? ` -> ${activeSubcategory}` : ""} · {visible.length} {t.common.items}
+                {heading} · {dishCount(visible.length, lang)}
               </p>
             </div>
             <div className="gold-rule ml-2 flex-1" />
+            <button type="button" onClick={focusSearch} className={design.find}><FaMagnifyingGlass aria-hidden="true" />{copy.find}</button>
           </div>
           {desktopViewport !== false && ProductsGrid()}
         </section>
@@ -1183,21 +1293,21 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                     <div className={styles.cartLine}>
                       <div className="min-w-0 flex-1">
                         <p className={`${styles.cartLineName} text-sm font-semibold text-slate-900 dark:text-white`}>{product.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} × {qty}{product.bogoEnabled && ` + ${qty} ${copy.included}`}</p>
                         {sideChoice && (
                           <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {grillSideLabel(sideChoice, lang)}
+                            {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {sideName(sideChoice)}
                           </p>
                         )}
                       </div>
                       <div className={styles.cartLineControls}>
-                        <button onClick={() => removeFromCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} text-slate-600 transition hover:text-red-600 dark:text-slate-300`} type="button" aria-label={`${t.common.remove}: ${product.name}`}>
+                        <button onClick={() => removeFromCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} text-slate-600 transition hover:text-red-600 dark:text-slate-300`} type="button" aria-label={`${t.common.remove}: ${product.name}${sideChoice ? ` · ${sideName(sideChoice)}` : ""}`}>
                           <span aria-hidden="true" className={`${styles.cartQuantityDisc} bg-white dark:bg-white/10`}>
                             {qty <= 1 ? <FaTrash className="text-[0.65rem]" /> : <FaMinus className="text-[0.65rem]" />}
                           </span>
                         </button>
                         <span className="w-5 text-center text-sm font-bold text-slate-900 dark:text-white">{qty * (product.bogoEnabled ? 2 : 1)}</span>
-                        <button onClick={() => addToCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} transition`} type="button" aria-label={`${t.common.add}: ${product.name}`} disabled={qty >= 99}>
+                        <button onClick={() => addToCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} transition`} type="button" aria-label={`${t.common.add}: ${product.name}${sideChoice ? ` · ${sideName(sideChoice)}` : ""}`} disabled={qty >= 99}>
                           <span aria-hidden="true" className={`${styles.cartQuantityDisc} bg-emerald-600 text-white`}>
                             <FaPlus className="text-[0.65rem]" />
                           </span>
@@ -1222,7 +1332,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               ) : (
                 <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                   <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} €0.00</span>
+                    <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} {formatEuro(0, lang)}</span>
                     <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
@@ -1406,9 +1516,9 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
               <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>{isPickup ? t.order.methodPickup : t.common.delivery}</span>
                 {isPickup ? (
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">€0.00</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
                 ) : freeDelivery && cartLines.length > 0 ? (
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">€0.00</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
                 ) : (
                   <span className="font-semibold text-slate-900 dark:text-white">{formatEuro(DELIVERY_FEE, lang)}</span>
                 )}
@@ -1429,7 +1539,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
             {belowMinOrder && (
               <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-600 dark:text-red-400">
-                {minOrderNote}
+                {minOrderNote} <strong className={design.deliveryGap}>{deliveryGap}</strong>
               </p>
             )}
             <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
@@ -1476,8 +1586,11 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       {/* Mobile Layout: Products + Cart Footer (Hidden on desktop) */}
       <div data-menu-mobile className={`${styles.mobileFlow} lg:hidden`}>
         {/* Products follow the normal document scroll. */}
-        <div className={styles.mobileProducts}>
-          <h2 className="sr-only">{searchTerms.length ? (pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска")) : `${activeBrandCfg?.name ?? ""} — ${categoryLabel(activeCategory, lang)}`}</h2>
+        <div data-menu-results className={styles.mobileProducts}>
+          <div className={design.mobileHeading}>
+            <h2 className="font-display">{heading}</h2>
+            <span>{dishCount(visible.length, lang)}</span>
+          </div>
           {desktopViewport !== true && ProductsGrid()}
         </div>
 
@@ -1485,11 +1598,12 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         {cartLines.length > 0 && (
           <div className={`${styles.mobileCartBar} border-t border-emerald-500/20 bg-white/95 dark:border-white/10 dark:bg-[#0c0703]/95 px-4 py-3 sm:px-6`}>
             <button
+              aria-haspopup="dialog" aria-label={`${t.common.yourOrder} · ${itemCount} ${t.common.items} · ${formatEuro(total, lang)}`}
               onClick={() => setShowCartModal(true)}
               className="btn-ember btn-shine wiggle-hover flex w-full items-center justify-between rounded-full px-4 py-3 text-sm font-bold text-white"
             >
               <span className="flex items-center gap-2">
-                <FaCartShopping className="wiggle-target" /> {itemCount} {t.common.items}
+                <FaCartShopping className="wiggle-target" aria-hidden="true" /> {t.common.yourOrder} · {itemCount}
               </span>
               <span className="rounded-full bg-white/20 px-3 py-0.5">{formatEuro(total, lang)}</span>
             </button>
@@ -1509,27 +1623,28 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
             </div>
 
             <div className="space-y-2 px-5 py-4 pr-3">
+              {cartLines.length === 0 && <p role="status">{t.common.emptyCart}</p>}
               {cartLines.map(({ key, product, qty, sideChoice }) => (
                 <div key={key} data-cart-line={key} className={`${styles.cartLineCard} rounded-xl border p-2.5`}>
                   <CartLinePhoto product={product} />
                   <div className={styles.cartLine}>
                     <div className="min-w-0 flex-1">
                       <p className={`${styles.cartLineName} text-sm font-semibold text-slate-900 dark:text-white`}>{product.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} {t.common.each} · {qty * (product.bogoEnabled ? 2 : 1)} {t.common.items}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{formatEuro(product.price, lang)} × {qty}{product.bogoEnabled && ` + ${qty} ${copy.included}`}</p>
                       {sideChoice && (
                         <p className="mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {grillSideLabel(sideChoice, lang)}
+                          {pick3(lang, "Bijgerecht", "Side", "Гарнир")}: {sideName(sideChoice)}
                         </p>
                       )}
                     </div>
                     <div className={styles.cartLineControls}>
-                      <button onClick={() => removeFromCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} text-slate-600 transition hover:text-red-600 dark:text-slate-300`} type="button" aria-label={`${t.common.remove}: ${product.name}`}>
+                      <button onClick={() => removeFromCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} text-slate-600 transition hover:text-red-600 dark:text-slate-300`} type="button" aria-label={`${t.common.remove}: ${product.name}${sideChoice ? ` · ${sideName(sideChoice)}` : ""}`}>
                         <span aria-hidden="true" className={`${styles.cartQuantityDisc} bg-white dark:bg-white/10`}>
                           {qty <= 1 ? <FaTrash className="text-[0.6rem]" /> : <FaMinus className="text-[0.6rem]" />}
                         </span>
                       </button>
                       <span className="w-5 text-center text-sm font-bold text-slate-900 dark:text-white">{qty * (product.bogoEnabled ? 2 : 1)}</span>
-                      <button onClick={() => addToCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} transition`} type="button" aria-label={`${t.common.add}: ${product.name}`} disabled={qty >= 99}>
+                      <button onClick={() => addToCart(product.id, sideChoice)} className={`${styles.cartQuantityButton} transition`} type="button" aria-label={`${t.common.add}: ${product.name}${sideChoice ? ` · ${sideName(sideChoice)}` : ""}`} disabled={qty >= 99}>
                         <span aria-hidden="true" className={`${styles.cartQuantityDisc} bg-emerald-600 text-white`}>
                           <FaPlus className="text-[0.6rem]" />
                         </span>
@@ -1544,7 +1659,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
             {/* Totals */}
             <div className="border-t border-slate-200 px-5 py-3 dark:border-white/10">
-              {!isPickup && !isCompany && (
+              {!isPickup && !isCompany && cartLines.length > 0 && (
                 freeDelivery ? (
                   <p className="animate-pop mb-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                     <FaCircleCheck /> {t.order.freeDeliveryUnlocked}
@@ -1552,7 +1667,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                 ) : (
                   <div className="mb-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} €0.00</span>
+                      <span className="flex items-center gap-1.5"><FaTruck /> {t.common.delivery} {formatEuro(0, lang)}</span>
                       <span>+{formatEuro((FREE_DELIVERY_FROM - payableBeforePoints), lang)}</span>
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10">
@@ -1571,7 +1686,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                     <span>{currentUser.points} {t.order.pointsAvailable}</span>
                   </div>
                   <input
-                    type="range"
+                    type="range" aria-label={t.order.usePoints} aria-valuetext={`${pointsUsed} ${pick3(lang, "punten", "points", "баллов")}`}
                     min={0}
                     max={maxPoints}
                     value={pointsUsed}
@@ -1606,8 +1721,8 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>{isPickup ? t.order.methodPickup : t.common.delivery}</span>
-                  {isPickup || freeDelivery ? (
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">€0.00</span>
+                  {cartLines.length === 0 || isPickup || freeDelivery ? (
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatEuro(0, lang)}</span>
                   ) : (
                     <span className="font-semibold">{formatEuro(DELIVERY_FEE, lang)}</span>
                   )}
@@ -1627,7 +1742,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
               {belowMinOrder && (
                 <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-600 dark:text-red-400">
-                  {minOrderNote}
+                  {minOrderNote} <strong className={design.deliveryGap}>{deliveryGap}</strong>
                 </p>
               )}
               <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
@@ -1645,6 +1760,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
 
               <button
                 onClick={handleProceedToCheckout}
+                disabled={cartLines.length === 0 || submitting}
                 className="btn-ember btn-shine mt-3 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white"
               >
                 {t.common.placeOrder} <FaArrowRight className="text-xs" />
@@ -1832,6 +1948,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       {/* Product Details Modal */}
       {selectedProduct && <ProductDetailsModal
         product={selectedProduct}
+        brandName={brands.find(brand => brand.id === selectedProduct.brand)?.name}
         onClose={() => setSelectedProduct(null)}
       />}
     </div>

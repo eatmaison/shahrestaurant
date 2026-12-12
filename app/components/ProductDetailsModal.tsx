@@ -3,6 +3,10 @@
 import DOMPurify from "dompurify";
 import { pick3 } from "../lib/locale";
 import { OrderSheet } from "../order/OrderSheet";
+import { ProductImage } from "./ProductImage";
+import { categoryLabel } from "../lib/categoryLabels";
+import { menuCopy } from "../order/menuDiscovery";
+import design from "../order/menuDiscovery.module.css";
 import { useLang } from "../providers";
 import type { Product } from "../lib/types";
 import { FaX } from "./icons/fa6";
@@ -10,15 +14,17 @@ import { formatEuro } from "../lib/money";
 
 interface ProductDetailsModalProps {
   product: Product | null;
+  brandName?: string;
   onClose: () => void;
 }
 
 export default function ProductDetailsModal({
   product,
+  brandName,
   onClose,
 }: ProductDetailsModalProps) {
   const { t, lang } = useLang();
-
+  const copy = menuCopy[lang];
 
   if (!product) return null;
 
@@ -34,17 +40,18 @@ export default function ProductDetailsModal({
   return (
     <OrderSheet wide titleId="product-details-title" onClose={onClose}>
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 dark:text-white sm:p-8"
+        className={`${design.detailBody} w-full max-w-2xl p-6 sm:p-8`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="mb-6 flex items-start justify-between">
           <div>
+            <p className="mb-1 text-sm">{brandName && <>{brandName} · </>}{categoryLabel(product.category, lang)}</p>
             <h2 id="product-details-title" className="text-3xl font-black text-slate-900 dark:text-white">
               {product.name}
             </h2>
             <p className="mt-2 text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-              {formatEuro(product.price, lang)}
+              {copy.base} · {formatEuro(product.price, lang)}
             </p>
           </div>
           <button
@@ -56,9 +63,16 @@ export default function ProductDetailsModal({
           </button>
         </div>
 
+        {product.image && (
+          <div className={design.detailPhoto}>
+            <ProductImage src={product.image} alt={product.name} sizes="(max-width: 700px) 85vw, 610px" loading="eager" />
+          </div>
+        )}
+        {product.bogoEnabled && <p className="mb-4 font-semibold">{copy.promo}</p>}
+
         {/* Detailed Description */}
-        <div className="mb-6 prose prose-sm dark:prose-invert max-w-none">
-          <div 
+        <div lang={lang === "nl" && (product.detailedDescription?.nl || (!product.detailedDescription?.en && product.descriptionNl)) ? "nl" : "en"} className="mb-6 prose prose-sm dark:prose-invert max-w-none">
+          <div
             dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(detailedDesc, { ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "blockquote", "h2", "h3", "a", "code", "pre"], ALLOWED_ATTR: ["href", "title"], ALLOW_DATA_ATTR: false }) }}
             className="text-base leading-relaxed text-slate-700 dark:text-slate-300 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_strong]:font-bold [&_em]:italic [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-emerald-500 [&_blockquote]:pl-4 [&_blockquote]:italic"
           />
@@ -95,13 +109,18 @@ export default function ProductDetailsModal({
           </div>
         )}
 
+        <div className={design.allergy}>
+          <p>{copy.allergy}</p>
+          <a href="tel:+31203412995">+31 20 341 2995</a>
+        </div>
+
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           className="mt-6 w-full rounded-xl bg-emerald-600 py-3 font-bold text-white transition hover:bg-emerald-700 active:scale-95 dark:bg-emerald-500 dark:hover:bg-emerald-600"
         >
-          {pick3(lang, "Begrepen", "Got it!", "Понятно!")}
+          {pick3(lang, "Terug naar de menukaart", "Back to the menu", "Вернуться в меню")}
         </button>
       </div>
     </OrderSheet>

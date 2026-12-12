@@ -1,100 +1,78 @@
-# PM2: vietņu palaišana un procesu saraksta sakārtošana
+# Shah Restaurant laidieni esošajā PM2 procesā
 
-Vietņu koda un GitHub izmaiņas publicē pats administrators. Šī instrukcija pati
-neko nepalaiž. Komandas zemāk ir paredzētas esošajam DigitalOcean serverim,
-kurā PM2 darbojas kā `root`.
+Mērķis ir viens `shahrestaurant.nl` tīmekļa process un viens tā žurnāla skats. Katram laidienam veido atsevišķu būvējuma mapi. Saglabā tā paša PM2 ieraksta nosaukumu, ID, portu un žurnālu ceļus. Zemāk ir Bash komandas administratoram DigitalOcean serverī. Viena procesa pārstartēšana var īslaicīgi pārtraukt apkalpošanu.
 
-Pārbaudē visi PM2 ieraksti bija `stopped`. Četri domēni atgrieza 502, jo
-Nginx veda uz apturētajiem procesiem. Pēc laidienu publicēšanas vecie PM2
-ieraksti bija palikuši sarakstā. Datums nosaukumā atšķir laidienus, bet
-nosaukums pats nenosaka, kura versija apkalpo domēnu.
+## 1. Atrodi un pārbaudi vienu procesu
 
-| Pakalpojums | Pārbaudē konfigurētais process | Nginx ports | Nosaukums turpmāk |
-| --- | --- | ---: | --- |
-| eattogo.nl | `eattogo-footer-20261114` | 4320 | `eattogo` |
-| shahrestaurant.nl | `shahrestaurant-20261114` | 4305 | `shahrestaurant` |
-| themaison.nl | `themaison-20261114` | 4301 | `themaison` |
-| thetandoorcompany.nl | `thetandoorcompany-20261114` | 4302 | `thetandoorcompany` |
-| Shah telefona asistents | `shah-phone-agent` | 3010 | `shah-phone-agent` |
-| shahtogo.nl | Publicēšana vēl nav paredzēta; `shahtogo-20261114` ir apturēts ieraksts | Nginx pārbaudē nav savienojuma | `shahtogo`, kad publicēsi |
-
-## 1. Atjauno jau izvietotos pakalpojumus
-
-Terminālī pēc pieslēgšanās serverim pārbaudi `pm2 list`. Ja saraksts ir tāds
-pats kā tabulā un ieraksti ir apturēti, palaid esošos procesus:
+Izmanto tā lietotāja sesiju, kuram jau pieder PM2 process. Vēsturiskajā instalācijā tas bija `root`. Pārbaudi pašreizējo konfigurāciju lokāli serverī. Nginx konfigurācijā un žurnālos var būt sensitīvi dati.
 
 ```bash
-pm2 start eattogo-footer-20261114 shahrestaurant-20261114 themaison-20261114 thetandoorcompany-20261114 shah-phone-agent
 pm2 list
+nginx -T
+ss -ltnp
 ```
 
-Ja kāds jau ir `online`, to nav jāpārstartē. Nelieto `pm2 start all`:
-sarakstā ir arī citi un veci procesi. Shah To Go šajā solī nepalaiž.
-
-Atver četrus domēnus un pārbaudi arī zvanu uz telefona asistentu. The Maison
-pāreja uz Shah Restaurant ir sagaidāma. Statusu vari pārbaudīt arī no servera:
+Atrodi aktīvo `server_name shahrestaurant.nl` HTTPS konfigurāciju un izseko `proxy_pass` līdz faktiskajai adresei un portam, arī tad, ja izmantota `upstream` grupa. Ievadi tieši viena kandidāta skaitlisko PM2 ID no saraksta. Operētājsistēmas PID ir cits numurs.
 
 ```bash
-for domain in eattogo.nl shahrestaurant.nl themaison.nl thetandoorcompany.nl; do
-  printf '%s ' "$domain"
-  curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}\n' \
-    --resolve "$domain:443:127.0.0.1" "https://$domain/"
-done
+unset SHAH_ID SHAH_READY SHAH_BUILD
+read -r -p 'Shah tīmekļa procesa PM2 ID: ' SHAH_ID
+[[ "$SHAH_ID" =~ ^[0-9]+$ ]] && pm2 show "$SHAH_ID"
 ```
 
-Ja ir 5xx vai process nav stabils, pirms tīrīšanas apskati
-`pm2 logs PROCESA_NOSAUKUMS --lines 30 --nostream` un pārbaudi norādīto portu.
-`online` apliecina, ka process ir palaists; domēna pārbaude apliecina, ka Nginx
-var to sasniegt.
+Salīdzini `exec cwd`, palaižamo failu, argumentus, porta klausītāju un Nginx mērķi. Ja PM2 palaiž `npm`, porta klausītājs var būt tā bērnprocess. Pārbaudi saikni ar `pstree -p`, izmantojot pārbaudītā procesa PID. Pieraksti sākotnējo laidiena ceļu, Git revīziju un PM2 norādītos žurnālu ceļus.
 
-## 2. Paturi pa vienam pastāvīgam nosaukumam
+Ja kandidātu nav, to ir vairāki, redzami veci dublikāti vai nevar droši sasaistīt mapi un portu, **apstājies**. Noskaidro faktisko konfigurāciju pirms jebkādas pārstartēšanas. Šī ir esoša viena procesa atjaunināšanas procedūra. Dublikātu sakārtošana ir atsevišķs administratora darbs.
 
-Dari to pēc tam, kad vietnes darbojas. Pārbaudi, vai īsie nosaukumi
-`eattogo`, `shahrestaurant`, `themaison` un `thetandoorcompany` joprojām
-ir vecie un apturētie ieraksti. Ja kaut kas mainījies, vispirms salīdzini
-`pm2 show NOSAUKUMS` norādītās darba mapes un portus ar Nginx.
+## 2. Sagatavo jauno laidienu atsevišķi
 
-Pirms PM2 tīrīšanas saglabā iepriekš saglabātā saraksta kopiju, ja fails
-pastāv. Atstāj to serverī: tajā var būt vides iestatījumi.
+Tajā pašā Bash sesijā pārej uz atsevišķas Shah laidiena kopijas sakni. Ar `pwd -P` un `git remote get-url origin` pārbaudi faktisko ceļu un repozitoriju `eatmaison/shahrestaurant`. Pārliecinies, ka kopija nav aktīvajā lietotnes mapē un tai ir savi `node_modules` un `.next`. Saglabā iepriekšējo laidienu atkāpšanās gadījumam. Izmanto servera esošos aizsargātos vides iestatījumus. Pārbaudi, ka `SHAH_REVIEW_DIST_DIR` nav iestatīts.
 
 ```bash
-if [ -f /root/.pm2/dump.pm2 ]; then
-  install -m 600 /root/.pm2/dump.pm2 "/root/.pm2/dump.before-cleanup.$(date +%Y%m%d-%H%M%S).pm2"
-fi
+unset SHAH_READY SHAH_BUILD
+[[ -z "${SHAH_REVIEW_DIST_DIR:-}" ]] &&
+  [[ "$(git branch --show-current)" == main ]] &&
+  SHAH_CHANGES=$(git status --porcelain) &&
+  [[ -z "$SHAH_CHANGES" ]] &&
+  git pull --ff-only origin main &&
+  SHAH_REV=$(git rev-parse HEAD) &&
+  [[ "$SHAH_REV" == "$(git rev-parse FETCH_HEAD)" ]] &&
+  npm run build:server &&
+  test -s .next/BUILD_ID &&
+  SHAH_BUILD=$(cat .next/BUILD_ID) &&
+  SHAH_READY=$(pwd -P) &&
+  printf 'Sagatavots %s, Git %s, būvējums %s\n' "$SHAH_READY" "$SHAH_REV" "$SHAH_BUILD"
 ```
 
-Noņem vecos īso nosaukumu ierakstus un piešķir šos nosaukumus pārbaudītajiem
-laidieniem. Drošāk darīt pa vienai vietnei: pēc katra pāra pārbaudi domēnu.
-`pm2 delete` noņem PM2 ierakstu; tas nedzēš projekta failus vai datubāzi.
-Pārdēvēšanas laikā process īsi pārstartējas.
+`build:server` instalē `package-lock.json` versijas ar būvēšanas rīkiem un izveido Next.js būvējumu. Tas nepārstartē PM2 un neizpilda migrācijas. Ja kāds solis neizdodas vai nav redzams paziņojums “Sagatavots”, nepārslēdz aktīvo laidienu. Pārbaudi revīziju pret publicēšanai paredzēto Git versiju un izpildi laidiena pārbaudes.
+
+## 3. Pārslēdz laidienu un pārstartē vienreiz
+
+Izmanto tikai serverī jau pārbaudīto atomisko laidiena pārslēgšanas kārtību, kas saglabā esošā procesa stabilo darba ceļu un pati neveic pārstartēšanu. Ja PM2 ir piesaistīts konkrētai vecai datētai mapei vai palaižamais fails joprojām norāda uz veco versiju, apstājies. Viena pārstartēšana šādu piesaisti nemaina. Ja pārslēgšanas rīks jau pārstartēja procesu, pārej uz rezultāta pārbaudi.
+
+Atkārtoti pārbaudi `pm2 show "$SHAH_ID"`, žurnālu ceļus un Nginx piesaisti. Ievadi pārbaudīto stabilo darba mapi tieši tā, kā to lieto PM2. Komanda salīdzina tās faktisko mērķi un būvējuma ID ar šajā sesijā sagatavoto laidienu.
 
 ```bash
-pm2 delete eattogo && pm2 restart eattogo-footer-20261114 --name eattogo
-pm2 delete shahrestaurant && pm2 restart shahrestaurant-20261114 --name shahrestaurant
-pm2 delete themaison && pm2 restart themaison-20261114 --name themaison
-pm2 delete thetandoorcompany && pm2 restart thetandoorcompany-20261114 --name thetandoorcompany
+read -r -p 'Pārbaudītais PM2 darba mapes absolūtais ceļš: ' SHAH_CWD
+[[ "${SHAH_ID:-}" =~ ^[0-9]+$ && "$SHAH_CWD" == /* ]] &&
+  [[ -n "${SHAH_READY:-}" && -n "${SHAH_BUILD:-}" ]] &&
+  [[ "$(realpath -e -- "$SHAH_CWD")" == "$SHAH_READY" ]] &&
+  [[ "$(cat "$SHAH_CWD/.next/BUILD_ID")" == "$SHAH_BUILD" ]] &&
+  pm2 restart "$SHAH_ID"
 ```
 
-`shah-phone-agent` jau ir pareizais nosaukums. Ja `shahtogo-20261114`
-joprojām ir apturēts un Nginx neizmanto šo laidienu, vari noņemt arī tā PM2
-ierakstu ar `pm2 delete shahtogo-20261114`. Kad vēlāk pats publicēsi Shah To Go,
-reģistrē to kā `shahtogo`.
+## 4. Pārbaudi rezultātu
 
-`labrasa` un `rotiqueen` ir atsevišķi projekti. Pārbaudē Nginx noklusējuma
-serveris veda uz La Brasa portu un `clientshows.com` veda uz Roti Queen portu.
-Atstāj šos ierakstus, kamēr nav skaidrs, vai šie pakalpojumi vēl jāsaglabā.
-Ja tie vairs nebūs vajadzīgi, noņem tos atsevišķi. Pēc tīrīšanas palaid
-`pm2 save`, ja sarakstā ir tikai tie pakalpojumi, kurus vēlies atjaunot pēc
-servera pārstartēšanas. Tad pārbaudi `pm2 list`.
+```bash
+[[ "${SHAH_ID:-}" =~ ^[0-9]+$ ]] &&
+  pm2 show "$SHAH_ID" &&
+  pm2 logs "$SHAH_ID" --lines 50 --nostream
+```
 
-## Nākamie laidieni
+Šis ir viena procesa kopīgs standarta izvades un kļūdu skats. PM2 var tās glabāt divos failos. Pārbaudi, ka tas pats ieraksts paliek `online`, portu apkalpo jaunais laidiena process un caur Nginx atveras sākumlapa, rezervāciju forma un admina piekļuves pārbaude. Neiesniedz testa rezervācijas vai maksājumus. Kļūmes gadījumā pārtrauc laidienu un izmanto pārbaudīto atkāpšanās kārtību ar saglabāto iepriekšējo versiju.
 
-Pirms publicēšanas pārbaudi `pm2 show NOSAUKUMS` redzamo darba mapi.
-Pārdēvēšana nemaina mapi, no kuras darbojas lietotne. Pārbaudē četri domēni
-izmantoja laidienus zem `/root/restaurant-transitions/20261114/`, tāpēc
-`git pull` vecajā projekta kopijā vien šos domēnus neatjaunos. Vispirms
-sagatavo un pārbaudi jauno būvējumu, tad piesaisti to esošajam pastāvīgajam
-nosaukumam. Pārbaudi domēnu un saglabā PM2 sarakstu. Datumu glabā laidiena
-mapes nosaukumā.
+## Vēsturiskas piezīmes par serveri
 
-[PM2 procesu pārvaldība](https://pm2.keymetrics.io/docs/usage/process-management/)
+2026. gada 14. novembra pārbaudē Shah lietoja portu `4305` un laidienu zem `/root/restaurant-transitions/20261114/`. Repozitorija `deploy/nginx-shahrestaurant.conf` piemērā ir `3005`. Neviens no šiem skaitļiem neapstiprina pašreizējo portu.
+
+Toreiz `eattogo.nl` izmantoja `4320`, `themaison.nl` izmantoja `4301` ar paredzētu pāreju uz Shah, `thetandoorcompany.nl` izmantoja `4302`, bet atsevišķais `shah-phone-agent` izmantoja `3010`. Shah To Go bija apturēts bez konstatētas Nginx piesaistes. Nginx noklusējuma vietne veda uz La Brasa, bet `clientshows.com` uz Roti Queen. Šos pakalpojumus un kopīgo PM2 sarakstu Shah laidiena laikā nemaina.
