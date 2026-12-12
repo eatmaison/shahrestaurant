@@ -3,6 +3,8 @@
 import Link from "../components/LocaleLink";
 import { pick3, PUBLIC_PATHS } from "../lib/locale";
 import { RestaurantPhoto } from "../components/RestaurantPhoto";
+import { FestivePhoto } from "../components/FestivePhoto";
+import { isFestiveSeason } from "../lib/festive";
 import { ArrivalInfo } from "../components/ArrivalInfo";
 import { LocationMap } from "../components/LocationMap";
 import dynamic from "next/dynamic";
@@ -35,7 +37,7 @@ import { isPersonalReservation } from "../lib/reservationOwnership";
 import { OPEN_FROM_MIN, OPEN_UNTIL_MIN } from "../lib/openingHours";
 import styles from "./reservations.module.css";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
-import { CHRISTMAS_DATES, CHRISTMAS_DRINK, CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PHOTO, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate, upcomingChristmasDates } from "../lib/christmas";
+import { CHRISTMAS_DATES, CHRISTMAS_DRINK, CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate, upcomingChristmasDates } from "../lib/christmas";
 import "../cinematic.css";
 
 /** Selectable arrival times: every 30 min within opening hours (last seating 30 min before close). */
@@ -306,10 +308,15 @@ export default function ReservationsPage() {
             : t.reservations.subtitle}</p>
           <p className="reservation-hero-hours"><FaClock aria-hidden="true" /> {t.reservations.hoursNote}</p>
         </div>
-        {/* A real, framed photograph beside the text on wider screens; phones go straight to the form. */}
-        <figure className="reservation-hero-photo shah-frame" aria-hidden="true">
-          <RestaurantPhoto src="/brand/shah-dining-v1.webp" alt="" fill sizes="(max-width: 899px) 1px, 40vw" loading="eager" />
-        </figure>
+        {isFestiveSeason(nowLocal.slice(0, 10)) ? (
+          <figure className={styles.entrance}>
+            <FestivePhoto photo="festive-entrance" lang={lang} priority sizes="(max-width: 899px) min(100vw - 48px, 650px), min(46vw, 582px)" />
+          </figure>
+        ) : (
+          <figure className="reservation-hero-photo shah-frame" aria-hidden="true">
+            <RestaurantPhoto src="/brand/shah-dining-v1.webp" alt="" fill sizes="(max-width: 899px) 1px, 40vw" loading="eager" />
+          </figure>
+        )}
       </section>
 
       <section data-reservation-booking className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
@@ -367,9 +374,11 @@ export default function ReservationsPage() {
                 </p>}
                 {christmasUpcoming && (
                   <div data-christmas className={`mt-6 overflow-hidden rounded-2xl border ${christmasSelected ? "border-amber-500 bg-amber-400/15" : "border-amber-400/50 bg-amber-400/5"}`}>
-                    {/* Thali photo: set CHRISTMAS_PHOTO in app/lib/christmas.ts once the picture is ready. */}
-                    {CHRISTMAS_PHOTO && <figure className="relative aspect-[16/9] w-full"><RestaurantPhoto src={CHRISTMAS_PHOTO} alt={CHRISTMAS_TITLE} fill sizes="(max-width: 1023px) 100vw, 50vw" /></figure>}
                     <div className="p-4 sm:p-5">
+                      <figure className={styles.thali}>
+                        <FestivePhoto lang={lang} photo="thali" sizes="(max-width: 540px) 210px, 200px" />
+                        <figcaption>{pick3(lang, "Serveervoorbeeld", "Serving suggestion", "Пример подачи")}</figcaption>
+                      </figure>
                       <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                         <FaGift aria-hidden="true" /> {christmasLabel} {CHRISTMAS_DATES[0].slice(0, 4)}
                       </p>

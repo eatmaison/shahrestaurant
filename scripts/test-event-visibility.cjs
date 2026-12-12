@@ -33,7 +33,7 @@ const localizedEvents = Object.values(locale.EVENT_PATHS).flatMap(Object.values)
 const christmas = load('app/lib/christmas.ts');
 const clock = load('app/lib/restaurantClock.ts');
 const festive = load('app/lib/festive.ts', { './christmas': christmas, './restaurantClock': clock });
-const site = load('app/lib/seo.ts', { './locale': locale, './christmas': christmas, './restaurantClock': clock });
+const site = load('app/lib/seo.ts', { './festive': festive, './locale': locale, './christmas': christmas, './restaurantClock': clock });
 const eventSeo = load('app/lib/eventSeo.ts', { './locale': locale, './seo': site });
 const eventShell = load('app/components/EventsShell.tsx', { '../lib/seo': site, '../events/events.module.css': { default: { pages: 'events-review' } } });
 const translations = load('app/lib/translations.ts').translations;
@@ -196,7 +196,7 @@ const denied = () => { throw new Error('NOT_FOUND'); };
   });
   await test('sitemap and robots expose all event marketing pages but no private parties', () => {
     const urls = load('app/sitemap.ts', {
-      './lib/locale': locale, './lib/seo': site, './lib/festive': festive,
+      './lib/locale': locale, './lib/seo': site, './lib/festive': festive, './lib/christmas': christmas, './lib/restaurantClock': clock,
       './lib/interiorPhotography': load('app/lib/interiorPhotography.ts'),
     }).default().map(item => item.url);
     assert.equal(urls.length, 30);

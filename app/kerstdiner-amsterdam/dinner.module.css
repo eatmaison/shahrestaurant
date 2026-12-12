@@ -4,7 +4,7 @@
 }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 5vw; align-items: center; }
 .dinner :is(h1, h2) { font-family: var(--font-cormorant), Georgia, serif; font-weight: 500; line-height: 1.02; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.dinner h1 { margin: 1.3rem 0; font-size: clamp(3rem, 5vw, 4.65rem); text-wrap: pretty; }
+.dinner h1 { margin: 1.3rem 0; font-size: clamp(3rem, 5vw, 4.65rem); text-wrap: balance; }
 .dinner h2 { font-size: clamp(2rem, 2.45vw, 2.65rem); }
 .lead { font-size: clamp(1.125rem, 1.5vw, 1.28rem); max-width: 46ch; }
 .details, .other { border-top: 1px solid var(--shah-line); padding-top: clamp(1.75rem, 4vw, 3.75rem); margin-top: clamp(2.5rem, 6vw, 5.75rem); }

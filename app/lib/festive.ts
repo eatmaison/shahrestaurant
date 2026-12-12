@@ -13,18 +13,85 @@ export function isFestiveSeason(today = amsterdamDateTime().slice(0, 10)): boole
 }
 
 const price = CHRISTMAS_PRICE_CENTS / 100;
-const PHOTO_DIR = "/brand/christmas-2026-v1/";
-/** Restaurant in Christmas decoration, December 2026. Wide 3:1 originals plus a 3:2 phone crop around the tree. */
-export const FESTIVE_PHOTOS = [
-  { name: "bar-tree", alt: { nl: "Kerstboom en lichtslingers naast de bar van Shah Restaurant", en: "Christmas tree and string lights beside the bar at Shah Restaurant", ru: "Рождественская ёлка и гирлянды у бара Shah Restaurant" } },
-  { name: "hall", alt: { nl: "Kerstboom tussen de tafels in de eetzaal van Shah Restaurant", en: "Christmas tree among the tables in the dining room at Shah Restaurant", ru: "Рождественская ёлка между столиками в зале Shah Restaurant" } },
-  { name: "bar", alt: { nl: "De bar van Shah Restaurant met kerstverlichting", en: "The bar at Shah Restaurant with Christmas lights", ru: "Бар Shah Restaurant в рождественских огнях" } },
-].map(photo => ({
-  ...photo,
-  fallback: `${PHOTO_DIR}${photo.name}-wide-1280.jpg`,
-  wide: (format: "avif" | "webp") => [800, 1280, 2172].map(width => `${PHOTO_DIR}${photo.name}-wide-${width}.${format} ${width}w`).join(", "),
-  tall: (format: "avif" | "webp") => [540, 1086].map(width => `${PHOTO_DIR}${photo.name}-tall-${width}.${format} ${width}w`).join(", "),
-}));
+/** Approved December photos, encoded without cropping by scripts/prepare-festive-photos.cjs. */
+export const PHOTO_ALT = {
+  panorama: {
+    nl: "De ruime eetzaal van Shah met blauwe banken, roze stoelen en een verlichte kerstboom",
+    en: "Shah’s spacious dining room with blue sofas, pink chairs and a lit Christmas tree",
+    ru: "Просторный зал Shah с синими диванами, розовыми креслами и нарядной ёлкой",
+  },
+  "window-sofa": {
+    nl: "Lange bank en tafeltjes bij de ramen onder warme hanglampen",
+    en: "A long banquette and tables by the windows under warm pendant lights",
+    ru: "Длинный диван и столики у окон в тёплом свете подвесных ламп",
+  },
+  "dining-lights": {
+    nl: "Een rij gedekte tafels onder gouden lampen naast de bar",
+    en: "A row of tables beneath golden pendant lights beside the bar",
+    ru: "Ряд накрытых столов под золотистыми светильниками у бара",
+  },
+  "blue-sofas": {
+    nl: "Kerstboom met rode strikken en blauwe banken bij het raam van Shah",
+    en: "A Christmas tree with red bows and blue booths by the window at Shah",
+    ru: "Ёлка с красными бантами и синие диваны у окна в ресторане Shah",
+  },
+  "window-tables": {
+    nl: "Tafels langs de hoge ramen met uitzicht op de bomen buiten",
+    en: "Tables along the tall windows looking out onto the trees",
+    ru: "Столики у высоких окон с видом на деревья",
+  },
+  "green-sofa": {
+    nl: "Groene bank tussen de kerstboom en de verlichte bar",
+    en: "Green banquette between the Christmas tree and the illuminated bar",
+    ru: "Зелёный диван между ёлкой и освещённой барной стойкой",
+  },
+  fireplace: {
+    nl: "De eetzaal met een haard aan de achterwand en lichtjes aan het plafond",
+    en: "The dining room with a fireplace on the back wall and lights overhead",
+    ru: "Обеденный зал с камином у дальней стены и гирляндами на потолке",
+  },
+  "sofas-bar": {
+    nl: "Tafels met fluwelen banken en bloemen, met de bar op de achtergrond",
+    en: "Tables with velvet seating and flowers, with the bar in the background",
+    ru: "Столики с цветами и мягкими диванами на фоне бара",
+  },
+  "bar-entrance": {
+    nl: "De glazen entree en de lange bar met daartussen een kerstboom",
+    en: "A Christmas tree between the glazed entrance and the long bar",
+    ru: "Ёлка между стеклянным входом и длинной барной стойкой",
+  },
+  "festive-entrance": {
+    nl: "De feestelijk versierde ingang van Shah Restaurant met glazen deuren en kerstlichtjes",
+    en: "The entrance to Shah Restaurant with glass doors and Christmas lights",
+    ru: "Украшенный к Рождеству вход в ресторан Shah со стеклянными дверями и гирляндами",
+  },
+  thali: {
+    nl: "Voorbeeld van een Indiase thali met rijst, brood en kleine schaaltjes op een rond blad",
+    en: "An example of an Indian thali with rice, bread and small bowls on a round tray",
+    ru: "Пример подачи индийского тали с рисом, лепёшкой и пиалами на круглом подносе",
+  },
+} as const;
+
+export type FestivePhotoId = keyof typeof PHOTO_ALT;
+export const HOME_PHOTOS = ["panorama", "window-sofa", "dining-lights"] as const satisfies readonly FestivePhotoId[];
+export const DINNER_PHOTOS = ["blue-sofas", "window-tables", "green-sofa", "fireplace", "sofas-bar", "bar-entrance"] as const satisfies readonly FestivePhotoId[];
+const PHOTO_DIR = "/brand/christmas-2026-v2/";
+function isThumbnail(id: FestivePhotoId, thumbnail: boolean) {
+  return thumbnail && DINNER_PHOTOS.some(name => name === id);
+}
+
+export function photoJpeg(id: FestivePhotoId, thumbnail = false) {
+  const width = isThumbnail(id, thumbnail) ? 360 : id === "thali" ? 1080 : 1200;
+  return `${PHOTO_DIR}${id}-${width}.jpg`;
+}
+
+export function photoSources(id: FestivePhotoId, type: "avif" | "webp" | "jpg", thumbnail = false) {
+  const small = isThumbnail(id, thumbnail);
+  const widths = type === "jpg"
+    ? (small ? [360] : id === "thali" ? [420, 1080] : [480, 828, 1200])
+    : (small ? [240, 360, 480] : id === "thali" ? [240, 420, 720, 1080, 1448] : [480, 828, 1200, 1620, 2172]);
+  return widths.map(w => `${PHOTO_DIR}${id}-${w}.${type} ${w}w`).join(", ");
+}
 
 export const FESTIVE_COPY = {
   nl: {

@@ -15,22 +15,20 @@
 @media (max-width: 700px) { .shah-snow i:nth-child(n+15) { display: none; } }
 @media (prefers-reduced-motion: reduce), (forced-colors: active), print { .shah-snow { display: none; } }
 
-/* Reservations: the decorated restaurant behind the heading, under a teal shade that keeps the text readable.
-   In the season the photo replaces the framed picture beside the text. */
+/* The editorial and cinematic headers both add space. Keep the first booking choices within reach. */
 :root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip {
-  background-color: #0a333a;
-  background-image: linear-gradient(#082b31b0, #082b31cc), url("/brand/christmas-2026-v1/bar-tall-1086.webp");
-  background-image: linear-gradient(#082b31b0, #082b31cc), image-set(url("/brand/christmas-2026-v1/bar-tall-1086.avif") type("image/avif"), url("/brand/christmas-2026-v1/bar-tall-1086.webp") type("image/webp"));
-  background-size: cover; background-position: center;
+  padding-block: clamp(28px, 3.5vw, 52px);
 }
-:root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip :is(h1, p) { text-shadow: 0 1px 14px #04191dcc; }
-:root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip p:not(.reservation-hero-hours) { color: #e3ecea; }
+:root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip > .reservation-hero-copy { padding-block: 0; }
 @media (min-width: 900px) {
   :root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip {
-    min-height: clamp(380px, 31vw, 520px);
-    background-image: linear-gradient(90deg, #082b31eb 0%, #082b31c2 34%, #082b3140 62%, #082b3100 100%), url("/brand/christmas-2026-v1/bar-wide-2172.webp");
-    background-image: linear-gradient(90deg, #082b31eb 0%, #082b31c2 34%, #082b3140 62%, #082b3100 100%), image-set(url("/brand/christmas-2026-v1/bar-wide-2172.avif") type("image/avif"), url("/brand/christmas-2026-v1/bar-wide-2172.webp") type("image/webp"));
-    background-position: right center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(36px, 4vw, 60px);
   }
-  body[data-festive] .reservation-hero-photo { display: none; }
+}
+@media (max-width: 540px) {
+  :root body[data-festive][data-cinematic-page="reservations"] main .reservation-hero-strip p.reservation-hero-hours {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
 }

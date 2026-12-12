@@ -60,7 +60,6 @@ export default async function RootLayout({
   const localizedRoute = getLocalizedRoute(requestHeaders.get("x-shah-path") ?? "");
   // Guest-facing pages only (not admin, account or checkout), and only in the season.
   const snow = !!localizedRoute && isFestiveSeason();
-  const festiveReservations = snow && route?.key === "reservations";
   const initialDictionaries = localizedRoute
     ? { [initialLang]: translations[initialLang] }
     : translations;
@@ -84,11 +83,6 @@ export default async function RootLayout({
           <script dangerouslySetInnerHTML={{ __html: introSessionBootstrap() }} />
           <link rel="preload" as="image" type="image/avif" href={heroPosters.mobile.avifSrc} imageSrcSet={heroPosters.mobile.avifSrcSet} imageSizes="100vw" media="(max-width: 767px)" fetchPriority="high" />
           <link rel="preload" as="image" type="image/avif" href={heroPosters.desktop.avifSrc} imageSrcSet={heroPosters.desktop.avifSrcSet} imageSizes="100vw" media="(min-width: 768px)" fetchPriority="high" />
-        </>}
-        {festiveReservations && <>
-          {/* Christmas photo behind the reservation heading (app/festive.css). */}
-          <link rel="preload" as="image" type="image/avif" href="/brand/christmas-2026-v1/bar-tall-1086.avif" media="(max-width: 899px)" fetchPriority="high" />
-          <link rel="preload" as="image" type="image/avif" href="/brand/christmas-2026-v1/bar-wide-2172.avif" media="(min-width: 900px)" fetchPriority="high" />
         </>}
         {route && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteSchema(initialLang)).replace(/</g, "\\u003c") }} />}
       </head>

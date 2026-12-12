@@ -1,36 +1,22 @@
-.gallery { min-width: 0; border: 0; padding: 0; margin: 0; }
-.stage { position: relative; perspective: 1300px; isolation: isolate; aspect-ratio: 1.28; }
-.stage::before { content: ""; position: absolute; inset: 0 6% 18% 0; border: 1px solid var(--shah-gold); opacity: .65; transform: rotateY(-7deg); }
-.stage picture {
-  position: absolute; top: 5%; right: 1%; width: 93%; display: block;
-  background: var(--shah-soft); box-shadow: 0 22px 38px -8px #0007, 0 3px 4px #0004;
-  transform-origin: center; transform: translate3d(0, 0, -80px) rotateY(-14deg) scale(.8);
-  opacity: 0;
+.gallery { min-width: 0; perspective: 1400px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: var(--shah-gold); margin-bottom: 1.4rem; }
+.heading > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stage {
+  position: relative; isolation: isolate; aspect-ratio: 3 / 1; background: var(--shah-soft);
+  box-shadow: 0 22px 42px -12px #00131699, 0 3px 5px #0003;
 }
-.stage img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; }
-.gallery:has(input[value="0"]:checked) picture:first-child,
-.gallery:has(input[value="1"]:checked) picture:nth-child(2),
-.gallery:has(input[value="2"]:checked) picture:last-child {
-  z-index: 1; opacity: 1; transform: rotateY(-7deg) rotateZ(1deg);
+.stage::before { content: ""; position: absolute; z-index: -1; inset: -7px 7px 7px -7px; border: 1px solid var(--shah-gold); opacity: .65; }
+.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: 1.55rem; }
+.controls a { display: grid; align-items: center; min-height: 44px; outline: 1px solid var(--shah-line); outline-offset: 2px; background: var(--shah-soft); cursor: pointer; }
+.controls a[aria-current] { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
+.controls a:focus-visible, .controls a:hover { outline: 2px solid var(--shah-ink); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 1rem; }
+  .stage::before { inset: -5px 5px 5px -5px; }
 }
-.gallery:has(input[value="0"]:checked) picture:nth-child(2),
-.gallery:has(input[value="1"]:checked) picture:last-child,
-.gallery:has(input[value="2"]:checked) picture:first-child {
-  z-index: 2; opacity: 1; transform: translate3d(-32%, 40%, 40px) rotateY(8deg) rotateZ(-5deg) scale(.46);
-  outline: 10px solid #f7ebd2;
-}
-.controls { display: flex; flex-wrap: wrap; gap: 0 .45rem; justify-content: flex-end; margin-top: 8px; }
-.controls label { position: relative; cursor: pointer; }
-.controls input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
-.controls span { display: flex; align-items: center; min-height: 46px; padding: 0 .7rem; font-size: .96rem; border-bottom: 2px solid transparent; color: var(--shah-muted); }
-.controls input:checked + span { border-color: var(--shah-gold); color: var(--shah-gold); }
-.controls input:focus-visible + span { outline: 2px solid var(--shah-gold); outline-offset: 3px; }
-@media (prefers-reduced-motion: no-preference) {
-  .stage picture { transition: transform .68s var(--ease-cinema), opacity .36s var(--ease-cinema); }
-}
-@media (prefers-reduced-motion: reduce) { .stage, .stage::before { perspective: none; transform: none; } }
-@supports not selector(:has(*)) {
-  .stage { display: grid; gap: 1rem; aspect-ratio: auto; }
-  .stage picture { position: static; transform: none; opacity: 1; width: 100%; }
-  .controls, .stage::before { display: none; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .stage { transform: rotateY(-3deg); transition: transform .55s var(--ease-cinema); }
+  .stage:is(:hover, :focus-within) { transform: rotateY(0deg) translateZ(10px); }
+  .controls a { transition: transform .3s var(--ease-cinema), box-shadow .3s var(--ease-cinema); }
+  .controls a:is(:hover, :focus-visible) { transform: translateY(-3px); box-shadow: 0 10px 15px #00131680; }
 }

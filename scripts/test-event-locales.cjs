@@ -32,8 +32,8 @@ const locale = load("app/lib/locale.ts");
 const christmas = load("app/lib/christmas.ts");
 let amsterdamNow = "2026-12-12T18:00";
 const clock = { amsterdamDateTime: () => amsterdamNow };
-const site = load("app/lib/seo.ts", { "./locale": locale, "./christmas": christmas, "./restaurantClock": clock });
 const festive = load("app/lib/festive.ts", { "./christmas": christmas, "./restaurantClock": clock });
+const site = load("app/lib/seo.ts", { "./locale": locale, "./christmas": christmas, "./restaurantClock": clock, "./festive": festive });
 const interior = load("app/lib/interiorPhotography.ts");
 const assets = load("app/lib/interiorPhotoAssets.ts");
 const eventSeo = load("app/lib/eventSeo.ts", { "./locale": locale, "./seo": site });
@@ -67,7 +67,9 @@ const dinner = load("app/kerstdiner-amsterdam/ChristmasDinner.tsx", {
   ...diningImports, "../lib/restaurantClock": clock,
   "../components/Breadcrumbs": load("app/components/Breadcrumbs.tsx", { ...diningImports, "../lib/seo": site }),
   "../components/ChristmasDates": load("app/components/ChristmasDates.tsx", diningImports),
-  "./ChristmasGallery": load("app/kerstdiner-amsterdam/ChristmasGallery.tsx", diningImports),
+  "./ChristmasGallery": load("app/kerstdiner-amsterdam/ChristmasGallery.tsx", {
+    ...diningImports, "../components/FestivePhoto": load("app/components/FestivePhoto.tsx", diningImports),
+  }),
 });
 const navigation = { usePathname: () => pathname, useRouter: () => ({ push: () => {} }) };
 const header = load("app/components/header.tsx", {
@@ -247,7 +249,9 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
       assert.match(metadata.title.absolute, /24.*25/);
       assert.match(metadata.title.absolute, /2026/);
       assert.ok(metadata.description.includes(String(christmas.CHRISTMAS_PRICE_CENTS / 100)));
-      assert.equal(metadata.openGraph.images[0].url, christmas.CHRISTMAS_EMAIL_PHOTO);
+      assert.equal(metadata.openGraph.images[0].url, festive.photoJpeg(festive.DINNER_PHOTOS[0]));
+      assert.equal(metadata.openGraph.images[0].alt, festive.PHOTO_ALT[festive.DINNER_PHOTOS[0]][lang]);
+      assert.equal(metadata.openGraph.images[0].height, 400);
       assert.ok(fs.existsSync(path.join(root, "public", metadata.openGraph.images[0].url)));
     }
     titles.push(metadata.title.absolute); descriptions.push(metadata.description);
@@ -276,23 +280,76 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
       assert.equal(metadata.title.absolute.includes("2026"), dates.length > 0);
       assert.equal(metadata.title.absolute.includes("24"), dates.length === 2);
       assert.equal(metadata.title.absolute.includes("25"), dates.length > 0);
-      assert.equal((html.match(/<picture>/g) ?? []).length, 3);
-      assert.equal((html.match(/type="radio"/g) ?? []).length, 3);
+      assert.equal((html.match(/<picture\b/g) ?? []).length, 7);
+      assert.equal((html.match(/data-thumbnail="true"/g) ?? []).length, 6);
+      assert.equal((html.match(/loading="eager"/g) ?? []).length, 1);
+      for (const photo of festive.DINNER_PHOTOS) {
+        assert.ok(html.includes(festive.photoJpeg(photo)));
+        assert.ok(html.includes(festive.PHOTO_ALT[photo][lang]));
+      }
       assert.equal(metadata.description.includes("€"), dates.length > 0);
       stats.christmasServerRenders++;
     }
   }
-  const sitemap = load("app/sitemap.ts", {
+  // Validate the actual variants referenced by the picture elements, not just their URLs.
+  const sharp = require("sharp");
+  const photos = [...festive.HOME_PHOTOS, ...festive.DINNER_PHOTOS, "festive-entrance", "thali"];
+  assert.equal(photos.length, 11);
+  assert.equal(new Set(photos).size, 11);
+  const outputs = new Map();
+  for (const id of photos) {
+    for (const lang of ["nl", "en", "ru"]) assert.ok(festive.PHOTO_ALT[id][lang].length > 20);
+    const dish = id === "thali";
+    const expected = dish ? [240, 420, 720, 1080, 1448] : [480, 828, 1200, 1620, 2172];
+    outputs.set(festive.photoJpeg(id), { width: dish ? 1080 : 1200, dish });
+    for (const type of ["avif", "webp", "jpg"]) {
+      for (const thumbnail of festive.DINNER_PHOTOS.includes(id) ? [false, true] : [false]) {
+        const widths = festive.photoSources(id, type, thumbnail).split(", ").map(candidate => {
+          const [url, descriptor] = candidate.split(" ");
+          const width = parseInt(descriptor, 10);
+          assert.ok(url.endsWith(`/${id}-${width}.${type}`));
+          outputs.set(url, { width, dish });
+          return width;
+        });
+        if (type === "jpg") {
+          assert.deepEqual(widths, thumbnail ? [360] : dish ? [420, 1080] : [480, 828, 1200]);
+          assert.ok(outputs.has(festive.photoJpeg(id, thumbnail)));
+        } else assert.deepEqual(widths, thumbnail ? [240, 360, 480] : expected);
+      }
+    }
+  }
+  for (const [url, { width, dish }] of outputs) {
+    const file = path.join(root, "public", url);
+    const meta = await sharp(file).metadata();
+    assert.equal(meta.width, width, url);
+    assert.equal(meta.height, dish ? width * 3 / 4 : width / 3, url);
+    assert.ok(!meta.exif && !meta.xmp && !meta.iptc, url);
+    assert.ok(fs.statSync(file).size < 400 * 1024, url);
+  }
+  console.log(`Verified ${photos.length} festive photos and ${outputs.size} uncropped files`);
+  amsterdamNow = "2026-12-12T18:00";
+  const makeSitemap = load("app/sitemap.ts", {
+    "./lib/christmas": christmas, "./lib/restaurantClock": clock,
     "./lib/locale": locale, "./lib/seo": site, "./lib/festive": festive, "./lib/interiorPhotography": interior,
-  }).default();
+  }).default;
+  const sitemap = makeSitemap();
   assert.equal(sitemap.length, 30); assert.equal(new Set(sitemap.map(x => x.url)).size, 30);
   for (const [key, paths] of Object.entries(allPairs)) for (const lang of Object.keys(paths)) {
     const row = sitemap.find(x => x.url === site.SITE_URL + paths[lang]); assert.ok(row, key);
     assert.deepEqual(row.alternates.languages, languages(paths, site.SITE_URL));
-    if (key === "christmas") {
-      assert.equal(row.images.length, 3);
-      assert.deepEqual(row.images, festive.FESTIVE_PHOTOS.map(photo => site.SITE_URL + photo.fallback));
-      for (const image of row.images) assert.ok(fs.existsSync(path.join(root, "public", new URL(image).pathname)));
+    const photos = key === "christmas" ? festive.DINNER_PHOTOS
+      : key === "home" ? festive.HOME_PHOTOS : key === "reservations" ? ["festive-entrance", "thali"] : [];
+    const linked = (row.images || []).filter(image => image.includes("/christmas-2026-"));
+    assert.deepEqual(linked, photos.map(photo => site.SITE_URL + festive.photoJpeg(photo)));
+    for (const image of linked) assert.ok(fs.existsSync(path.join(root, "public", new URL(image).pathname)));
+  }
+  for (const [now, count] of [["2026-12-25T21:30", 1], ["2027-01-02T00:00", 0]]) {
+    amsterdamNow = now;
+    const rows = makeSitemap();
+    for (const url of Object.values(locale.PUBLIC_PATHS.reservations)) {
+      const booking = rows.find(row => row.url === site.SITE_URL + url);
+      assert.equal(booking.images?.length || 0, count);
+      assert.ok(!booking.images?.some(image => image.includes("thali")));
     }
   }
   assert.ok(sitemap.every(x => !x.url.includes("/parties")));

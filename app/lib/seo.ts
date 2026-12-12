@@ -1,4 +1,5 @@
-import { CHRISTMAS_EMAIL_PHOTO, CHRISTMAS_PRICE_CENTS, upcomingChristmasDates } from "./christmas";
+import { CHRISTMAS_PRICE_CENTS, upcomingChristmasDates } from "./christmas";
+import { DINNER_PHOTOS, PHOTO_ALT, photoJpeg } from "./festive";
 import { amsterdamDateTime } from "./restaurantClock";
 import type { Metadata } from "next";
 import { availableLocales, HREFLANG, localizedPath, PUBLIC_PATHS, type PublicPageKey, type SiteLocale } from "./locale";
@@ -55,7 +56,7 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
     en: `Spend ${both ? "Christmas Eve or " : ""}Christmas Day at Shah Restaurant in Amsterdam-Noord. Enjoy an Indian thali with nearly 20 dishes for €${price} per person. Book a table online.`,
     ru: `${both ? "24 и " : ""}25 декабря в Shah Restaurant в Амстердам-Норд подаём праздничный индийский тали. Почти 20 блюд за ${price} € с человека. Забронируйте столик онлайн.`,
   }[locale] : page.description;
-  const image = key === "christmas" ? CHRISTMAS_EMAIL_PHOTO : SOCIAL_IMAGE;
+  const image = key === "christmas" ? photoJpeg(DINNER_PHOTOS[0]) : SOCIAL_IMAGE;
   const path = localizedPath(PUBLIC_PATHS[key], locale);
   const locales = availableLocales(PUBLIC_PATHS[key]);
   const ogLocale: Record<SiteLocale, string> = { nl: "nl_NL", en: "en_GB", ru: "ru_RU" };
@@ -71,7 +72,11 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
       type: "website", siteName: "Shah Restaurant", title, description, url: path,
       locale: ogLocale[locale],
       alternateLocale: locales.filter(code => code !== locale).map(code => ogLocale[code]),
-      images: [{ url: image, width: 1200, height: key === "christmas" ? 600 : 630, alt: locale === "ru" ? "Shah Restaurant в Амстердам-Норд" : "Shah Restaurant in Amsterdam-Noord" }],
+      images: [{
+        url: image, width: 1200, height: key === "christmas" ? 400 : 630,
+        alt: key === "christmas" ? PHOTO_ALT[DINNER_PHOTOS[0]][locale]
+          : locale === "ru" ? "Shah Restaurant в Амстердам-Норд" : "Shah Restaurant in Amsterdam-Noord",
+      }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },

@@ -129,3 +129,21 @@
   .evening:enabled:hover { transform: translateZ(8px) rotateX(5deg); }
   .evening:enabled:active { transform: translateY(2px); }
 }
+
+/* Keep the wide entrance and the serving suggestion in their original proportions. */
+.page .hero .entrance {
+  display: block; position: relative; width: 100%; margin: 0; aspect-ratio: 3 / 1;
+  box-shadow: 0 16px 28px -8px #00131699; outline: 1px solid #deb97499; outline-offset: 6px;
+}
+.page .thali {
+  float: right; margin: 0 0 .75rem 1.1rem; width: min(40%, 200px); text-align: center;
+}
+.thali > a { box-shadow: 0 8px 16px -5px #00131680; outline: 1px solid var(--booking-border); outline-offset: 2px; }
+.thali figcaption { margin-top: .5rem; font-size: .85rem; line-height: 1.35; color: var(--booking-muted); }
+.page .evenings { clear: both; }
+@media (max-width: 899px) {
+  .page .hero .entrance { margin: 1.75rem auto 0; max-width: 650px; }
+}
+@media (max-width: 540px) {
+  .page .thali { float: none; margin: 0 auto 1rem; width: min(100%, 210px); }
+}

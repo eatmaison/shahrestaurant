@@ -4,7 +4,7 @@ Prepared on 12 December 2026. Drafts only. The new website links below require t
 
 ## Preview
 
-[Desktop dinner page](christmas-2026-preview/desktop.jpg) · [Mobile dinner page](christmas-2026-preview/mobile.jpg) · [Admin desktop](christmas-2026-preview/admin-sample.jpg) · [Admin mobile](christmas-2026-preview/admin-mobile-sample.jpg)
+[All 11 photos and previews in three languages](christmas-2026-preview/README.md) · [Desktop dinner page](christmas-2026-preview/desktop.jpg) · [Mobile dinner page](christmas-2026-preview/mobile.jpg) · [Admin desktop](christmas-2026-preview/admin-sample.jpg) · [Admin mobile](christmas-2026-preview/admin-mobile-sample.jpg)
 
 The public images are from a local production build with the optional cookie notice already dismissed. The admin screenshots show the isolated Christmas component with fictitious bookings and sample availability. The numbers are illustrative.
 
@@ -13,7 +13,7 @@ The public images are from a local production build with the optional cookie not
 1. Confirm the restaurant name, category, phone, street address and holidays in the existing [Google Business Profile](https://support.google.com/business/answer/7091?hl=en). [Confirm the holiday hours](https://support.google.com/business/answer/6303076?hl=en) for 24 and 25 December, even if they match the usual hours. Check the last arrival slot with the kitchen. The current website offers 15:00–21:30 Amsterdam time.
 2. Keep the existing listing and its reviews. [TheFork currently shows Tandoor](https://www.thefork.nl/restaurant/tandoor-r858369) at Klaprozenweg 36A. Request a name update in the restaurant account and verify the booking conditions there. The [former site](https://thetandoorcompany.nl/) already announces the new name.
 3. Set the [preferred reservation link](https://support.google.com/business/answer/6218037?hl=en) to [the year-round booking form](https://shahrestaurant.nl/reserveren). Keep the seasonal offer in a separate post.
-4. Use real photos. Start with the dining room and a view of the lights by the bar. Add a photo of the actual festive thali if the team has one. Confirm dietary options with the kitchen before mentioning any of them publicly.
+4. Start with the dining room and the lights by the bar. The booking page shows the approved IMG_4110 as a serving suggestion. Confirm portion sizes, specific dishes and dietary options with the kitchen before mentioning them publicly.
 5. Before posting, check the two days separately in the admin reservation list. A free seat count already excludes recent checkout holds. Never claim immediate availability from a screenshot or advertise expired evenings.
 
 ## Google Business Profile update

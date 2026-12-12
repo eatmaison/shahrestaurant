@@ -31,7 +31,8 @@ import { useHomeChoreography } from "./components/HomeChoreography";
 import { usePinnedGallery } from "./components/usePinnedGallery";
 import { useHorizontalScroll } from "./components/useHorizontalScroll";
 import { homepageInterior } from "./lib/interiorPhotography";
-import { FESTIVE_COPY, FESTIVE_PHOTOS } from "./lib/festive";
+import { FESTIVE_COPY, HOME_PHOTOS } from "./lib/festive";
+import { FestivePhoto } from "./components/FestivePhoto";
 import styles from "./home.module.css";
 
 const SIGNATURE_IDS = ["tdc-butter-chicken", "tdc-tandoori-mixed-grill", "tdc-tandoori-lamb-chops", "tdc-biryani-lamb", "tdc-tandoori-chicken-tikka", "tdc-samosa-chaat"];
@@ -151,14 +152,16 @@ export default function HomeExperience({ copy, festive, initialTime }: { copy: H
             </div>
           ) : <div className={styles.actions}><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link></div>}
         </div>
-        {/* Decorated restaurant, December 2026. Wide 3:1 frames; phones get a 3:2 crop around the tree. */}
-        <div className={styles.christmasGrid}>{FESTIVE_PHOTOS.map((photo, index) => <figure key={photo.name} className={styles.christmasPhoto} data-tilt data-reveal="visible" data-reveal-delay={index * 90}><picture>
-          <source media="(max-width: 700px)" type="image/avif" srcSet={photo.tall("avif")} sizes="calc(100vw - 44px)" />
-          <source media="(max-width: 700px)" type="image/webp" srcSet={photo.tall("webp")} sizes="calc(100vw - 44px)" />
-          <source type="image/avif" srcSet={photo.wide("avif")} sizes={index === 0 ? "min(100vw - 96px, 1200px)" : "min(50vw - 56px, 592px)"} />
-          <source type="image/webp" srcSet={photo.wide("webp")} sizes={index === 0 ? "min(100vw - 96px, 1200px)" : "min(50vw - 56px, 592px)"} />
-          <img src={photo.fallback} alt={photo.alt[lang]} width={2172} height={724} loading="lazy" decoding="async" />
-        </picture></figure>)}</div>
+        <div className={styles.christmasGrid}>
+          {HOME_PHOTOS.map((photo, index) => (
+            <figure key={photo} className={styles.christmasPhoto} data-tilt data-reveal="visible" data-reveal-delay={index * 90}>
+              <FestivePhoto photo={photo} collection={HOME_PHOTOS} lang={lang}
+                sizes={index === 0
+                  ? "(max-width: 700px) calc(100vw - 44px), (max-width: 1000px) calc(100vw - 64px), min(100vw - 96px, 1200px)"
+                  : "(max-width: 700px) calc(100vw - 44px), (max-width: 1000px) calc(50vw - 40px), min(50vw - 56px, 592px)"} />
+            </figure>
+          ))}
+        </div>
       </section>}
 
       <nav className={styles.sectionNav} aria-label={copy.explore}><div className={styles.sectionNavInner}><span className={styles.chapterLead}>{copy.explore}<FaArrowDown aria-hidden="true" /></span>{sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}><span aria-hidden="true">0{index + 1}</span>{section.label}</a>)}</div></nav>
