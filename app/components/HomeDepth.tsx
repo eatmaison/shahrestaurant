@@ -2,42 +2,6 @@
 
 import { useEffect, useSyncExternalStore, type RefObject } from "react";
 
-const MOTION_KEY = "shah-home-motion";
-const MOTION_EVENT = "shah-motion-change";
-
-function subscribeMotion(listener: () => void) {
-  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-  query.addEventListener("change", listener);
-  window.addEventListener("storage", listener);
-  window.addEventListener(MOTION_EVENT, listener);
-  return () => {
-    query.removeEventListener("change", listener);
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(MOTION_EVENT, listener);
-  };
-}
-
-let motionPreference = "on";
-
-function motionSnapshot() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "reduced";
-  try {
-    const stored = window.localStorage.getItem(MOTION_KEY);
-    return stored === "on" || stored === "off" ? stored : motionPreference;
-  }
-  catch { return motionPreference; }
-}
-
-export function useHomeMotion() {
-  const mode = useSyncExternalStore(subscribeMotion, motionSnapshot, () => "off");
-  function toggleMotion() {
-    motionPreference = mode === "on" ? "off" : "on";
-    try { window.localStorage.setItem(MOTION_KEY, motionPreference); } catch {}
-    window.dispatchEvent(new Event(MOTION_EVENT));
-  }
-  return { enabled: mode === "on", reduced: mode === "reduced", toggleMotion };
-}
-
 export function useHomeTilt(rootRef: RefObject<HTMLDivElement | null>, enabled: boolean) {
   useEffect(() => {
     const root = rootRef.current;

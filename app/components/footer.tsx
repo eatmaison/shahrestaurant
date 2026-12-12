@@ -12,6 +12,13 @@ import styles from "./footer.module.css";
 import { OtherBrands } from "./other-brands";
 import { activeDestination, ADDRESS, DIRECTIONS, PHONE, useVisitInfo, contactCard, socialUrl } from "./guestNavigation";
 
+// An expanded group at the very end of the document can otherwise open below the viewport.
+function showDetails(group: HTMLDetailsElement) {
+  if (group.open && group.getBoundingClientRect().bottom > window.innerHeight) {
+    group.scrollIntoView({ behavior: "instant", block: "nearest" });
+  }
+}
+
 export function Footer() {
   const { t, lang } = useLang();
   const { socialLinks } = useStore();
@@ -62,6 +69,7 @@ export function Footer() {
   const active = (href: string) => activeDestination(pathname, href, lang) ? "page" : undefined;
   const topLabel = pick3(lang, "Terug naar boven", "Back to top", "Наверх");
   const newTab = pick3(lang, "nieuw tabblad", "new tab", "в новой вкладке");
+  const saveText = pick3(lang, "Contact opslaan", "Save contact", "Сохранить контакт");
   const copyText = pick3(lang, "Adres kopiëren", "Copy address", "Скопировать адрес");
 
   return (
@@ -70,26 +78,21 @@ export function Footer() {
       <div className={`${styles.inner} relative mx-auto max-w-7xl`}>
         <div className={styles.content}>
           <div className={styles.brand}>
-            <p className={styles.brandEyebrow}>{pick3(lang, "Indiase keuken", "Indian dining", "Индийская кухня")} · Amsterdam-Noord</p>
-            <div className={styles.brandRow}>
-              <Link href="/" aria-label="Shah Restaurant" className="inline-block"><BrandLogo tone="adaptive" className="shah-footer-brand" alt="" /></Link>
-            </div>
-            <p className={styles.tagline}>{t.footer.tagline}</p>
-            {activeSocials.length > 0 && <div className={styles.socials}>
-              {activeSocials.map(s => <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
-                aria-label={s.label + " · " + newTab} title={s.label}>
-                <s.icon aria-hidden="true" />
-              </a>)}
-            </div>}
+            <Link href="/" aria-label="Shah Restaurant">
+              <BrandLogo tone="adaptive" className="shah-footer-brand" alt="" />
+            </Link>
           </div>
 
           <section aria-labelledby="guest-contact" className={styles.contact}>
             <h2 id="guest-contact">{t.footer.contact}</h2>
-            <address>
+            <address className={styles.contactLines}>
               <a href={PHONE}><FaPhone aria-hidden="true" />+31 20 341 2995</a>
               <a href="mailto:info@shahrestaurant.nl"><FaEnvelope aria-hidden="true" />info@shahrestaurant.nl</a>
-              <a className={styles.textAction} href={contactCard(localePath("/", lang))} download="Shah-Restaurant.vcf">
-                {pick3(lang, "Contact opslaan", "Save contact", "Сохранить контакт")} <span aria-hidden="true">↓</span>
+              <a className={styles.tool} href={contactCard(localePath("/", lang))} download="Shah-Restaurant.vcf"
+                aria-label={saveText} title={saveText}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="8.5" cy="7" r="3.5" /><path d="M2 20v-1a6.5 6.5 0 0 1 11-4.7M18 10v10m-3.5-3.5L18 20l3.5-3.5" />
+                </svg>
               </a>
             </address>
           </section>
@@ -99,41 +102,66 @@ export function Footer() {
             <address>
               <a href={DIRECTIONS} target="_blank" rel="noopener noreferrer">
                 <FaLocationDot aria-hidden="true" />
-                <span>Klaprozenweg 36a<br />1032 KL Amsterdam <span aria-hidden="true">↗</span>
+                <span>Klaprozenweg 36a <span className={styles.external} aria-hidden="true">↗</span><br />1032 KL Amsterdam
                   <span className="sr-only"> · Google Maps, {newTab}</span>
                 </span>
               </a>
-              <button type="button" className={styles.textAction} onClick={copyAddress}>{copyText}</button>
-              <span role="status">{copy === "copied" ? pick3(lang, "Adres gekopieerd", "Address copied", "Адрес скопирован") :
-                copy === "manual" ? pick3(lang, "Kopieer de tekst hieronder.", "Copy the text below.", "Скопируйте текст ниже.") : ""}</span>
+              <button type="button" className={styles.tool} onClick={copyAddress} title={copyText} aria-label={copyText}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {copy === "copied" ? <path d="m4 12 5 5L20 6" /> : <>
+                    <rect x="8" y="8" width="13" height="13" rx="2.5" /><path d="M15.5 5.2A2.2 2.2 0 0 0 13.3 3H5.5A2.5 2.5 0 0 0 3 5.5v7.8a2.2 2.2 0 0 0 2.2 2.2" />
+                  </>}
+                </svg>
+              </button>
+              <span role="status" className={copy === "manual" ? styles.manual : "sr-only"}>
+                {copy === "copied" ? pick3(lang, "Adres gekopieerd", "Address copied", "Адрес скопирован") :
+                  copy === "manual" ? pick3(lang, "Kopieer de tekst hieronder.", "Copy the text below.", "Скопируйте текст ниже.") : ""}
+              </span>
               {copy === "manual" && <input ref={addressRef} aria-label={t.footer.address} value={ADDRESS} readOnly onFocus={event => event.currentTarget.select()} />}
             </address>
-            <h2 className={styles.schedule}><FaClock aria-hidden="true" />{t.hours.title}</h2>
-            <dl className={styles.hours}>
-              <div data-today={!!visit.hours && !visit.monday}>
-                <dt>{t.hours.tueSun}</dt>
-                <dd><time dateTime="15:00">15:00</time> – <time dateTime="22:00">22:00</time></dd>
-              </div>
-              <div data-today={visit.monday}><dt>{t.hours.monday}</dt><dd>{t.hours.closed}</dd></div>
-            </dl>
           </section>
 
-          <OtherBrands current="restaurant" language={lang} />
-
-          <nav aria-labelledby="guest-legal" className={styles.legalLinks}>
-            <h2 id="guest-legal">{t.footer.legal}</h2>
-            <Link href="/privacy" prefetch={false} aria-current={active("/privacy")} hrefLang={lang === "ru" ? "en" : undefined}>
-              {t.footer.privacy}
-            </Link>
-            <button type="button" onClick={() => window.dispatchEvent(new Event("shah:privacy-preferences"))}>
-              {pick3(lang, "Cookievoorkeuren", "Cookie preferences", "Настройки cookie")}
-            </button>
-            <Link href="/terms" prefetch={false} aria-current={active("/terms")} hrefLang={lang === "ru" ? "en" : undefined}>
-              {t.footer.terms}
-            </Link>
-          </nav>
+          <section className={styles.schedule} aria-labelledby="guest-hours">
+            <h2 id="guest-hours">{t.hours.title}</h2>
+            <div className={styles.timetable}>
+              <FaClock aria-hidden="true" />
+              <dl className={styles.hours}>
+                <div data-today={!!visit.hours && !visit.monday}>
+                  <dt>{t.hours.tueSun}</dt>
+                  <dd><time dateTime="15:00">15:00</time> – <time dateTime="22:00">22:00</time></dd>
+                </div>
+                <div data-today={visit.monday}><dt>{t.hours.monday}</dt><dd>{t.hours.closed}</dd></div>
+              </dl>
+            </div>
+          </section>
         </div>
-        <div className={styles.rights}>© {new Date().getFullYear()} Shah Restaurant · Amsterdam-Noord. {t.footer.rights}</div>
+
+        <div className={styles.lower}>
+          <div className={styles.signature}>
+            <span>© {new Date().getFullYear()} Shah Restaurant<span className={styles.district}> · Amsterdam-Noord</span></span>
+            {activeSocials.length > 0 && <div className={styles.socials}>
+              {activeSocials.map(s => <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
+                aria-label={s.label + " · " + newTab} title={s.label}>
+                <s.icon aria-hidden="true" />
+              </a>)}
+            </div>}
+          </div>
+          <OtherBrands current="restaurant" language={lang} onExpand={showDetails} />
+          <details onToggle={event => showDetails(event.currentTarget)}>
+            <summary id="guest-legal">{t.footer.legal}</summary>
+            <nav aria-labelledby="guest-legal">
+              <Link href="/privacy" prefetch={false} aria-current={active("/privacy")} hrefLang={lang === "ru" ? "en" : undefined}>
+                {t.footer.privacy}
+              </Link>
+              <button type="button" onClick={() => window.dispatchEvent(new Event("shah:privacy-preferences"))}>
+                {pick3(lang, "Cookievoorkeuren", "Cookie preferences", "Настройки cookie")}
+              </button>
+              <Link href="/terms" prefetch={false} aria-current={active("/terms")} hrefLang={lang === "ru" ? "en" : undefined}>
+                {t.footer.terms}
+              </Link>
+            </nav>
+          </details>
+        </div>
       </div>
       <button type="button" onClick={() => {
         const destination = document.querySelector<HTMLElement>("[data-site-header] [data-home-link]");

@@ -76,17 +76,11 @@ async function check(browser, [locale, home, booking], [width, height, party]) {
       assert.ok(Number(await slider.inputValue()) > 10);
     }
 
-    const toggle = page.locator("[data-cinematic-home] nav [aria-pressed]");
+    assert.equal(await page.locator("[data-chapters] button").count(), 0);
     if (reduced) {
-      assert.equal(await toggle.count(), 0);
-      assert.equal(await page.locator("[data-gallery-pinned]").count(), 0);
-    } else {
-      await goToSection(page.locator("[data-cinematic-home] nav:has([aria-pressed])"));
-      await toggle.click();
       await page.locator('[data-motion="off"]').waitFor();
       assert.equal(await page.locator("[data-gallery-pinned]").count(), 0);
-      assert.equal(await page.evaluate(() => localStorage.getItem("shah-home-motion")), "off");
-      await toggle.click();
+    } else {
       await page.locator('[data-motion="on"]').waitFor();
       const scene = page.locator("[data-gallery-pinned]");
       if (await scene.count()) {
@@ -106,25 +100,38 @@ async function check(browser, [locale, home, booking], [width, height, party]) {
     }
 
     await goToSection(page.locator("#faq"));
-    const search = page.locator("#faq input"), answers = page.locator("#faq details");
+    assert.equal(await page.locator("#faq :is(input, [role=search], [role=status])").count(), 0);
+    assert.ok(await page.locator('#faq a[href="mailto:info@shahrestaurant.nl"]').isVisible());
+    const answers = page.locator("#faq details");
     const count = await answers.count();
     assert.ok(count > 0);
-    const keyword = (await answers.first().locator("p").textContent()).split(/\s+/).filter(word => word.length > 3).slice(0, 2).reverse().join("  ").toUpperCase();
-    await search.fill(keyword);
-    assert.ok(keyword.length > 0 && await answers.count() > 0);
-    await answers.first().locator("summary").click();
-    assert.ok(await answers.first().getAttribute("open") !== null);
-    await search.fill("xzy12345678");
-    assert.equal(await answers.count(), 0);
-    assert.equal(await page.locator('#shah-answers a[href^="tel:"]').count(), 1);
-    await page.locator("#faq [role=search] button").click();
+    const faq = await page.locator("#faq").evaluate(section => {
+      const structured = [...section.ownerDocument.querySelectorAll('script[type="application/ld+json"]')]
+        .map(script => JSON.parse(script.textContent)).find(data => data["@type"] === "FAQPage");
+      const button = document.querySelector("[data-back-top]").getBoundingClientRect();
+      const summaries = [...section.querySelectorAll("details summary")];
+      return {
+        questions: summaries.map(summary => summary.querySelector("span:nth-child(2)").textContent),
+        indexed: structured.mainEntity.map(question => question.name),
+        clear: summaries.every(summary => summary.getBoundingClientRect().right <= button.left),
+      };
+    });
+    assert.deepEqual(faq.questions, faq.indexed);
+    assert.ok(faq.clear, "Keep question controls clear of the fixed return arrow");
+    for (const answer of [answers.first(), answers.last()]) {
+      const summary = answer.locator("summary");
+      await summary.press("Enter");
+      assert.ok(await answer.locator("p").isVisible());
+      await summary.press("Enter");
+      assert.ok(await answer.locator("p").isHidden());
+    }
     assert.equal(await answers.count(), count);
-    assert.ok(await search.evaluate(element => document.activeElement === element));
 
     await goToSection(page.locator("#visit"));
     const copy = page.locator("#visit [data-js-control] button");
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(Error("denied")) }, configurable: true }));
     await copy.click();
+    await page.waitForFunction(() => /Klaprozenweg/.test(getSelection().toString()), undefined, {timeout: 3000});
     assert.match(await page.evaluate(() => getSelection().toString()), /Klaprozenweg/);
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async str => { window.copied = str; } }, configurable: true }));
     await copy.click();

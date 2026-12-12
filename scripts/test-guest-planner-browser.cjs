@@ -6,7 +6,7 @@ assert.match(port, /^\d{1,5}$/);
 const base = "http://127.0.0.1:" + port;
 const routes = [["nl", "/", "/reserveren", "/menukaart"], ["en", "/en", "/en/reservations", "/en/menu"], ["ru", "/ru", "/ru/reservations", "/ru/menu"]];
 const products = Array.from({ length: 10 }, (_, n) => ({
-  id: "idea-" + n, name: "Sample " + n, category: "Curries", brand: "tandoor", price: 5.29 + n,
+  id: "sample-" + n, name: "Sample " + n, category: "Curries", brand: "tandoor", price: 5.29 + n,
   ingredients: ["Crème", n === 7 ? "Paprika" : "Cumin"], description: "Test dish " + n,
 }));
 const capture = async (page, name) => {
@@ -72,45 +72,26 @@ async function check(browser, [lang, home, booking, menu], width) {
     assert.match(decodeURIComponent(await directions.locator("a[download]").getAttribute("href")), /TEL;TYPE=WORK,VOICE:\+31203412995/);
     await capture(page,"travel-" + lang + "-" + width);
 
-    const list = page.locator("[data-dish-ideas]"), query = page.locator('#menu input[type="search"]');
-    const saves = page.locator("#home-dishes [data-save-dish]");
-    await align(page.locator("#menu"));
-    await query.fill("paprika CREME");
-    assert.equal(await saves.count(), 1);
-    await saves.first().click();
-    await query.fill("sample");
-    await saves.first().click();
-    await list.locator("summary").click();
-    assert.equal(await list.locator("li").count(), 2);
-    assert.match(await list.locator("strong").textContent(), /17[,.]58/);
-    const first = list.locator("li a").first();
-    assert.equal(await first.getAttribute("href"), menu + "?dish=idea-7");
-    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: {writeText: async str => { window.saved = str; }}, configurable: true}));
-    const copy = list.locator("button").filter({hasNot:page.locator("svg")}).first();
-    await copy.click();
-    assert.ok((await page.evaluate(() => window.saved)).includes("https://shahrestaurant.nl" + menu + "?dish=idea-7"));
-    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: {}, configurable: true}));
-    await copy.click();
-    assert.ok(await list.locator("textarea").isVisible());
-    await list.locator("li button").first().click();
-    assert.equal(await list.locator("li").count(), 1);
-    await list.locator("button").last().click();
-    assert.equal(await list.locator("li").count(), 2);
-    await list.locator("button").last().click();
-    assert.equal(await list.locator("li").count(), 0);
-    await list.locator("button").last().click();
-    assert.equal(await list.locator("li").count(), 2);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-    await query.fill("xyz-invalid-term");
-    assert.equal(await saves.count(), 0);
-    await page.locator("#home-dishes button").click();
-    assert.equal(await query.inputValue(), "");
-    assert.equal(await list.locator("li").count(), 2);
-    await page.locator("#home-dishes li").first().locator("button").first().click();
+    const kitchen = page.locator("#menu");
+    await align(kitchen);
+    assert.equal(await kitchen.locator('input[type="search"], [role=search], [data-dish-ideas], [data-save-dish]').count(), 0);
+    const dishes = kitchen.locator("#home-dishes li");
+    assert.equal(await dishes.count(), 6);
+    await kitchen.locator("fieldset label").last().click();
+    const more = kitchen.locator("button[aria-expanded]").first();
+    await more.click();
+    assert.equal(await dishes.count(), 10);
+    await dishes.nth(7).locator("button").click();
     const modal = page.locator("dialog[open]");
-    await modal.locator("[data-save-dish]").click();
+    await modal.waitFor();
+    assert.equal(await modal.locator("[data-save-dish]").count(), 0);
+    assert.equal(await modal.locator('a[href*="?dish="]').getAttribute("href"), menu + "?dish=sample-7");
     await page.keyboard.press("Escape");
-    assert.equal(await list.locator("li").count(), 1);
+    await more.click();
+    assert.equal(await dishes.count(), 6);
+    await kitchen.locator("fieldset label").first().click();
+    assert.equal(await more.count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.deepEqual(errors, []);
     console.log("Passed", lang, width);
   } catch (e) {
