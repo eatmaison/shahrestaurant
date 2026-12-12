@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "./LocaleLink";
-import { localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
+import { localePath, pick3 } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { FaArrowUp, FaCalendarCheck, FaClock, FaEnvelope, FaLocationDot, FaPhone } from "./icons/fa6";
+import { FaArrowUp, FaClock, FaEnvelope, FaLocationDot, FaPhone } from "./icons/fa6";
 import { useLang, useStore } from "../providers";
 import { SOCIAL_PLATFORMS } from "./socialIcons";
 import styles from "./footer.module.css";
 import { OtherBrands } from "./other-brands";
-import { activeDestination, ADDRESS, DIRECTIONS, PHONE, useVisitInfo, contactCard, socialUrl, focusBookingDate } from "./guestNavigation";
+import { activeDestination, ADDRESS, DIRECTIONS, PHONE, useVisitInfo, contactCard, socialUrl } from "./guestNavigation";
 
 export function Footer() {
   const { t, lang } = useLang();
@@ -18,36 +18,22 @@ export function Footer() {
   const pathname = usePathname();
   const visit = useVisitInfo(lang);
   const [showTop, setShowTop] = useState(false);
-  const [topDocked, setTopDocked] = useState(false);
   const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
-  const footerRef = useRef<HTMLElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > 600);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const footer = footerRef.current;
-    if (!footer) return;
-    const measure = () => {
-      const bounds = footer.getBoundingClientRect();
-      setTopDocked(bounds.top < window.innerHeight && bounds.bottom > 0);
+    const updateVisibility = () => {
+      const offset = window.scrollY;
+      // Keep short pages usable too, without showing a dead control at the top.
+      const atEnd = offset + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      setShowTop(offset > 0 && (offset > Math.min(600, window.innerHeight / 2) || atEnd));
     };
-    measure();
-    if (typeof window.IntersectionObserver === "function") {
-      const observer = new IntersectionObserver(([entry]) => setTopDocked(entry.isIntersecting));
-      observer.observe(footer);
-      return () => observer.disconnect();
-    }
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
     return () => {
-      window.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", updateVisibility);
+      window.removeEventListener("resize", updateVisibility);
     };
   }, []);
 
@@ -74,48 +60,19 @@ export function Footer() {
     return url ? [{ ...platform, url }] : [];
   });
   const active = (href: string) => activeDestination(pathname, href, lang) ? "page" : undefined;
-  const booking = active("/reservations");
   const topLabel = pick3(lang, "Terug naar boven", "Back to top", "Наверх");
   const newTab = pick3(lang, "nieuw tabblad", "new tab", "в новой вкладке");
   const copyText = pick3(lang, "Adres kopiëren", "Copy address", "Скопировать адрес");
-  const nav = [
-    { href: "/order", label: pick3(lang, "Menukaart", "Menu", "Меню") },
-    ...(visit.dinner ? [{ href: PUBLIC_PATHS.christmas.nl, label: visit.dinner }] : []),
-    { href: "/events", label: t.nav.events },
-    { href: "/events/gallery", label: t.nav.eventsGallery },
-    { href: "/#faq", label: pick3(lang, "Veelgestelde vragen", "FAQs", "Частые вопросы") },
-  ];
 
   return (
-    <footer ref={footerRef} data-site-footer className={`${styles.footer} relative overflow-hidden`}>
+    <footer data-site-footer className={`${styles.footer} relative overflow-hidden`}>
       <div className="gold-rule absolute inset-x-0 top-0" />
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <nav className={styles.explore} aria-label={pick3(lang, "Plan uw bezoek", "Plan your visit", "Планирование визита")}>
-          <Link className={styles.book} href="/reservations" aria-current={booking} onClick={event => {
-            if (booking) focusBookingDate(event);
-          }}><FaCalendarCheck aria-hidden="true" />{t.nav.reservations}</Link>
-          {nav.map(({ href, label }) => <Link key={href} href={href} prefetch={false}
-            aria-current={href.includes("#") ? undefined : active(href)}
-            hrefLang={lang === "ru" && href.startsWith("/events") ? "en" : undefined}>
-            {label}{lang === "ru" && href.startsWith("/events") && <small lang="en">EN</small>}
-          </Link>)}
-        </nav>
-
+      <div className={`${styles.inner} relative mx-auto max-w-7xl`}>
         <div className={styles.content}>
           <div className={styles.brand}>
             <p className={styles.brandEyebrow}>{pick3(lang, "Indiase keuken", "Indian dining", "Индийская кухня")} · Amsterdam-Noord</p>
             <div className={styles.brandRow}>
               <Link href="/" aria-label="Shah Restaurant" className="inline-block"><BrandLogo tone="adaptive" className="shah-footer-brand" alt="" /></Link>
-              <button type="button" onClick={() => {
-                const destination = document.querySelector<HTMLElement>("[data-site-header] [data-home-link]");
-                const target = destination?.getClientRects().length ? destination : document.getElementById("main-content");
-                target?.focus({ preventScroll: true });
-                window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-              }} aria-label={topLabel} title={topLabel}
-                tabIndex={showTop || topDocked ? 0 : -1} aria-hidden={!showTop && !topDocked}
-                data-back-top data-footer-docked={topDocked} className={styles.backTop}>
-                <FaArrowUp aria-hidden="true" />
-              </button>
             </div>
             <p className={styles.tagline}>{t.footer.tagline}</p>
             {activeSocials.length > 0 && <div className={styles.socials}>
@@ -178,6 +135,15 @@ export function Footer() {
         </div>
         <div className={styles.rights}>© {new Date().getFullYear()} Shah Restaurant · Amsterdam-Noord. {t.footer.rights}</div>
       </div>
+      <button type="button" onClick={() => {
+        const destination = document.querySelector<HTMLElement>("[data-site-header] [data-home-link]");
+        const target = destination?.getClientRects().length ? destination : document.getElementById("main-content");
+        target?.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }} aria-label={topLabel} title={topLabel} tabIndex={showTop ? 0 : -1} aria-hidden={!showTop}
+        data-back-top className={styles.backTop}>
+        <FaArrowUp aria-hidden="true" />
+      </button>
     </footer>
   );
 }

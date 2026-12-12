@@ -111,13 +111,22 @@ test("server markup keeps the film skip, guest tools and locale-aware footer wit
     const footer = render(Footer);
     assert.ok(header.includes('href="#intro"'));
     assert.ok(header.includes("data-film-skip"));
+    assert.ok(header.includes('href="' + PUBLIC_PATHS.reservations[lang] + '"'));
+    assert.ok(header.includes('href="' + PUBLIC_PATHS.menu[lang] + '"'));
     for (const html of [header, footer]) {
-      assert.ok(html.includes('href="' + PUBLIC_PATHS.reservations[lang] + '"'));
-      assert.ok(html.includes('href="' + PUBLIC_PATHS.menu[lang] + '"'));
       assert.ok(!html.includes("/admin") && !html.includes("/parties"));
       assert.ok(!html.includes('href="' + PUBLIC_PATHS.christmas[lang] + '"'));
     }
-    assert.ok(footer.includes('href="' + locale.localePath("/#faq", lang) + '"'));
+    for (const href of ["/order", "/reservations", "/events", "/events/gallery", "/#faq"]) {
+      assert.ok(!footer.includes('href="' + locale.localePath(href, lang) + '"'), href);
+    }
+    for (const href of ["/privacy", "/terms", "/"]) {
+      assert.ok(footer.includes('href="' + locale.localePath(href, lang) + '"'), href);
+    }
+    assert.equal((footer.match(/data-back-top/g) || []).length, 1);
+    assert.ok(!footer.includes("data-footer-docked"));
+    assert.ok(footer.includes('aria-label="' + { nl: "Terug naar boven", en: "Back to top", ru: "Наверх" }[lang] + '"'));
+    assert.ok(footer.includes('aria-labelledby="guest-legal"'));
     assert.ok(footer.includes('download="Shah-Restaurant.vcf"'));
     assert.ok(footer.includes('href="tel:+31203412995"'));
     assert.equal((footer.match(/<time /g) || []).length, 2);

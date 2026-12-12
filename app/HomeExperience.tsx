@@ -42,6 +42,37 @@ import styles from "./home.module.css";
 const SIGNATURE_IDS = ["tdc-butter-chicken", "tdc-tandoori-mixed-grill", "tdc-tandoori-lamb-chops", "tdc-biryani-lamb", "tdc-tandoori-chicken-tikka", "tdc-samosa-chaat"];
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a+1032+KL+Amsterdam";
 
+/** A pierced brass frame around Shah’s original vector mark. */
+function WelcomeEmblem() {
+  return (
+    <div className={styles.rosette} aria-hidden="true" data-welcome-emblem>
+      <svg viewBox="-180 -180 360 360" fill="none" stroke="currentColor" focusable="false">
+        <circle r="174" strokeOpacity=".38" strokeWidth=".8" />
+        <circle r="167" strokeDasharray=".6 6" strokeWidth="2" strokeLinecap="round" opacity=".65" />
+        <g className={styles.filigree} strokeWidth=".9">
+          {Array.from({ length: 12 }, (_, i) => (
+            <g key={i} transform={`rotate(${i * 30})`}>
+              <path d="M0 -160 C-8 -145 -38 -139 -26 -113 Q0 -130 26 -113 C38 -139 8 -145 0 -160 Z" strokeOpacity=".75" />
+              <path d="M0 -148 C-7 -138 -17 -138 -13 -126 Q0 -133 13 -126 C17 -138 7 -138 0 -148 Z" strokeOpacity=".45" />
+              <path d="M0 -146 Q1 -138 4 -136 Q1 -135 0 -130 Q-1 -135 -4 -136 Q-1 -138 0 -146" stroke="none" fill="currentColor" />
+              <circle cx="34" cy="-127" r="1.6" fill="currentColor" />
+            </g>
+          ))}
+        </g>
+        <circle r="111" strokeOpacity=".7" />
+        <circle r="106" strokeOpacity=".36" strokeWidth=".75" />
+        <g className={styles.halo}>
+          <circle r="174" strokeDasharray="56 217.32" strokeWidth="1.5" />
+          {[0, 90, 180, 270].map(angle => (
+            <path key={angle} transform={`rotate(${angle})`} d="M0 -180 L3.5 -174 0 -168 -3.5 -174 Z" fill="currentColor" />
+          ))}
+        </g>
+      </svg>
+      <span className={styles.emblemFace} />
+    </div>
+  );
+}
+
 function DishPhoto({ product, large = false }: { product: Product; large?: boolean }) {
   return <span className={large ? styles.productPhoto : styles.dishPhoto}>{product.image
     ? <ProductImage src={product.image} alt={large ? product.name : ""} sizes={large ? "(min-width: 700px) 540px, 90vw" : "(max-width: 700px) 64px, 80px"} />
@@ -147,12 +178,14 @@ export default function HomeExperience({ copy, festive, initialTime }: { copy: H
       <div className={styles.pageProgress} data-page-progress aria-hidden="true" />
       <section id="intro" tabIndex={-1} data-scene="opening" data-opening-chapter className={`${styles.section} ${styles.intro} ${styles.opening}`} aria-labelledby="home-title">
         <div className={styles.openingHeading}>
-          <div className={styles.welcomeBrand} data-welcome-entry data-reveal="visible" data-reveal-kind="welcome">
-            <BrandLogo variant="mark" className={styles.welcomeMark} alt="" eager />
-            <div><p>Shah Restaurant</p><span>Amsterdam-Noord</span></div>
+          <div className={styles.signature}>
+            <WelcomeEmblem />
+            <div className={styles.welcomeBrand} data-welcome-entry data-reveal="visible" data-reveal-kind="welcome">
+              <BrandLogo variant="mark" className={styles.welcomeMark} alt="" eager />
+              <div><p>Shah Restaurant</p><span>Amsterdam-Noord</span></div>
+            </div>
           </div>
           <p className={styles.eyebrow} data-reveal="visible" data-reveal-kind="quiet">{copy.introduction}</p>
-          <div className={styles.rosette} aria-hidden="true"><i /><i /><i /></div>
           <h1 id="home-title"><span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title"><span>{pick3(lang, "Indiaas restaurant", "Indian restaurant", "Индийский ресторан")}</span></span>{" "}<span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title" data-reveal-delay="110"><span>{pick3(lang, "in Amsterdam-Noord", "in Amsterdam-Noord", "в Амстердам-Норд")}</span></span></h1>
         </div>
         <div className={styles.openingContent}>
@@ -188,8 +221,28 @@ export default function HomeExperience({ copy, festive, initialTime }: { copy: H
         </div>
       </section>}
 
-      <nav className={styles.sectionNav} aria-label={copy.explore}><div className={styles.sectionNavInner}><span className={styles.chapterLead}>{copy.explore}<FaArrowDown aria-hidden="true" /></span>{richMedia && <button type="button" className={styles.motionToggle} onClick={preference.toggleMotion} aria-pressed={motion}>
-          <span aria-hidden="true">{motion ? "Ⅱ" : "▷"}</span>{pick3(lang, "Beweging", "Motion", "Анимация")}</button>}{sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}><span aria-hidden="true">0{index + 1}</span>{section.label}</a>)}</div></nav>
+      <nav className={styles.sectionNav} aria-label={copy.explore} data-chapters>
+        <div className={styles.sectionNavInner}>
+          <div className={styles.chapterTools}>
+            <span className={styles.chapterLead}>{copy.explore}<FaArrowDown aria-hidden="true" /></span>
+            {richMedia && (
+              <button type="button" className={styles.motionToggle} onClick={preference.toggleMotion} aria-pressed={motion}>
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                  <path d={motion ? "M4 3h3v10H4zm5 0h3v10H9z" : "M4 2.5 13 8l-9 5.5Z"} />
+                </svg>
+                {pick3(lang, "Beweging", "Motion", "Анимация")}
+              </button>
+            )}
+          </div>
+          <div className={styles.chapterLinks}>
+            {sections.map((section, index) => (
+              <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}>
+                <span aria-hidden="true">0{index + 1}</span>{section.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </nav>
 
       <section id="menu" tabIndex={-1} data-section data-scene="menu" className={`${styles.section} ${styles.menuSection}`} aria-labelledby="menu-title">
         <div className={styles.menuVisual} data-reveal="visible" data-reveal-kind="left">
