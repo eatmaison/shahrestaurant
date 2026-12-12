@@ -1,6 +1,8 @@
 "use client";
 import workspace from "../components/Workspace.module.css";
-import { CHRISTMAS_DATES, isChristmasDate } from "../lib/christmas";
+import { CHRISTMAS_DATES, CHRISTMAS_DRINK } from "../lib/christmas";
+import { AdminChristmas } from "./AdminChristmas";
+import { christmasPackage, filterReservations, shiftReservationMonth, type ReservationFilter } from "./adminReservations";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
 import { OrderTotals } from "../components/OrderTotals";
@@ -70,30 +72,23 @@ export default function AdminPage() {
     }
   };
 
-  /** Reservation list filter: upcoming (pending/confirmed, today onwards) or all. */
-  const [resFilter, setResFilter] = useState<"upcoming" | "all" | "event">("upcoming");
+  const today = amsterdamDateKey(now);
+  const [resFilter, setResFilter] = useState<ReservationFilter>("upcoming");
   const [resView, setResView] = useState<"list" | "calendar">("list");
-  const [calendarMonth, setCalendarMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const visibleReservations = useMemo(() => {
-    const d = new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    if (resFilter === "event") return reservations.filter((r) => isChristmasDate(r.date)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-    const list =
-      resFilter === "upcoming"
-        ? reservations.filter((r) => r.date >= today && (r.status === "pending" || r.status === "confirmed"))
-        : [...reservations].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-    return list;
-  }, [reservations, resFilter]);
-  /** Christmas (24 + 25 Dec, prepaid): every table that is still expected (not cancelled/declined). */
-  const eventStats = useMemo(() => {
-    const active = reservations.filter((r) => isChristmasDate(r.date) && !["cancelled", "declined", "no_show"].includes(r.status));
-    return {
-      bookings: active.length,
-      guests: active.reduce((sum, r) => sum + r.guests, 0),
-      perDay: CHRISTMAS_DATES.map((day) => ({ day, guests: active.filter((r) => r.date === day).reduce((sum, r) => sum + r.guests, 0) })),
-    };
-  }, [reservations]);
-  const calendarReservations = useMemo(() => reservations.filter((reservation) => reservation.date.startsWith(calendarMonth)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)), [calendarMonth, reservations]);
+  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
+  const christmasFilter = typeof resFilter === "object" ? resFilter : null;
+  const chooseFilter = (filter: ReservationFilter) => {
+    setResFilter(filter);
+    if (typeof filter === "object") {
+      setCalendarMonth((filter.day ?? CHRISTMAS_DATES[0]).slice(0, 7));
+      setResView("list");
+    } else if (filter === "upcoming") {
+      setCalendarMonth(today.slice(0, 7));
+    }
+  };
+  const visibleReservations = useMemo(() => filterReservations(reservations, resFilter, today), [reservations, resFilter, today]);
+  const calendarReservations = useMemo(() => visibleReservations.filter(row => row.date.startsWith(calendarMonth))
+    .sort((a, b) => a.time.localeCompare(b.time)), [calendarMonth, visibleReservations]);
   const calendarDays = useMemo(() => Array.from({ length: new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate() }, (_, index) => {
     const date = `${calendarMonth}-${String(index + 1).padStart(2, "0")}`;
     return { date, reservations: calendarReservations.filter((reservation) => reservation.date === date) };
@@ -703,57 +698,60 @@ export default function AdminPage() {
         </div>
       </div>
 
-<div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <FaCalendarCheck />
           </span>
-          <div className="flex-1">
+          <div className="flex-[1_1_190px]">
             <h2 id="workspace-reservations" tabIndex={-1} className="text-lg font-black text-slate-900 dark:text-white">{t.admin.reservationsTitle}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">{t.admin.reservationsSub}</p>
           </div>
-          <div className="flex rounded-full border border-slate-200 p-0.5 text-xs font-bold dark:border-white/10">
-            <button
-              onClick={() => setResFilter("upcoming")}
-              className={`rounded-full px-3 py-1.5 transition ${resFilter === "upcoming" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}
-            >
+          <div className={adminStyles.filterTabs}>
+            <button type="button" className={adminStyles.button} aria-pressed={resFilter === "upcoming"} onClick={() => chooseFilter("upcoming")}>
               {t.admin.resUpcoming}
             </button>
-            <button
-              onClick={() => setResFilter("all")}
-              className={`rounded-full px-3 py-1.5 transition ${resFilter === "all" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}
-            >
+            <button type="button" className={adminStyles.button} aria-pressed={resFilter === "all"} onClick={() => chooseFilter("all")}>
               {t.admin.resAll}
             </button>
-            <button
-              onClick={() => setResFilter("event")}
-              className={`rounded-full px-3 py-1.5 transition ${resFilter === "event" ? "bg-amber-500 text-white" : "text-slate-500 dark:text-slate-400"}`}
-            >
-              {lang === "nl" ? "Kerst" : "Christmas"}
+            <button type="button" className={adminStyles.button} aria-pressed={!!christmasFilter} onClick={() => chooseFilter({ group: "active" })}>
+              {lang === "nl" ? "Kerst" : "Christmas"} {CHRISTMAS_DATES[0].slice(0, 4)}
             </button>
           </div>
-          <div className="flex rounded-full border border-slate-200 p-0.5 text-xs font-bold dark:border-white/10">
-            <button type="button" onClick={() => setResView("list")} className={`rounded-full px-3 py-1.5 ${resView === "list" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}>List</button>
-            <button type="button" onClick={() => setResView("calendar")} className={`rounded-full px-3 py-1.5 ${resView === "calendar" ? "bg-emerald-500 text-white" : "text-slate-500 dark:text-slate-400"}`}>Calendar</button>
+          <div className={adminStyles.filterTabs}>
+            <button type="button" className={adminStyles.button} aria-pressed={resView === "list"} onClick={() => setResView("list")}>{lang === "nl" ? "Lijst" : "List"}</button>
+            <button type="button" className={adminStyles.button} aria-pressed={resView === "calendar"} onClick={() => setResView("calendar")}>{lang === "nl" ? "Kalender" : "Calendar"}</button>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
-          <span className="text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">{lang === "nl" ? "Kerst (vooraf betaald)" : "Christmas (prepaid)"} · {eventStats.perDay.map(({ day, guests }) => `${Number(day.slice(8))} dec: ${guests}`).join(" · ")}</span>
-          <span><strong className="text-xl text-slate-900 dark:text-white">{eventStats.guests}</strong> {lang === "nl" ? "gasten in totaal" : "guests in total"}</span>
-          <span><strong className="text-slate-900 dark:text-white">{eventStats.bookings}</strong> {lang === "nl" ? "reserveringen" : "reservations"}</span>
-          <button type="button" onClick={() => { setResView("list"); setResFilter("event"); }} className="ml-auto rounded-full border border-amber-500/60 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">{lang === "nl" ? "Bekijk lijst" : "View list"}</button>
-        </div>
+        {(christmasFilter || today <= CHRISTMAS_DATES[CHRISTMAS_DATES.length - 1]) && (
+          <AdminChristmas today={today} filter={christmasFilter} onSelect={chooseFilter} />
+        )}
+        {christmasFilter && <p role="status" className={adminStyles.resultHeading}>
+          {lang === "nl" ? "Gevonden reserveringen" : "Matching bookings"} {visibleReservations.length}
+          {" · "}{lang === "nl" ? "Gasten" : "Guests"} {visibleReservations.reduce((sum, row) => sum + row.guests, 0)}
+        </p>}
 
         {resView === "calendar" ? (
           <div className="mt-5">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <button type="button" onClick={() => setCalendarMonth((month) => { const date = new Date(`${month}-01T00:00:00`); date.setMonth(date.getMonth() - 1); return date.toISOString().slice(0, 7); })} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">←</button>
-              <p className="text-sm font-black text-slate-900 dark:text-white">{new Date(`${calendarMonth}-01T00:00:00`).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", { month: "long", year: "numeric" })}</p>
-              <button type="button" onClick={() => setCalendarMonth((month) => { const date = new Date(`${month}-01T00:00:00`); date.setMonth(date.getMonth() + 1); return date.toISOString().slice(0, 7); })} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">→</button>
+              <button type="button" className={adminStyles.button} aria-label={lang === "nl" ? "Vorige maand" : "Previous month"}
+                disabled={!!christmasFilter || (resFilter === "upcoming" && calendarMonth <= today.slice(0, 7))}
+                onClick={() => setCalendarMonth(month => shiftReservationMonth(month, -1))}>←</button>
+              <p className="text-sm font-black text-slate-900 dark:text-white">{new Date(calendarMonth + "-01T00:00:00Z").toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
+              <button type="button" className={adminStyles.button} aria-label={lang === "nl" ? "Volgende maand" : "Next month"}
+                disabled={!!christmasFilter} onClick={() => setCalendarMonth(month => shiftReservationMonth(month, 1))}>→</button>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {calendarDays.map((day) => <div key={day.date} className={`min-h-24 rounded-xl border p-2 ${day.reservations.length ? "border-emerald-300 bg-emerald-50/50 dark:border-emerald-400/30 dark:bg-emerald-500/5" : "border-slate-100 bg-slate-50/50 dark:border-white/5 dark:bg-white/5"}`}><p className="text-xs font-black text-slate-500">{Number(day.date.slice(-2))}</p><div className="mt-1 space-y-1">{day.reservations.slice(0, 3).map((reservation) => <p key={reservation.id} className="truncate rounded bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">{reservation.time} · {reservation.guestName}</p>)}{day.reservations.length > 3 && <p className="text-[10px] font-bold text-emerald-600">+{day.reservations.length - 3} more</p>}</div></div>)}
+              {calendarDays.map(day => (
+                <div key={day.date} className={`min-h-24 rounded-xl border p-2 ${day.reservations.length ? "border-emerald-300 bg-emerald-50/50 dark:border-emerald-400/30 dark:bg-emerald-500/5" : "border-slate-100 bg-slate-50/50 dark:border-white/5 dark:bg-white/5"}`}>
+                  <p className="text-xs font-black text-slate-500">{Number(day.date.slice(-2))}</p>
+                  <div className="mt-1 space-y-1">
+                    {day.reservations.slice(0, 3).map(row => <p key={row.id} className="truncate rounded bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">{row.time} · {row.guestName} ({row.guests})</p>)}
+                    {day.reservations.length > 3 && <p className="text-[10px] font-bold text-emerald-600">+{day.reservations.length - 3} {lang === "nl" ? "meer" : "more"}</p>}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         ) : visibleReservations.length === 0 ? (
@@ -761,6 +759,12 @@ export default function AdminPage() {
         ) : (
           <ul className="mt-5 grid max-h-[34rem] gap-3 overflow-y-auto pr-1 lg:grid-cols-2">
             {visibleReservations.map((r) => {
+              const option = christmasPackage(r);
+              const occasion = option === "online"
+                ? (lang === "nl" ? "Online vooruitbetaald" : "Prepaid online") + " · " + CHRISTMAS_DRINK
+                : option === "later"
+                  ? (lang === "nl" ? "Betalen in het restaurant · exclusief drankjes" : "Pay at restaurant · drinks excluded")
+                  : r.occasion;
               const badge =
                 r.status === "confirmed"
                   ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -817,10 +821,10 @@ export default function AdminPage() {
                     })}{" "}
                     · {new Date(r.createdAt).toLocaleTimeString(lang === "nl" ? "nl-NL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}
                   </p>
-                  {(r.occasion || r.note) && (
+                  {(occasion || r.note) && (
                     <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-white/5 dark:text-slate-300">
-                      {r.occasion && <span className="font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{r.occasion}</span>}
-                      {r.occasion && r.note && " · "}
+                      {occasion && <span className="font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{occasion}</span>}
+                      {occasion && r.note && " · "}
                       {r.note}
                     </p>
                   )}

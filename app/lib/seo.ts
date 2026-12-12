@@ -1,3 +1,5 @@
+import { CHRISTMAS_EMAIL_PHOTO, CHRISTMAS_PRICE_CENTS, upcomingChristmasDates } from "./christmas";
+import { amsterdamDateTime } from "./restaurantClock";
 import type { Metadata } from "next";
 import { availableLocales, HREFLANG, localizedPath, PUBLIC_PATHS, type PublicPageKey, type SiteLocale } from "./locale";
 
@@ -6,9 +8,14 @@ export const SOCIAL_IMAGE = "/brand/shah-social-v1.png";
 
 const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; description: string; label: string }>> = {
   home: {
-    nl: { title: "Indiaas restaurant | Shah Restaurant | Amsterdam-Noord", description: "Ontdek Shah Restaurant aan de Klaprozenweg 36a in Amsterdam-Noord. Bekijk Indiase gerechten, openingstijden en de menukaart. Reserveer uw tafel online.", label: "Home" },
-    en: { title: "Indian restaurant | Shah Restaurant | Amsterdam-Noord", description: "Discover Shah Restaurant at Klaprozenweg 36a in Amsterdam-Noord. Explore Indian dishes, the menu and opening hours, then book your table online.", label: "Home" },
-    ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Shah Restaurant на Klaprozenweg 36a в Амстердам-Норд: индийская кухня, тандур, карри и свежий наан. Меню, часы работы и онлайн-бронирование столика.", label: "Главная" },
+    nl: { title: "Indiaas restaurant in Amsterdam-Noord | Shah Restaurant", description: "Van een tafel voor twee tot een familiediner in onze ruime zaal met 100 zitplaatsen. Ontdek de Indiase keuken van Shah in Amsterdam-Noord en reserveer online.", label: "Home" },
+    en: { title: "Indian restaurant in Amsterdam-Noord | Shah Restaurant", description: "Dinner for two or a family gathering? Explore the menu at Shah, a spacious Indian restaurant with 100 seats in Amsterdam-Noord, and book a table online.", label: "Home" },
+    ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Ужин вдвоём или всей семьёй в просторном зале на 100 мест. Посмотрите меню индийского ресторана Shah в Амстердам-Норд и забронируйте столик онлайн.", label: "Главная" },
+  },
+  christmas: {
+    nl: { title: "Kerstdiner in Amsterdam-Noord | Shah Restaurant", description: "Bekijk de kerstfoto’s van onze ruime eetzaal in Amsterdam-Noord en neem contact op voor een Indiaas diner met familie of vrienden.", label: "Kerstdiner" },
+    en: { title: "Christmas dinner in Amsterdam-Noord | Shah Restaurant", description: "See Shah’s spacious dining room at Christmas and plan an Indian dinner with friends or family in Amsterdam-Noord.", label: "Christmas dinner" },
+    ru: { title: "Рождественский ужин в Амстердам-Норд | Shah Restaurant", description: "Посмотрите, как выглядит зал Shah на Рождество, и запланируйте семейный ужин в индийском ресторане в Амстердам-Норд.", label: "Рождественский ужин" },
   },
   menu: {
     nl: { title: "Indiase menukaart | Shah Restaurant | Amsterdam-Noord", description: "Bekijk de Indiase menukaart van Shah Restaurant in Amsterdam-Noord: curry, tandoori en naan met actuele prijzen. Kies uw gerechten en bestel online.", label: "Menukaart" },
@@ -33,7 +40,22 @@ const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; descripti
 };
 
 export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata {
-  const { title, description } = pages[key][locale];
+  const page = pages[key][locale];
+  const remaining = key === "christmas" ? upcomingChristmasDates(amsterdamDateTime()).length : 0;
+  const season = remaining > 0;
+  const both = remaining === 2;
+  const price = CHRISTMAS_PRICE_CENTS / 100;
+  const title = season ? {
+    nl: `Kerstdiner Amsterdam-Noord 2026 | ${both ? "24 & 25" : "25"} december bij Shah`,
+    en: `Christmas dinner in Amsterdam-Noord | ${both ? "24 & 25" : "25"} December 2026`,
+    ru: `Рождественский ужин в Амстердам-Норд | ${both ? "24 и 25" : "25"} декабря 2026`,
+  }[locale] : page.title;
+  const description = season ? {
+    nl: `Vier ${both ? "kerstavond of " : ""}eerste kerstdag in de ruime zaal van Shah Restaurant in Amsterdam-Noord. Indiase thali met bijna 20 gerechten voor €${price} p.p. Reserveer online.`,
+    en: `Spend ${both ? "Christmas Eve or " : ""}Christmas Day at Shah Restaurant in Amsterdam-Noord. Enjoy an Indian thali with nearly 20 dishes for €${price} per person. Book a table online.`,
+    ru: `${both ? "24 и " : ""}25 декабря в Shah Restaurant в Амстердам-Норд подаём праздничный индийский тали. Почти 20 блюд за ${price} € с человека. Забронируйте столик онлайн.`,
+  }[locale] : page.description;
+  const image = key === "christmas" ? CHRISTMAS_EMAIL_PHOTO : SOCIAL_IMAGE;
   const path = localizedPath(PUBLIC_PATHS[key], locale);
   const locales = availableLocales(PUBLIC_PATHS[key]);
   const ogLocale: Record<SiteLocale, string> = { nl: "nl_NL", en: "en_GB", ru: "ru_RU" };
@@ -49,9 +71,9 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
       type: "website", siteName: "Shah Restaurant", title, description, url: path,
       locale: ogLocale[locale],
       alternateLocale: locales.filter(code => code !== locale).map(code => ogLocale[code]),
-      images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: locale === "ru" ? "Shah Restaurant в Амстердам-Норд" : "Shah Restaurant in Amsterdam-Noord" }],
+      images: [{ url: image, width: 1200, height: key === "christmas" ? 600 : 630, alt: locale === "ru" ? "Shah Restaurant в Амстердам-Норд" : "Shah Restaurant in Amsterdam-Noord" }],
     },
-    twitter: { card: "summary_large_image", title, description, images: [SOCIAL_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   };
 }
@@ -66,8 +88,14 @@ export function siteSchema(locale: SiteLocale) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Restaurant", "@id": `${SITE_URL}/#restaurant`, name: "Shah Restaurant",
+        "@type": "Restaurant", "@id": `${SITE_URL}/#restaurant`, name: "Shah Restaurant", alternateName: "The Tandoor Company",
         url: `${SITE_URL}/`, image: `${SITE_URL}/brand/shah-room-v1.webp`,
+        maximumAttendeeCapacity: 100,
+        potentialAction: {
+          "@type": "ReserveAction",
+          target: `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`,
+          result: { "@type": "FoodEstablishmentReservation" },
+        },
         logo: `${SITE_URL}/brand/shah-landscape-teal-v1.svg`,
         telephone: "+31 20 341 2995", email: "info@shahrestaurant.nl",
         address: { "@type": "PostalAddress", streetAddress: "Klaprozenweg 36a", postalCode: "1032 KL", addressLocality: "Amsterdam", addressCountry: "NL" },

@@ -18,11 +18,11 @@ const pages: Record<EventPageKey, { type: "website" | "article"; keywords: strin
     ],
     "nl": {
       "title": "Evenementen en catering | Shah Restaurant Amsterdam",
-      "description": "Ontdek de evenementen en catering van Shah Restaurant in Amsterdam-Noord. Bekijk verjaardagen, bruiloften, bedrijfscatering en lunches en neem contact op."
+      "description": "Organiseer een groepsdiner of feest in de ruime zaal van Shah Restaurant in Amsterdam-Noord voor maximaal 100 gasten. Vraag naar Indiase catering op locatie."
     },
     "en": {
       "title": "Events and catering | Shah Restaurant Amsterdam-Noord",
-      "description": "Explore events and catering at Shah Restaurant in Amsterdam-Noord. Discover birthdays, weddings, company dinners and lunches, then contact us to plan."
+      "description": "Host a group dinner or party for up to 100 guests in Shah Restaurant’s spacious dining room in Amsterdam-Noord. Ask about Indian catering at your own venue."
     }
   },
   "eventsAbout": {
@@ -79,11 +79,11 @@ const pages: Record<EventPageKey, { type: "website" | "article"; keywords: strin
     ],
     "nl": {
       "title": "Verjaardag vieren | Shah Restaurant Amsterdam-Noord",
-      "description": "Vier uw verjaardag of jubileum bij Shah Restaurant in Amsterdam-Noord. Bekijk de mogelijkheden voor een Indiaas menu en neem contact op over uw wensen."
+      "description": "Vier uw verjaardag met 4 tot 100 gasten bij Shah Restaurant in Amsterdam-Noord. Bekijk onze Indiase feestmenu’s en vraag naar exclusief gebruik van de zaal."
     },
     "en": {
       "title": "Birthday celebrations | Shah Restaurant Amsterdam-Noord",
-      "description": "Celebrate a birthday or anniversary at Shah Restaurant in Amsterdam-Noord. Explore Indian menu options and contact our team to discuss your celebration."
+      "description": "Celebrate your birthday with 4 to 100 guests at Shah Restaurant in Amsterdam-Noord. Explore Indian party menus and ask about hiring the whole dining room."
     }
   },
   "eventsCelebrations": {
@@ -103,11 +103,11 @@ const pages: Record<EventPageKey, { type: "website" | "article"; keywords: strin
     ],
     "nl": {
       "title": "Bruiloften en vieringen | Shah Restaurant Amsterdam",
-      "description": "Ontdek bruiloften en vieringen bij Shah Restaurant in Amsterdam-Noord. Bekijk de mogelijkheden voor een Indiaas diner en bespreek uw wensen met ons."
+      "description": "Vier uw bruiloft bij Shah Restaurant in Amsterdam-Noord met een Indiaas diner voor maximaal 100 gasten. Bespreek ook de catering op uw eigen locatie."
     },
     "en": {
       "title": "Weddings and celebrations | Shah Restaurant Amsterdam",
-      "description": "Explore weddings and celebrations at Shah Restaurant in Amsterdam-Noord. Discover Indian dining options and contact our team to discuss your plans."
+      "description": "Plan your wedding reception or engagement dinner for up to 100 guests at Shah Restaurant in Amsterdam-Noord. Ask about Indian catering at your own venue."
     }
   },
   "eventsCompanyCatering": {

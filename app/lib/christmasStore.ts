@@ -6,7 +6,7 @@ import { formatReservationNumber, getCurrentUser } from "./serverStore";
 import { createMolliePayment, getMolliePayment, mollieEnabled } from "./mollie";
 import { christmasConfirmationEmail, emailEnabled, sendMail } from "./email";
 import { amsterdamNow, isOpenAt, timeToMinutes } from "./openingHours";
-import { CHRISTMAS_TAKEN_SQL, christmasSeats, ensureChristmas } from "./christmasSeats";
+import { ensureChristmas, insertChristmasSeats } from "./christmasSeats";
 import { CHRISTMAS_DATES, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE } from "./christmas";
 
 /**
@@ -48,16 +48,13 @@ export async function beginChristmasCheckout(raw: unknown, origin: string): Prom
   await ensureChristmas();
   const user = await getCurrentUser().catch(() => null);
   const token = randomBytes(32).toString("hex");
-  // Insert only while the evening still has room (checked in the same statement).
-  const [, rows] = await sql.transaction([
-    sql.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`christmas:${SITE_ID}:${details.date}`]),
-    sql.query(`INSERT INTO christmas_bookings(site,access_token_hash,user_id,guest_name,email,phone,date,time,guests,note,lang,price_cents)
-    SELECT $1::text,$2::text,$3::uuid,$4::text,$5::text,$6::text,$7::text,$8::text,$9::integer,$10::text,$11::text,$12::integer
-    WHERE ${CHRISTMAS_TAKEN_SQL.replaceAll("$2::text", "$7::text")} + $9::integer <= $13::integer
-    RETURNING id,total_cents`,
-    [SITE_ID, tokenHash(token), user?.id ?? null, details.guestName, details.email, details.phone, details.date, details.time, details.guests, details.note || null, details.lang ?? "nl", CHRISTMAS_PRICE_CENTS, christmasSeats()]),
-  ]) as [unknown, { id: string; total_cents: number }[]];
-  const booking = rows[0];
+  const rows = await insertChristmasSeats(details.date, details.guests, {
+    select: `INSERT INTO christmas_bookings(site,access_token_hash,user_id,guest_name,email,phone,date,time,guests,note,lang,price_cents)
+      SELECT $1::text,$2::text,$3::uuid,$4::text,$5::text,$6::text,$7::text,$8::text,$9::integer,$10::text,$11::text,$12::integer`,
+    params: [SITE_ID, tokenHash(token), user?.id ?? null, details.guestName, details.email, details.phone, details.date, details.time, details.guests, details.note || null, details.lang ?? "nl", CHRISTMAS_PRICE_CENTS],
+    returning: "id,total_cents",
+  });
+  const booking = rows[0] as { id: string; total_cents: number } | undefined;
   if (!booking) throw new ChristmasError("soldOut", 409);
 
   try {

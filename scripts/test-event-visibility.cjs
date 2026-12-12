@@ -7,6 +7,7 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { NextRequest } = require('next/server');
 const root = path.resolve(__dirname, '..');
+globalThis.fetch = () => { throw new Error('Network requests are forbidden in this offline test'); };
 let passed = 0;
 function source(file) { return fs.readFileSync(path.join(root, file), 'utf8'); }
 function load(file, mocks = {}) {
@@ -28,27 +29,34 @@ function load(file, mocks = {}) {
 async function test(name, run) { await run(); passed++; console.log(`PASS ${name}`); }
 const eventRoutes = ['/events', ...fs.readdirSync(path.join(root, 'app/events'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => '/events/' + entry.name)];
 const locale = load('app/lib/locale.ts');
-const site = load('app/lib/seo.ts', { './locale': locale });
+const localizedEvents = Object.values(locale.EVENT_PATHS).flatMap(Object.values);
+const christmas = load('app/lib/christmas.ts');
+const clock = load('app/lib/restaurantClock.ts');
+const festive = load('app/lib/festive.ts', { './christmas': christmas, './restaurantClock': clock });
+const site = load('app/lib/seo.ts', { './locale': locale, './christmas': christmas, './restaurantClock': clock });
 const eventSeo = load('app/lib/eventSeo.ts', { './locale': locale, './seo': site });
 const eventShell = load('app/components/EventsShell.tsx', { '../lib/seo': site, '../events/events.module.css': { default: { pages: 'events-review' } } });
 const translations = load('app/lib/translations.ts').translations;
 let role = null;
+let language = 'nl';
 let state = [];
 const hooks = { ...React, useState: initial => [state.length ? state.shift() : initial, () => {}], useRef: () => ({ current: null }), useEffect: () => {} };
 const providers = {
   useStore: () => ({ currentUser: role ? { role, name: 'Fixture visitor' } : null, cart: {}, socialLinks: [] }),
-  useLang: () => ({ lang: 'nl', t: translations.nl, setLang: () => {} }),
+  useLang: () => ({ lang: language, t: translations[language], setLang: () => {} }),
   useTheme: () => ({ theme: 'light', toggleTheme: () => {} }),
 };
-const Link = ({ href, children, ...props }) => { delete props.prefetch; return React.createElement('a', { ...props, href }, children); };
+const NativeLink = ({ href, children, ...props }) => { delete props.prefetch; return React.createElement('a', { ...props, href }, children); };
+const Link = load('app/components/LocaleLink.tsx', { 'next/link': { default: NativeLink }, '../providers': providers, '../lib/locale': locale }).default;
 const styles = new Proxy({}, { get: (_target, key) => key === '__esModule' ? false : String(key) });
 const header = load('app/components/header.tsx', {
   react: hooks, './LocaleLink': { default: Link }, '../lib/locale': locale,
-  './BrandLogo': { BrandLogo: () => null }, 'next/navigation': { usePathname: () => '/events', useRouter: () => ({ push: () => {} }) },
+  './BrandLogo': { BrandLogo: () => null }, 'next/navigation': { usePathname: () => language === 'ru' ? '/ru' : locale.EVENT_PATHS.events[language], useRouter: () => ({ push: () => {} }) },
   '../lib/clientStorage': { writeSessionValue: () => true }, '../providers': providers, './header.module.css': { default: styles },
 }).Header;
 const footer = load('app/components/footer.tsx', {
-  './footer.module.css': { default: styles },
+  './footer.module.css': { default: styles }, '../lib/locale': locale,
+  './other-brands': load('app/components/other-brands.tsx', { './related-sites': load('app/components/related-sites.ts') }),
   react: hooks, './LocaleLink': { default: Link }, './BrandLogo': { BrandLogo: () => null }, '../providers': providers, './socialIcons': { SOCIAL_PLATFORMS: [] },
 }).Footer;
 const denied = () => { throw new Error('NOT_FOUND'); };
@@ -74,9 +82,11 @@ const denied = () => { throw new Error('NOT_FOUND'); };
     return new NextRequest('https://shahrestaurant.nl' + route, { method, headers: { host: 'shahrestaurant.nl', ...(token ? { cookie: `etg_session=${token}` } : {}), ...extra } });
   }
   try {
-    await test('all seven event routes permit guests, registered users and admins without a role lookup', async () => {
+    await test('all seven event routes in both languages permit guests, registered users and admins without a role lookup', async () => {
       assert.equal(eventRoutes.length, 7);
-      for (const token of Object.values(tokens)) for (const route of eventRoutes) for (const method of ['GET', 'HEAD']) {
+      assert.equal(localizedEvents.length, 14);
+      assert.deepEqual(new Set(localizedEvents), new Set(eventRoutes.flatMap(route => [route, '/en' + route])));
+      for (const token of Object.values(tokens)) for (const route of localizedEvents) for (const method of ['GET', 'HEAD']) {
         const before = dbCalls; const response = await proxy(request(route, token, method));
         assert.equal(response.status, 200, `${route} ${method}`); assert.equal(response.headers.get('x-middleware-next'), '1');
         assert.equal(response.headers.get('x-robots-tag'), null); assert.equal(dbCalls, before);
@@ -146,36 +156,55 @@ const denied = () => { throw new Error('NOT_FOUND'); };
     }
   });
   await test('desktop and expanded mobile event menus appear for every role, parties only for admins', () => {
-    for (role of [null, 'user', 'admin']) {
+    for (language of ['nl', 'en']) for (role of [null, 'user', 'admin']) {
       state = [true, true, false];
       const html = renderToStaticMarkup(React.createElement(header));
       assert.match(html, /id="mobile-events"/);
       const anchors = [...html.matchAll(/<a\b[^>]*>/g)].map(match => match[0]);
       const navigationAnchors = anchors.filter(tag => !tag.includes('data-language-link'));
-      for (const route of eventRoutes) assert.equal(navigationAnchors.filter(tag => tag.includes(`href="${route}"`)).length, 2, route);
+      for (const route of eventRoutes.map(href => locale.localePath(href, language))) assert.equal(navigationAnchors.filter(tag => tag.includes(`href="${route}"`)).length, 2, route);
       const languageAnchors = anchors.filter(tag => tag.includes('data-language-link'));
-      // One current-language toggle per desktop/mobile view, switching NL to EN.
-      assert.equal(languageAnchors.length, 2);
-      assert.equal(languageAnchors.filter(tag => tag.includes('href="/events"')).length, 0);
-      assert.equal(languageAnchors.filter(tag => tag.includes('href="/en/events"')).length, 2);
+      // Desktop and mobile both list NL, EN and RU. There is no Russian events page.
+      assert.equal(languageAnchors.length, 6);
+      for (const href of ['/events', '/en/events', '/ru']) {
+        assert.equal(languageAnchors.filter(tag => tag.includes('href="' + href + '"')).length, 2, href);
+      }
+      assert.equal(languageAnchors.filter(tag => tag.includes('aria-current="true"') && tag.includes('lang="' + language + '"')).length, 2);
       assert.equal(html.includes('href="/parties"'), role === 'admin');
       state = [];
-      assert.match(renderToStaticMarkup(React.createElement(footer)), /href="\/events\/gallery"/);
+      const footerHtml = renderToStaticMarkup(React.createElement(footer));
+      for (const key of ['home', 'terms', 'privacy']) assert.ok(footerHtml.includes('href="' + locale.PUBLIC_PATHS[key][language] + '"'));
+      assert.ok(footerHtml.includes('href="tel:+31203412995"'));
     }
+  });
+  await test('Russian home links to English events and legal pages, retaining Russian core routes', () => {
+    language = 'ru';
+    role = null;
+    state = [true, true, false];
+    const html = renderToStaticMarkup(React.createElement(header)) + renderToStaticMarkup(React.createElement(footer));
+    for (const paths of Object.values(locale.EVENT_PATHS)) assert.ok(html.includes('href="' + paths.en + '"'));
+    for (const route of ['/ru', '/ru/reservations', '/ru/menu', '/en/privacy', '/en/terms']) assert.ok(html.includes('href="' + route + '"'));
+    assert.doesNotMatch(html, /href="\/ru\/(?:events|terms|privacy)/);
   });
   await test('homepage event links, three-card layout and celebrations FAQ are public', () => {
     const page = source('app/page.tsx') + source('app/HomeExperience.tsx'); assert.doesNotMatch(page, /isAdmin|adminOnly|data-admin|href\.startsWith\("\/events"\)/);
     for (const route of ['/events', '/events/gallery', '/events/about', '/events/birthdays', '/events/celebrations', '/events/company-catering']) assert.ok(page.includes(`"${route}"`));
     const content = load('app/lib/homeContent.ts').homeContent;
-    for (const lang of ['nl', 'en']) assert.ok(content[lang].questions.some(question => /evenementenpagina|events pages/.test(question.answer) && !question.adminOnly));
+    const publicFaq = { nl: /evenementenpagina/, en: /events pages/, ru: /страницах мероприятий/ };
+    for (const lang of ['nl', 'en', 'ru']) assert.ok(content[lang].questions.some(question => publicFaq[lang].test(question.answer) && !question.adminOnly));
     assert.match(source('app/home.module.css'), /\.home \.eveningGrid \{ grid-template-columns: repeat\(3/);
   });
   await test('sitemap and robots expose all event marketing pages but no private parties', () => {
-    const urls = load('app/sitemap.ts', { './lib/locale': locale, './lib/seo': site }).default().map(item => item.url);
-    for (const route of eventRoutes) assert.ok(urls.includes(site.SITE_URL + route));
+    const urls = load('app/sitemap.ts', {
+      './lib/locale': locale, './lib/seo': site, './lib/festive': festive,
+      './lib/interiorPhotography': load('app/lib/interiorPhotography.ts'),
+    }).default().map(item => item.url);
+    assert.equal(urls.length, 30);
+    assert.equal(new Set(urls).size, 30);
+    for (const route of [...localizedEvents, ...Object.values(locale.PUBLIC_PATHS.christmas)]) assert.ok(urls.includes(site.SITE_URL + route));
     assert.ok(urls.every(url => !url.includes('/parties')));
     const robots = load('app/robots.ts', { './lib/seo': site }).default();
-    assert.ok(!robots.rules.disallow.includes('/events')); assert.ok(robots.rules.disallow.includes('/parties'));
+    assert.ok(!robots.rules.disallow.includes('/events')); assert.ok(!robots.rules.disallow.includes('/en/events')); assert.ok(robots.rules.disallow.includes('/parties'));
   });
-  console.log(JSON.stringify({ passed, eventRoutes, realJWTAndNextRequest: true, networkCalls: 0, productionDatabaseCalls: 0, browserVerification: false }));
+  console.log(JSON.stringify({ passed, eventRoutes: localizedEvents.length, realJWTAndNextRequest: true, networkCalls: 0, productionDatabaseCalls: 0, browserVerification: false }));
 })().catch(error => { console.error(error); process.exitCode = 1; });

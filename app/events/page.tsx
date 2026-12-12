@@ -24,13 +24,13 @@ export default function EventsHubPage() {
   const overline = nl ? "Evenementen & Catering" : "Events & Catering";
   const title = nl ? "Momenten die het vieren waard zijn" : "Occasions worth celebrating";
   const subtitle = nl
-    ? "Van intieme verjaardagen en zakelijke lunches tot volledige bruiloftsrecepties - Shah Restaurant verzorgt onvergetelijke Indiase feesten bij ons of op uw locatie in Amsterdam."
-    : "From intimate birthdays and executive lunches to full wedding receptions - Shah Restaurant creates memorable Indian feasts at our venue or yours in Amsterdam.";
-  const capacity = nl ? "Tot 100 gasten" : "Up to 100 guests";
+    ? "Vier uw verjaardag, bruiloft of teamdiner in onze ruime eetzaal in Amsterdam-Noord. Liever op uw eigen locatie in Amsterdam? Wij verzorgen ook Indiase catering."
+    : "Bring everyone together for a birthday, wedding or team dinner in our spacious dining room in Amsterdam-Noord. We also offer Indian catering at your own venue in Amsterdam.";
+  const capacity = nl ? "Tot 100 gasten in het restaurant" : "Up to 100 guests in the restaurant";
   const ctaTitle = nl ? "Klaar om te plannen?" : "Ready to plan your event?";
   const ctaText = nl
-    ? "Deel uw wensen en ons events-team komt binnen één werkdag terug met een voorstel op maat."
-    : "Share your vision and our events team will reply within one working day with a tailored proposal.";
+    ? "Stuur ons uw datum, het aantal gasten en de gewenste locatie. Ons team stuurt u binnen één werkdag een voorstel op maat."
+    : "Tell us your date, guest count and preferred venue. Our events team will reply within one working day with a tailored proposal.";
   const ctaContact = nl ? "Neem contact op" : "Contact our events team";
   const ctaReserve = nl ? "Reserveer een tafel" : "Reserve a table";
 

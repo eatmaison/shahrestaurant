@@ -3,8 +3,8 @@ import { SITE_ID } from "./data";
 import { CHRISTMAS_DATES, CHRISTMAS_DEFAULT_SEATS } from "./christmas";
 
 /**
- * Christmas tables are paid in full before they exist. A checkout lives in christmas_bookings;
- * only a paid checkout creates a (confirmed) row in the shared reservations table.
+ * Pending online checkouts hold seats for 30 minutes. Pay-at-the-restaurant
+ * reservations are stored directly in the shared reservations table.
  */
 const DDL = [
   `CREATE TABLE IF NOT EXISTS christmas_bookings (
@@ -50,19 +50,39 @@ export const christmasSeats = () => {
 /**
  * Guests already counted for an evening: every reservation still expected that day (prepaid, pay-later
  * and tables the admin added) plus online checkouts started in the last 30 minutes and not yet paid.
- * Use it inside SQL as `(${CHRISTMAS_TAKEN_SQL})` with $1 = site and $2 = date.
  */
-export const CHRISTMAS_TAKEN_SQL = `(SELECT COALESCE(sum(guests),0) FROM reservations WHERE site=$1::text AND date=$2::text
+function takenSql(site: number, date: number) {
+  return `(SELECT COALESCE(sum(guests),0) FROM reservations WHERE site=$${site}::text AND date=$${date}::text
       AND status NOT IN ('cancelled','declined','no_show'))
-  + (SELECT COALESCE(sum(guests),0) FROM christmas_bookings WHERE site=$1::text AND date=$2::text
+    + (SELECT COALESCE(sum(guests),0) FROM christmas_bookings WHERE site=$${site}::text AND date=$${date}::text
       AND status='pending' AND created_at > now() - interval '30 minutes')`;
+}
+
+/**
+ * Serialize both booking methods on the same evening. The capacity check must be
+ * a separate statement AFTER the lock: under READ COMMITTED its snapshot then
+ * includes the previous lock holder's insert, even if this request had to wait.
+ * Only pass an internal, parameterized INSERT ... SELECT without WHERE/RETURNING.
+ */
+export async function insertChristmasSeats(date: string, guests: number, insert: {
+  select: string; params: unknown[]; returning?: "id,total_cents";
+}) {
+  const n = insert.params.length;
+  const [, rows] = await sql.transaction([
+    sql.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`christmas:${SITE_ID}:${date}`]),
+    sql.query(`${insert.select}
+      WHERE (${takenSql(n + 1, n + 2)}) + $${n + 3}::integer <= $${n + 4}::integer
+      RETURNING ${insert.returning ?? "*"}`, [...insert.params, SITE_ID, date, guests, christmasSeats()]),
+  ], { isolationLevel: "ReadCommitted" });
+  return rows;
+}
 
 /** Free places per Christmas evening. */
 export async function christmasAvailability(): Promise<Record<string, number>> {
   await ensureChristmas();
   const result: Record<string, number> = {};
   for (const date of CHRISTMAS_DATES) {
-    const [row] = await sql.query(`SELECT (${CHRISTMAS_TAKEN_SQL})::integer AS taken`, [SITE_ID, date]) as { taken: number }[];
+    const [row] = await sql.query(`SELECT (${takenSql(1, 2)})::integer AS taken`, [SITE_ID, date]) as { taken: number }[];
     result[date] = Math.max(0, christmasSeats() - (row?.taken ?? 0));
   }
   return result;

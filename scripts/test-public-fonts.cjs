@@ -54,13 +54,19 @@ function evaluate(source, imports) {
 let pathname = "/";
 const Empty = () => null;
 const Transparent = ({ children }) => children;
+const locale = evaluate(read("app/lib/locale.ts"), {});
 const { default: RootLayout } = evaluate(read("app/layout.tsx"), {
   "react/jsx-runtime": require("react/jsx-runtime"),
   "next/headers": {
-    headers: async () => new Headers({ "x-shah-path": pathname, "x-shah-locale": pathname.startsWith("/en") ? "en" : "nl" }),
+    headers: async () => new Headers({ "x-shah-path": pathname, "x-shah-locale": locale.getLocalizedRoute(pathname)?.locale || "nl" }),
     cookies: async () => ({ get: () => undefined }),
   },
-  "./lib/locale": evaluate(read("app/lib/locale.ts"), {}),
+  "./lib/locale": locale,
+  "./lib/translations": { translations: { nl: {}, en: {}, ru: {} } },
+  "./lib/introSession": evaluate(read("app/lib/introSession.ts"), {}),
+  "./lib/introMedia": evaluate(read("app/lib/introMedia.ts"), {}),
+  "./lib/festive": { isFestiveSeason: () => true },
+  "./components/Snowfall": { Snowfall: Empty },
   "./lib/cookieNotice": evaluate(read("app/lib/cookieNotice.ts"), {}),
   "./lib/seo": { publicMetadata: () => ({}), SITE_URL: "https://shahrestaurant.nl", siteSchema: () => ({}) },
   "./components/CinematicSections": { CinematicSections: Empty },
@@ -71,13 +77,16 @@ const { default: RootLayout } = evaluate(read("app/layout.tsx"), {
 });
 
 (async () => {
-  const routes = ["/", "/en", "/menukaart", "/en/menu", "/reserveren", "/en/reservations", "/privacy", "/en/privacy", "/voorwaarden", "/en/terms", "/admin", "/terminal", "/unknown-route"];
+  const routes = [...Object.values(locale.PUBLIC_PATHS).flatMap(Object.values), "/admin", "/terminal", "/unknown-route"];
   for (const route of routes) {
     pathname = route;
     const html = renderToStaticMarkup(await RootLayout({ children: React.createElement("p", null, "Read-only verification") }));
     const links = [...html.matchAll(/<link\b[^>]*>/g)].map(match => match[0]).filter(tag => /\bas="font"/.test(tag));
-    const home = route === "/" || route === "/en";
-    assert.equal(links.length, home ? 0 : 2, `${route} must follow the film-first/text-first preload policy`);
+    const publicRoute = locale.getPublicRoute(route);
+    const home = publicRoute?.key === "home";
+    const russian = publicRoute?.locale === "ru";
+    assert.equal(links.filter(tag => tag.includes("-cyrillic-")).length, russian && !home ? 2 : 0);
+    assert.equal(links.length, home ? 0 : russian ? 4 : 2, `${route} must follow the film-first/text-first preload policy`);
     for (const url of manifest.preloads) {
       if (home) continue;
       const link = links.find(tag => tag.includes(`href="${url}"`));
@@ -89,5 +98,5 @@ const { default: RootLayout } = evaluate(read("app/layout.tsx"), {
   const { default: config } = evaluate(read("next.config.ts"), {});
   const fontHeaders = (await config.headers()).find(entry => entry.source === "/fonts/:path*");
   assert.ok(fontHeaders?.headers.some(header => header.key === "Cache-Control" && header.value === "public, max-age=31536000, immutable"));
-  console.log(JSON.stringify({ byteIdenticalFontFiles: 8, originalFontFaces: 25, preservedLicenses: 2, checkedServerRoutes: routes.length, homeFontPreloads: 0, otherRouteFontPreloads: 2, networkCalls: 0, databaseCalls: 0 }));
+  console.log(JSON.stringify({ byteIdenticalFontFiles: 8, originalFontFaces: 25, preservedLicenses: 2, checkedServerRoutes: routes.length, homeFontPreloads: 0, otherRouteFontPreloads: 2, russianTextPageFontPreloads: 4, networkCalls: 0, databaseCalls: 0 }));
 })().catch(error => { console.error(error); process.exitCode = 1; });

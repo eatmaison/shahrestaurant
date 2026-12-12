@@ -18,7 +18,9 @@ export const PRIVACY_PREFERENCES_EVENT = "shah:privacy-preferences";
 export const OBSERVATION_RETENTION_DAYS = 30;
 export const ANALYTICS_MAX_AGE = 60 * 60 * 24 * 180;
 
-const paths = new Set(["/", "/en", "/menukaart", "/en/menu", "/reserveren", "/en/reservations",
+// Allow public destinations only. Never accept query strings, payment returns or account URLs.
+const paths = new Set(["/", "/en", "/ru", "/menukaart", "/en/menu", "/ru/menu", "/reserveren", "/en/reservations", "/ru/reservations",
+  "/kerstdiner-amsterdam", "/en/christmas-dinner-amsterdam", "/ru/christmas-dinner-amsterdam",
   ...["/events", "/events/about", "/events/birthdays", "/events/celebrations", "/events/company-catering", "/events/company-lunches", "/events/gallery"].flatMap(path => [path, "/en" + path])]);
 export function observedPublicPath(value: unknown): string | undefined {
   return typeof value === "string" && paths.has(value) ? value : undefined;

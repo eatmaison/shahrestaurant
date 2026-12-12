@@ -2,7 +2,9 @@
 
 import { RestaurantPhoto } from "./components/RestaurantPhoto";
 import { categoryLabel } from "./lib/categoryLabels";
-import { pick3 } from "./lib/locale";
+import { pick3, PUBLIC_PATHS } from "./lib/locale";
+import { upcomingChristmasDates } from "./lib/christmas";
+import { ChristmasDates } from "./components/ChristmasDates";
 import Link from "./components/LocaleLink";
 import { BrandLogo } from "./components/BrandLogo";
 import { HeroFilm } from "./components/HeroFilm";
@@ -24,7 +26,7 @@ import { ArrivalInfo } from "./components/ArrivalInfo";
 import { useRestaurantClock } from "./lib/useRestaurantClock";
 const HomeDialog = dynamic(() => import("./components/HomeDialog").then(module => module.HomeDialog), { ssr: false });
 const RichDescription = dynamic(() => import("./components/RichDescription"), { ssr: false });
-import { useRichMedia } from "./components/HomeDepth";
+import { useHomeTilt, useRichMedia } from "./components/HomeDepth";
 import { useHomeChoreography } from "./components/HomeChoreography";
 import { usePinnedGallery } from "./components/usePinnedGallery";
 import { useHorizontalScroll } from "./components/useHorizontalScroll";
@@ -41,10 +43,12 @@ function DishPhoto({ product, large = false }: { product: Product; large?: boole
     : <FaUtensils aria-hidden="true" />}</span>;
 }
 
-export default function HomeExperience({ copy, festive = false, christmasEvening = null }: { copy: HomeCopy; festive?: boolean; christmasEvening?: string | null }) {
+export default function HomeExperience({ copy, festive, initialTime }: { copy: HomeCopy; festive: boolean; initialTime: string }) {
   const { t, lang } = useLang();
   const { products, reviews, hydrated } = useStore();
   const nowLocal = useRestaurantClock();
+  const evenings = festive ? upcomingChristmasDates(nowLocal || initialTime) : [];
+  const christmas = FESTIVE_COPY[lang];
   const diningOpen = nowLocal ? new Date(nowLocal.slice(0, 10) + "T12:00:00Z").getUTCDay() !== 1 && nowLocal.slice(11) >= "15:00" && nowLocal.slice(11) < "22:00" : null;
   const eveningPhotoSizes = "(min-width: 1296px) 379px, (min-width: 1051px) calc(33.333vw - 53.333px), (min-width: 701px) calc(33.333vw - 42.667px), calc(100vw - 44px)";
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,7 @@ export default function HomeExperience({ copy, festive = false, christmasEvening
   const ingredients = selectedProduct && ((lang === "nl" && selectedProduct.ingredientsNl?.length ? selectedProduct.ingredientsNl : selectedProduct.ingredients) || []);
   const allergens = selectedProduct && ((lang === "nl" && selectedProduct.allergensNl?.length ? selectedProduct.allergensNl : selectedProduct.allergens) || []);
 
+  useHomeTilt(rootRef, richMedia);
   useHomeChoreography(rootRef, heroScrollRef, richMedia, setActiveSection);
   usePinnedGallery(rootRef, richMedia);
 
@@ -107,6 +112,11 @@ export default function HomeExperience({ copy, festive = false, christmasEvening
           <HeroPoster lang={lang} alt={pick3(lang, "SHAH Restaurant - gevel en entree", "SHAH Restaurant - façade and entrance", "SHAH Restaurant: фасад и вход")} className={styles.heroImage} />
           <HeroFilm trackRef={heroScrollRef} lang={lang} />
         </div>
+        <div className={styles.filmActions} data-film-actions>
+          <a href="#intro" aria-label={copy.explore}><FaArrowDown aria-hidden="true" /></a>
+          {evenings.length > 0 && <Link prefetch={false} href={PUBLIC_PATHS.christmas.nl}>{christmas.short}</Link>}
+          <Link prefetch={false} href="/reservations">{copy.reserve}</Link>
+        </div>
       </section>
 
       </div>
@@ -128,11 +138,21 @@ export default function HomeExperience({ copy, festive = false, christmasEvening
 
       {festive && <section id="kerst" data-scene="christmas" className={`${styles.section} ${styles.christmas}`} aria-labelledby="christmas-title">
         <div className={styles.christmasHeading} data-reveal="visible">
-          <div><p className={styles.eyebrow}>{FESTIVE_COPY[lang].eyebrow}</p><h2 id="christmas-title">{FESTIVE_COPY[lang].title}</h2></div>
-          <div><p className={styles.sectionDescription}>{FESTIVE_COPY[lang].text}{christmasEvening && <> {FESTIVE_COPY[lang].offer}</>}</p><div className={styles.actions}><Link href={christmasEvening ? `/reservations?kerst=${christmasEvening}` : "/reservations"} className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{christmasEvening ? FESTIVE_COPY[lang].cta : copy.reserve}</Link></div></div>
+          <div>
+            <p className={styles.eyebrow}>{christmas.eyebrow}</p>
+            <h2 id="christmas-title">{evenings.length ? christmas.title : christmas.eyebrow}</h2>
+            <p className={styles.christmasIntro}>{christmas.text}</p>
+          </div>
+          {evenings.length ? (
+            <div>
+              <p className={styles.sectionDescription}>{christmas.offer(evenings.length === 2)}</p>
+              <ChristmasDates lang={lang} dates={evenings} />
+              <Link href={PUBLIC_PATHS.christmas.nl} className={styles.festiveDetails}>{christmas.details} <FaArrowRight aria-hidden="true" /></Link>
+            </div>
+          ) : <div className={styles.actions}><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link></div>}
         </div>
         {/* Decorated restaurant, December 2026. Wide 3:1 frames; phones get a 3:2 crop around the tree. */}
-        <div className={styles.christmasGrid}>{FESTIVE_PHOTOS.map((photo, index) => <figure key={photo.name} className={styles.christmasPhoto} data-reveal="visible" data-reveal-delay={index * 90}><picture>
+        <div className={styles.christmasGrid}>{FESTIVE_PHOTOS.map((photo, index) => <figure key={photo.name} className={styles.christmasPhoto} data-tilt data-reveal="visible" data-reveal-delay={index * 90}><picture>
           <source media="(max-width: 700px)" type="image/avif" srcSet={photo.tall("avif")} sizes="calc(100vw - 44px)" />
           <source media="(max-width: 700px)" type="image/webp" srcSet={photo.tall("webp")} sizes="calc(100vw - 44px)" />
           <source type="image/avif" srcSet={photo.wide("avif")} sizes={index === 0 ? "min(100vw - 96px, 1200px)" : "min(50vw - 56px, 592px)"} />

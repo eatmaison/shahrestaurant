@@ -1,9 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { amsterdamDateTime } from "./restaurantClock";
 
+/** Only routes with time-sensitive server content need to seed the clock. */
+export const InitialRestaurantTime = createContext("");
+
 export function useRestaurantClock(): string {
-  const [now, setNow] = useState("");
+  const initialTime = useContext(InitialRestaurantTime);
+  const [now, setNow] = useState(initialTime);
   useEffect(() => {
     let active = true;
     const update = () => { if (active && !document.hidden) setNow(amsterdamDateTime()); };

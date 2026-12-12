@@ -1,4 +1,4 @@
-import { CHRISTMAS_DATES } from "./christmas";
+import { CHRISTMAS_PRICE_CENTS } from "./christmas";
 import { amsterdamDateTime } from "./restaurantClock";
 
 /**
@@ -12,11 +12,7 @@ export function isFestiveSeason(today = amsterdamDateTime().slice(0, 10)): boole
   return today >= FESTIVE_SEASON.from && today <= FESTIVE_SEASON.until;
 }
 
-/** The next Christmas evening that can still be booked, or null once both have passed. */
-export function nextChristmasEvening(today = amsterdamDateTime().slice(0, 10)): string | null {
-  return CHRISTMAS_DATES.find(day => day >= today) ?? null;
-}
-
+const price = CHRISTMAS_PRICE_CENTS / 100;
 const PHOTO_DIR = "/brand/christmas-2026-v1/";
 /** Restaurant in Christmas decoration, December 2026. Wide 3:1 originals plus a 3:2 phone crop around the tree. */
 export const FESTIVE_PHOTOS = [
@@ -32,21 +28,24 @@ export const FESTIVE_PHOTOS = [
 
 export const FESTIVE_COPY = {
   nl: {
-    eyebrow: "Kerst bij Shah", title: "Zo voelt kerst bij Shah.",
-    text: "Kaarsjes op tafel, warme kruiden in de lucht en de mensen van wie je houdt om je heen.",
-    offer: "Op 24 en 25 december serveren we de Thali Christmas Experience: een feestelijke Thali met bijna 20 gerechten.",
-    cta: "Reserveer je kersttafel",
+    eyebrow: "Kerst bij Shah", title: "Kerstdiner in Amsterdam-Noord",
+    text: "Lichtjes tussen de tafels, de geur van warme kruiden en alle ruimte om samen te zijn.",
+    offer: (both: boolean) => `Op ${both ? "24 en " : ""}25 december 2026 serveren we de Thali Christmas Experience met bijna 20 Indiase gerechten voor €${price} per persoon.`,
+    details: "Wat is inbegrepen?", short: "Kerstdiner", choose: "Reserveer uw kersttafel",
+    dates: ["Kerstavond", "Eerste kerstdag"], month: "december",
   },
   en: {
-    eyebrow: "Christmas at Shah", title: "This is Christmas at Shah.",
-    text: "Candlelight on the table, warm spices in the air and your loved ones around you.",
-    offer: "On 24 and 25 December we serve the Thali Christmas Experience: a festive Thali with almost 20 dishes.",
-    cta: "Book your Christmas table",
+    eyebrow: "Christmas at Shah", title: "Christmas dinner in Amsterdam-Noord",
+    text: "Twinkling lights, the scent of warm spices and plenty of room to gather around the table.",
+    offer: (both: boolean) => `On ${both ? "24 and " : ""}25 December 2026, our Thali Christmas Experience brings nearly 20 Indian dishes to your table for €${price} per person.`,
+    details: "What’s included?", short: "Christmas dinner", choose: "Book your Christmas table",
+    dates: ["Christmas Eve", "Christmas Day"], month: "December",
   },
   ru: {
-    eyebrow: "Рождество в Shah", title: "Таким бывает Рождество в Shah.",
-    text: "Свечи на столе, аромат тёплых специй и рядом те, кого вы любите.",
-    offer: "24 и 25 декабря мы подаём Thali Christmas Experience: праздничный тали почти из 20 блюд.",
-    cta: "Забронировать рождественский стол",
+    eyebrow: "Рождество в Shah", title: "Рождественский ужин в Амстердам-Норд",
+    text: "Огоньки гирлянд, аромат пряностей и просторный зал, где можно собраться всей семьёй.",
+    offer: (both: boolean) => `${both ? "24 и " : ""}25 декабря 2026 года мы подаём праздничный индийский тали. Почти 20 блюд за ${price} € с человека.`,
+    details: "Что входит в стоимость?", short: "Рождество", choose: "Выберите дату ужина",
+    dates: ["Сочельник", "Рождество"], month: "декабря",
   },
 } as const;

@@ -33,7 +33,7 @@ import {
 import { createMolliePayment, getMolliePayment, mollieEnabled } from "./mollie";
 import { amsterdamNow, isOpenAt, isScheduleSlotOpen, restaurantStatus as getRestaurantStatus, timeToMinutes, type RestaurantOpenOverride, type RestaurantStatus } from "./openingHours";
 import { CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_PRICE_CENTS, isChristmasDate } from "./christmas";
-import { CHRISTMAS_TAKEN_SQL, christmasSeats, ensureChristmas } from "./christmasSeats";
+import { ensureChristmas, insertChristmasSeats } from "./christmasSeats";
 import { companyInvoiceEmail, emailEnabled, paidOrderEmail, passwordResetEmail, reservationEmail, sendMail, verificationEmail } from "./email";
 import { signToken, verifyToken } from "./tokens";
 import { deleteStoredImage, storeImage } from "./spaces";
@@ -53,7 +53,6 @@ import type {
   AccountType,
   BrandConfig,
   GalleryImage,
-  Lang,
   Order,
   RecentVisitor,
   OrderItem,
@@ -338,7 +337,6 @@ export async function loadRestaurantStatus(): Promise<RestaurantStatus> {
 export async function setRestaurantOpenOverride(override: RestaurantOpenOverride): Promise<RestaurantStatus> {
   await requireAdmin();
   const { localDate } = amsterdamNow();
-  const status = getRestaurantStatus(override, localDate);
   const mode = override;
   await sql.query(
     `INSERT INTO restaurant_open_overrides (site, mode, local_date, updated_at)
@@ -1377,8 +1375,6 @@ export async function createReservation(data: {
   if (christmas) {
     if (data.occasion !== CHRISTMAS_LATER_OCCASION || guests > CHRISTMAS_MAX_GUESTS) return { ok: false, error: "prepaymentRequired" };
     await ensureChristmas();
-    const [row] = await sql.query(`SELECT (${CHRISTMAS_TAKEN_SQL})::integer AS taken`, [SITE_ID, data.date]) as { taken: number }[];
-    if ((row?.taken ?? 0) + guests > christmasSeats()) return { ok: false, error: "soldOut" };
   }
   const email = (data.email ?? currentUser?.email ?? "").trim().toLowerCase();
 
@@ -1396,7 +1392,10 @@ export async function createReservation(data: {
     currentUser?.id ?? null, guestName, email, phone, data.date, data.time, guests,
     data.occasion?.trim() ?? "", data.note?.trim() || null, SITE_ID,
   ], visitorSessionId);
-  const rows = (await sql.query(insert.text, insert.params)) as any[];
+  const rows = christmas
+    ? await insertChristmasSeats(data.date, guests, insert)
+    : await sql.query(insert.text, insert.params);
+  if (christmas && !rows.length) return { ok: false, error: "soldOut" };
 
   const reservation = rowToReservation(rows[0]);
 

@@ -147,6 +147,8 @@ export function HeroFilm({ trackRef, lang }: { trackRef: RefObject<HTMLDivElemen
       const intro = content();
       if (!intro) return consume("content-unavailable");
       const focused = document.activeElement;
+      // Do not move a keyboard or touch target out from under a guest choosing a table.
+      if (focused instanceof Element && focused.closest("[data-film-actions]")) return;
       // Focused page controls, links and forms keep the visitor's chosen location.
       if (focused instanceof HTMLElement && focused !== document.body && !track.contains(focused)) return consume("content-interaction");
       handingOff = true;

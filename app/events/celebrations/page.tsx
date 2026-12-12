@@ -1,7 +1,6 @@
 "use client";
 
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
-import Link from "../../components/LocaleLink";
 import { FaArrowRight, FaChampagneGlasses, FaCheck, FaGem, FaHandshake, FaHeart, FaMusic, FaRing, FaStar } from "../../components/icons/fa6";
 import { useLang } from "../../providers";
 import { localePath } from "../../lib/locale";
@@ -18,11 +17,11 @@ export default function CelebrationsPage() {
     serviceType: nl ? "Bruiloftscatering en vieringen" : "Wedding and celebration catering",
     provider: { "@id": `${SITE_URL}/#restaurant` },
     areaServed: { "@type": "City", name: "Amsterdam" },
-    audience: { "@type": "PeopleAudience", audienceType: "Wedding parties and celebrations up to 100 guests" },
+    audience: { "@type": "PeopleAudience", audienceType: nl ? "Bruiloften en vieringen tot 100 gasten in het restaurant" : "Weddings and celebrations for up to 100 guests at the restaurant" },
     url: `https://shahrestaurant.nl${localePath("/events/celebrations", lang)}`,
     description: nl
-      ? "Bruiloftsrecepties, gala-avonden, jubilea en verlovingsdiners bij Shah Restaurant Amsterdam."
-      : "Wedding receptions, gala evenings, anniversaries and engagement dinners at Shah Restaurant Amsterdam.",
+      ? "Vier uw bruiloft bij Shah Restaurant in Amsterdam-Noord met een Indiaas diner voor maximaal 100 gasten. Bespreek ook de catering op uw eigen locatie."
+      : "Plan your wedding reception or engagement dinner for up to 100 guests at Shah Restaurant in Amsterdam-Noord. Ask about Indian catering at your own venue.",
   };
 
   const services = [
@@ -37,8 +36,8 @@ export default function CelebrationsPage() {
       Icon: FaHeart,
       title: nl ? "Verlovingsdiners" : "Engagement dinners",
       text: nl
-        ? "Intieme verlovingsdiners voor 20 tot 200 gasten - kaarslicht, gepersonaliseerd menu en de perfecte plek voor de belangrijkste 'ja' van uw leven."
-        : "Intimate engagement dinners for 20 to 200 guests - candlelight, custom menu and the perfect setting for the most important 'yes' of your life."
+        ? "Vier uw verloving bij kaarslicht met een Indiaas menu op maat voor 20 tot 100 gasten in onze zaal."
+        : "Celebrate your engagement by candlelight with a personalised Indian menu for 20 to 100 guests in our dining room."
     },
     {
       Icon: FaChampagneGlasses,
@@ -145,8 +144,8 @@ export default function CelebrationsPage() {
           </h1>
           <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
             {nl
-              ? "Bruiloftsrecepties, verlovingsdiners, gala-avonden en jubilea - elegant, plechtig en persoonlijk. Voor 60 tot 200 gasten in Amsterdam-Noord of op uw locatie."
-              : "Wedding receptions, engagement dinners, gala evenings and anniversaries - elegant, poised and personal. For 60 to 200 guests in Amsterdam-Noord or at your venue."}
+              ? "Vier uw bruiloftsreceptie met 60 tot 100 gasten in onze ruime zaal in Amsterdam-Noord. Verwacht u tot 200 gasten? Vraag ons naar de mogelijkheden voor catering op uw eigen locatie."
+              : "Host your wedding reception for 60 to 100 guests in our spacious dining room in Amsterdam-Noord. Expecting up to 200 guests? Ask us about catering at your own venue."}
           </p>
         </div>
       </section>
@@ -164,12 +163,12 @@ export default function CelebrationsPage() {
               </span>
               <h2 className="font-display mt-5 text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
               <p className="mt-2 flex-1 text-sm leading-7 text-slate-600 dark:text-slate-400">{text}</p>
-              <Link
-                href="/reserveren"
+              <a
+                href="#event-contact"
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500"
               >
-                {nl ? "Reserveer nu" : "Book now"} <FaArrowRight className="text-[0.6rem]" />
-              </Link>
+                {nl ? "Bespreek uw plannen" : "Discuss your plans"} <FaArrowRight className="text-[0.6rem]" />
+              </a>
             </article>
           ))}
         </div>

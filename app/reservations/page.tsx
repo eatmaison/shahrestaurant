@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "../components/LocaleLink";
-import { pick3 } from "../lib/locale";
+import { pick3, PUBLIC_PATHS } from "../lib/locale";
 import { RestaurantPhoto } from "../components/RestaurantPhoto";
 import { ArrivalInfo } from "../components/ArrivalInfo";
 import { LocationMap } from "../components/LocationMap";
 import dynamic from "next/dynamic";
+import { amsterdamDateTime } from "../lib/restaurantClock";
 import { useRestaurantClock } from "../lib/useRestaurantClock";
 import { downloadReservationCalendar } from "../lib/reservationCalendar";
 const HomeDialog = dynamic(() => import("../components/HomeDialog").then(module => module.HomeDialog), { ssr: false });
@@ -34,7 +35,7 @@ import { isPersonalReservation } from "../lib/reservationOwnership";
 import { OPEN_FROM_MIN, OPEN_UNTIL_MIN } from "../lib/openingHours";
 import styles from "./reservations.module.css";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
-import { CHRISTMAS_DATES, CHRISTMAS_DRINK, CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PHOTO, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate } from "../lib/christmas";
+import { CHRISTMAS_DATES, CHRISTMAS_DRINK, CHRISTMAS_LATER_OCCASION, CHRISTMAS_MAX_GUESTS, CHRISTMAS_OCCASION, CHRISTMAS_PHOTO, CHRISTMAS_PRICE_CENTS, CHRISTMAS_TITLE, christmasEuro, isChristmasDate, upcomingChristmasDates } from "../lib/christmas";
 import "../cinematic.css";
 
 /** Selectable arrival times: every 30 min within opening hours (last seating 30 min before close). */
@@ -76,35 +77,83 @@ export default function ReservationsPage() {
   const reviewLock = useRef(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [actionError, setActionError] = useState("");
-  // Christmas (24 + 25 December): a fixed prepaid menu. The table is booked only after online payment.
+  // Pay online with a cocktail, or book the thali and pay at the restaurant.
+  const christmasDates = upcomingChristmasDates(nowLocal);
+  const christmasUpcoming = christmasDates.length > 0;
   const christmasSelected = isChristmasDate(date);
-  const christmasUpcoming = !nowLocal || nowLocal.slice(0, 10) <= CHRISTMAS_DATES[CHRISTMAS_DATES.length - 1];
+  const [expiredLink, setExpiredLink] = useState(false);
+  const dateInput = useRef<HTMLInputElement>(null);
   const christmasLabel = pick3(lang, "Kerst", "Christmas", "Рождество");
-  const christmasTotal = christmasSelected && Number.isInteger(guests) && guests > 0 ? guests * CHRISTMAS_PRICE_CENTS : 0;
   const [christmasSeats, setChristmasSeats] = useState<Record<string, number> | null>(null);
   /** "pay": pay online now, Thali + Christmas Cocktail, confirmed at once. "later": pay in the restaurant, Thali only. */
   const [christmasPlan, setChristmasPlan] = useState<"pay" | "later">("pay");
-  const chooseChristmas = (day: string) => { setDate(day); setTime(""); setOccasion(""); };
-  // Campaign links open this page with ?kerst=2026-12-24 (or 25): preselect that evening.
+  function chooseDate(day: string) {
+    if (day === date && !expiredLink) return;
+    setDate(day);
+    setTime("");
+    setError(null);
+    setExpiredLink(false);
+    if (isChristmasDate(day)) setOccasion("");
+
+    // Keep an email link in sync when switching languages or refreshing the page.
+    const url = new URL(window.location.href);
+    if (isChristmasDate(day)) url.searchParams.set("kerst", day);
+    else if (url.searchParams.has("kerst")) url.searchParams.delete("kerst");
+    else return;
+    window.history.replaceState(null, "", url);
+  }
+
   useEffect(() => {
     const day = new URLSearchParams(window.location.search).get("kerst") ?? "";
-    if (isChristmasDate(day)) queueMicrotask(() => setDate(day));
+    if (!isChristmasDate(day)) return;
+    // Never silently move a guest from an expired campaign link to the other evening.
+    queueMicrotask(() => {
+      if (upcomingChristmasDates(amsterdamDateTime()).includes(day)) setDate(day);
+      else setExpiredLink(true);
+    });
   }, []);
+
+  const checkSeats = !!nowLocal && christmasUpcoming && !done;
+  const [inventoryRevision, setInventoryRevision] = useState(0);
   useEffect(() => {
-    if (!christmasUpcoming) return;
-    let active = true;
-    fetch("/api/christmas/checkout", { cache: "no-store" }).then(res => res.ok ? res.json() : null)
-      .then((data: { available?: Record<string, number> } | null) => { if (active && data?.available) setChristmasSeats(data.available); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [christmasUpcoming]);
-  const christmasSoldOut = christmasSelected && christmasSeats !== null && (christmasSeats[date] ?? 0) <= 0;
+    if (!checkSeats) return;
+    let controller: AbortController | undefined;
+    function updateSeats() {
+      if (document.hidden) return;
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      fetch("/api/christmas/checkout", { cache: "no-store", signal })
+        .then(res => res.ok ? res.json() : null)
+        .then((data: { available?: Record<string, number> } | null) => {
+          if (!signal.aborted) setChristmasSeats(data?.available ?? null);
+        })
+        .catch(() => { if (!signal.aborted) setChristmasSeats(null); });
+    }
+    updateSeats();
+    document.addEventListener("visibilitychange", updateSeats);
+    return () => {
+      controller?.abort();
+      document.removeEventListener("visibilitychange", updateSeats);
+    };
+  }, [checkSeats, inventoryRevision]);
+
+  const placesLeft = christmasSelected ? christmasSeats?.[date] : undefined;
+  const christmasSoldOut = placesLeft !== undefined && placesLeft <= 0;
+  const partyTooLarge = placesLeft !== undefined && guests > placesLeft;
+  const validChristmasGuests = Number.isInteger(guests) && guests > 0 && guests <= CHRISTMAS_MAX_GUESTS && !partyTooLarge;
+  const christmasTotal = christmasSelected && validChristmasGuests ? guests * CHRISTMAS_PRICE_CENTS : 0;
+  const insufficientSeats = pick3(lang,
+    "Te weinig plaatsen voor dit gezelschap. Kies een andere datum of bel ons.",
+    "There aren’t enough seats for your group. Choose another date or call us.",
+    "Для вашей компании не хватает мест. Выберите другую дату или позвоните нам.");
+  const isPastDate = !!date && date < nowLocal.slice(0, 10);
   const isClosedDay = date !== "" && new Date(`${date}T00:00:00Z`).getUTCDay() === 1;
   const availableSlots = useMemo(() => {
-    if (isClosedDay) return [];
+    if (isClosedDay || isPastDate || christmasSoldOut) return [];
     if (!nowLocal || date !== nowLocal.slice(0, 10)) return TIME_SLOTS;
     return TIME_SLOTS.filter(slot => slot > nowLocal.slice(11, 16));
-  }, [date, isClosedDay, nowLocal]);
+  }, [date, isClosedDay, isPastDate, christmasSoldOut, nowLocal]);
 
   // Per-reservation review state (only one open at a time).
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -176,7 +225,6 @@ export default function ReservationsPage() {
   useEffect(() => { formStartedAt.current = performance.now(); }, []);
   /** Christmas: reserve the places for 30 minutes and send the guest to Mollie. */
   const startChristmasCheckout = async () => {
-    if (!Number.isInteger(guests) || guests < 1 || guests > CHRISTMAS_MAX_GUESTS) { setError(pick3(lang, `Online kun je voor 1 tot ${CHRISTMAS_MAX_GUESTS} gasten boeken. Bel ons voor een grotere groep.`, `Online booking is for 1 to ${CHRISTMAS_MAX_GUESTS} guests. Call us for a larger group.`, `Онлайн можно забронировать на 1–${CHRISTMAS_MAX_GUESTS} гостей. Для большей группы позвоните нам.`)); return; }
     reservationBusy.current = true;
     setSubmitting(true);
     try {
@@ -187,11 +235,12 @@ export default function ReservationsPage() {
       const data = await res.json().catch(() => null) as { checkoutUrl?: string; error?: string } | null;
       if (res.ok && data?.checkoutUrl) { window.location.assign(data.checkoutUrl); return; }
       const messages: Record<string, string> = {
-        soldOut: pick3(lang, "Er zijn niet genoeg plaatsen meer op deze avond. Kies de andere kerstavond of minder gasten, of bel ons.", "There are not enough places left that evening. Choose the other Christmas evening or fewer guests, or call us.", "На этот вечер недостаточно мест. Выберите другой вечер или меньше гостей, или позвоните нам."),
+        soldOut: insufficientSeats,
         invalidInput: pick3(lang, "Controleer je naam, e-mail en telefoonnummer.", "Please check your name, email and phone number.", "Проверьте имя, e-mail и телефон."),
         invalidSlot: t.reservations.errorInvalidSlot, pastDate: t.reservations.errorPastDate,
         paymentUnavailable: pick3(lang, "Online betalen lukt nu even niet. Probeer het later opnieuw of bel ons.", "Online payment is not available right now. Please try again later or call us.", "Онлайн-оплата сейчас недоступна. Попробуйте позже или позвоните нам."),
       };
+      if (data?.error === "soldOut") setInventoryRevision(value => value + 1);
       setError(messages[data?.error ?? ""] ?? t.reservations.errorGeneric);
     } catch { setError(t.reservations.errorGeneric); }
     finally { reservationBusy.current = false; setSubmitting(false); }
@@ -203,8 +252,9 @@ export default function ReservationsPage() {
     setError(null);
     if (!name.trim() || !phone.trim() || !email.trim() || !date || !time) { setError(t.reservations.errorFillFields); return; }
     if (isClosedDay || !availableSlots.includes(time)) { setError(t.reservations.errorInvalidSlot); return; }
-    if (christmasSelected && christmasPlan === "pay") { await startChristmasCheckout(); return; }
     if (christmasSelected && (!Number.isInteger(guests) || guests < 1 || guests > CHRISTMAS_MAX_GUESTS)) { setError(pick3(lang, `Online kun je voor 1 tot ${CHRISTMAS_MAX_GUESTS} gasten boeken. Bel ons voor een grotere groep.`, `Online booking is for 1 to ${CHRISTMAS_MAX_GUESTS} guests. Call us for a larger group.`, `Онлайн можно забронировать на 1–${CHRISTMAS_MAX_GUESTS} гостей. Для большей группы позвоните нам.`)); return; }
+    if (partyTooLarge) { setError(insufficientSeats); return; }
+    if (christmasSelected && christmasPlan === "pay") { await startChristmasCheckout(); return; }
     if (!Number.isInteger(guests) || guests < 1 || guests > 40) { setError(pick3(lang, "Kies 1 tot 40 gasten. Bel ons voor een grotere groep.", "Choose 1 to 40 guests. Call us for a larger group.", "Выберите от 1 до 40 гостей. Для большей группы позвоните нам.")); return; }
     reservationBusy.current = true;
     setSubmitting(true);
@@ -212,8 +262,9 @@ export default function ReservationsPage() {
       const result = await createReservation({ guestName: name, email: email.trim(), phone, date, time, guests, occasion: christmasSelected ? CHRISTMAS_LATER_OCCASION : occasion || undefined, note: note.trim() || undefined, lang, trap: trapRef.current?.value || undefined, elapsedMs: Math.round(performance.now() - formStartedAt.current) });
       if (result.ok && result.reservation) { setDone(result.reservation); setNote(""); return; }
       const messages: Record<string, string> = { fillFields: t.reservations.errorFillFields, invalidSlot: t.reservations.errorInvalidSlot, pastDate: t.reservations.errorPastDate,
-        soldOut: pick3(lang, "Er zijn niet genoeg plaatsen meer op deze avond. Kies de andere kerstavond of minder gasten, of bel ons.", "There are not enough places left that evening. Choose the other Christmas evening or fewer guests, or call us.", "На этот вечер недостаточно мест. Выберите другой вечер или меньше гостей, или позвоните нам."),
+        soldOut: insufficientSeats,
         prepaymentRequired: pick3(lang, "Kies hierboven hoe je wilt reserveren voor kerst.", "Choose above how you want to book for Christmas.", "Выберите выше способ бронирования на Рождество.") };
+      if (result.error === "soldOut") setInventoryRevision(value => value + 1);
       setError(messages[result.error ?? ""] ?? t.reservations.errorGeneric);
     } catch { setError(t.reservations.errorGeneric); }
     finally { reservationBusy.current = false; setSubmitting(false); }
@@ -248,7 +299,11 @@ export default function ReservationsPage() {
           <h1 className="font-display mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="ember-text">{t.reservations.title}</span><span className="sr-only"> — {pick3(lang, "Amsterdam-Noord", "Amsterdam-Noord", "Амстердам-Норд")}</span>
           </h1>
-          <p className="mt-4 text-base leading-8">{t.reservations.subtitle}</p>
+          <p className="mt-4 text-base leading-8">{christmasSelected && availableSlots.length > 0
+            ? pick3(lang, "Betaal uw kerstdiner online met een cocktail inbegrepen, of betaal in het restaurant zonder drankjes.",
+              "Pay online for Christmas dinner with a cocktail included, or pay at the restaurant with drinks charged separately.",
+              "При оплате онлайн в стоимость рождественского ужина входит коктейль. При оплате в ресторане напитки оплачиваются отдельно.")
+            : t.reservations.subtitle}</p>
           <p className="reservation-hero-hours"><FaClock aria-hidden="true" /> {t.reservations.hoursNote}</p>
         </div>
         {/* A real, framed photograph beside the text on wider screens; phones go straight to the form. */}
@@ -276,7 +331,7 @@ export default function ReservationsPage() {
                     <p className="lux-overline text-[0.6rem] text-emerald-600 dark:text-emerald-400">RSV-{done.reservationNumber}</p>
                     <span className="ornament-gem" aria-hidden />
                   </div>
-                  {done.occasion === CHRISTMAS_OCCASION && <p className="mt-2 inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-white">{christmasLabel}</p>}
+                  {(done.occasion === CHRISTMAS_OCCASION || done.occasion === CHRISTMAS_LATER_OCCASION) && <p className="mt-2 inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-white">{occasionLabels[done.occasion]}</p>}
                   <p className="font-display mt-2 text-lg font-bold text-slate-900 dark:text-white">{fmtDate(done.date)}</p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                     {done.time} · {done.guests} {t.reservations.guestsSuffix}
@@ -293,7 +348,7 @@ export default function ReservationsPage() {
                 )}
                 <button type="button" onClick={() => downloadReservationCalendar(done)} className="mt-5 min-h-11 rounded-full border px-5 py-3 text-sm font-semibold">{pick3(lang, "Toevoegen aan agenda", "Add to calendar", "Добавить в календарь")}</button>
                 <button
-                  onClick={() => setDone(null)}
+                  onClick={() => { chooseDate(""); setDone(null); }}
                   className="btn-ember btn-shine mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white"
                 >
                   {t.reservations.makeAnother}
@@ -307,32 +362,60 @@ export default function ReservationsPage() {
                   <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{t.reservations.formTitle}</h2>
                 </div>
 
+                {expiredLink && <p role="status" className="mt-4 text-sm font-semibold">
+                  {pick3(lang, "Voor deze avond kunt u niet meer reserveren. Kies een andere datum.", "Bookings for that evening have closed. Please choose another date.", "На этот рождественский ужин запись закрыта. Выберите другую дату.")}
+                </p>}
                 {christmasUpcoming && (
                   <div data-christmas className={`mt-6 overflow-hidden rounded-2xl border ${christmasSelected ? "border-amber-500 bg-amber-400/15" : "border-amber-400/50 bg-amber-400/5"}`}>
                     {/* Thali photo: set CHRISTMAS_PHOTO in app/lib/christmas.ts once the picture is ready. */}
                     {CHRISTMAS_PHOTO && <figure className="relative aspect-[16/9] w-full"><RestaurantPhoto src={CHRISTMAS_PHOTO} alt={CHRISTMAS_TITLE} fill sizes="(max-width: 1023px) 100vw, 50vw" /></figure>}
                     <div className="p-4 sm:p-5">
                       <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                        <FaGift aria-hidden="true" /> {pick3(lang, "Kerst · 24 en 25 december", "Christmas · 24 and 25 December", "Рождество · 24 и 25 декабря")}
+                        <FaGift aria-hidden="true" /> {christmasLabel} {CHRISTMAS_DATES[0].slice(0, 4)}
                       </p>
-                      <p className="font-display mt-2 text-lg font-semibold text-slate-900 dark:text-white">{CHRISTMAS_TITLE}</p>
+                      <h3 className="font-display mt-2 text-lg font-semibold text-slate-900 dark:text-white">{CHRISTMAS_TITLE}</h3>
                       <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{pick3(lang,
-                        "Een indrukwekkende culinaire beleving met bijna 20 gerechten: een feestelijke Thali vol authentieke Indiase specialiteiten, in een warme kerstsfeer met familie en vrienden.",
-                        "An impressive culinary journey with almost 20 dishes: a festive Thali full of authentic Indian specialities, in a warm Christmas atmosphere with family and friends.",
-                        "Впечатляющее гастрономическое путешествие почти из 20 блюд: праздничный тали с аутентичными индийскими блюдами в тёплой рождественской атмосфере.")}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {CHRISTMAS_DATES.filter(day => !nowLocal || day >= nowLocal.slice(0, 10)).map(day => {
+                        "Geniet van bijna 20 Indiase gerechten in onze ruime, met kerstlichtjes versierde eetzaal.",
+                        "Share a festive evening in our spacious dining room, with almost 20 Indian dishes under the Christmas lights.",
+                        "Попробуйте почти 20 индийских блюд в нашем просторном зале под огнями рождественских гирлянд.")}</p>
+                      <p className="mt-2 text-sm font-semibold">
+                        {christmasEuro(CHRISTMAS_PRICE_CENTS)} {pick3(lang, "per persoon", "per person", "с человека")}
+                      </p>
+                      <Link prefetch={false} href={PUBLIC_PATHS.christmas.nl} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+                        {pick3(lang, "Bekijk de zaal en het kerstarrangement", "See the room and Christmas offer", "Посмотреть зал и условия ужина")}
+                      </Link>
+                      <div className={styles.evenings} role="group" aria-label={pick3(lang, "Kies uw kerstdiner", "Choose your Christmas dinner", "Выберите дату ужина")}>
+                        {christmasDates.map(day => {
                           const left = christmasSeats?.[day];
                           const full = left !== undefined && left <= 0;
-                          return <button key={day} type="button" disabled={full} onClick={() => chooseChristmas(day)} aria-pressed={date === day}
-                            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${date === day ? "btn-ember text-white" : "border border-amber-500/60 text-amber-800 dark:text-amber-200"}`}>
-                            <FaCalendarCheck aria-hidden="true" /> {new Date(`${day}T12:00:00Z`).toLocaleDateString(pick3(lang, "nl-NL", "en-GB", "ru-RU"), { timeZone: "Europe/Amsterdam", weekday: "short", day: "numeric", month: "long" })}
-                            {full ? ` · ${pick3(lang, "vol", "full", "мест нет")}` : left !== undefined && left <= 10 ? ` · ${pick3(lang, `nog ${left} plaatsen`, `${left} places left`, `осталось ${left}`)}` : ""}
+                          const occasion = day === CHRISTMAS_DATES[0]
+                            ? pick3(lang, "Kerstavond", "Christmas Eve", "Сочельник")
+                            : pick3(lang, "Eerste kerstdag", "Christmas Day", "Рождество");
+                          return <button key={day} type="button" disabled={full || submitting} onClick={() => chooseDate(day)}
+                            aria-pressed={date === day} className={styles.evening}>
+                            <time dateTime={day}>
+                              {date === day && !full && <FaCheck aria-hidden="true" />}
+                              {new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale, { timeZone: "Europe/Amsterdam", weekday: "short", day: "numeric", month: "short" })}
+                            </time>
+                            <span>{occasion}</span>
+                            {full ? <strong>{pick3(lang, "Volgeboekt", "Fully booked", "Мест нет")}</strong>
+                              : left !== undefined && left <= 10 && <strong>{pick3(lang,
+                                left === 1 ? "Nog 1 plaats" : `Nog ${left} plaatsen`,
+                                left === 1 ? "1 seat left" : `${left} seats left`, `Осталось мест: ${left}`)}</strong>}
                           </button>;
                         })}
                       </div>
-                      {christmasSelected && <fieldset className="mt-5 grid gap-x-3 gap-y-5 sm:grid-cols-2">
-                        <legend className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{pick3(lang, "Hoe wil je reserveren?", "How would you like to book?", "Как вы хотите забронировать?")}</legend>
+                      <button type="button" className={styles.otherDate} disabled={submitting} onClick={() => {
+                        if (christmasSelected || expiredLink) chooseDate("");
+                        requestAnimationFrame(() => {
+                          dateInput.current?.focus({ preventScroll: true });
+                          dateInput.current?.scrollIntoView({ block: "center" });
+                        });
+                      }}>
+                        {pick3(lang, "Een andere datum kiezen", "Choose another date", "Выбрать другую дату")}
+                      </button>
+                      {christmasSelected && availableSlots.length > 0 && <fieldset disabled={submitting} className="mt-3 grid min-w-0 gap-x-3 gap-y-5 sm:grid-cols-2">
+                        <legend className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{pick3(lang, "Hoe wilt u reserveren?", "How would you like to book?", "Как вы хотите забронировать?")}</legend>
                         {([
                           { value: "pay", label: pick3(lang, "Nu online betalen", "Pay online now", "Оплатить онлайн"), menu: `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}`, included: true,
                             badge: pick3(lang, "Incl. cocktail", "Incl. cocktail", "С коктейлем"),
@@ -344,7 +427,7 @@ export default function ReservationsPage() {
                           <label key={value} data-christmas-plan={value} className={`relative flex min-w-0 cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${christmasPlan === value ? "border-amber-500 bg-white shadow-md dark:bg-white/10" : "border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/5"}`}>
                             {/* The badge sits on the card's top edge, so it never pushes the title onto a second line. */}
                             {badge && <span data-christmas-badge className="absolute -top-2.5 right-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-2.5 py-1 text-[0.65rem] font-bold uppercase leading-none tracking-wide text-white shadow-sm"><span aria-hidden="true">🍸</span>{badge}</span>}
-                            <input type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => setChristmasPlan(value)} className="accent-amber-600" />
+                            <input type="radio" name="christmas-plan" value={value} checked={christmasPlan === value} onChange={() => { setChristmasPlan(value); setError(null); }} className="accent-amber-600" />
                             <span className="flex min-w-0 flex-1 flex-col">
                               <strong className="block text-balance text-[0.95rem] leading-snug text-slate-900 dark:text-white">{label}</strong>
                               <span className="mt-1 block leading-snug text-slate-700 dark:text-slate-200">{menu}</span>
@@ -370,11 +453,14 @@ export default function ReservationsPage() {
                       {christmasSelected && <span className="hidden whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[0.65rem] tracking-wide text-white sm:inline-block">{christmasLabel}</span>}
                     </span>
                     <input
+                      ref={dateInput}
+                      disabled={submitting}
                       type="date"
+                      aria-describedby="reservation-availability"
                       required
                       min={nowLocal.slice(0, 10) || undefined}
                       value={date}
-                      onChange={(e) => { setDate(e.target.value); setTime(""); if (isChristmasDate(e.target.value)) setOccasion(""); }}
+                      onChange={e => chooseDate(e.target.value)}
                       className="block w-full min-w-0 max-w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition [-webkit-appearance:none] focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]"
                     />
                   </label>
@@ -404,7 +490,9 @@ export default function ReservationsPage() {
                   </label>
                 </div>
 
-                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">{isClosedDay ? (pick3(lang, "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag.", "We are closed on Mondays. Choose Tuesday through Sunday.", "По понедельникам мы закрыты. Выберите день со вторника по воскресенье.")) : date && !availableSlots.length ? (pick3(lang, "Er zijn vandaag geen aankomsttijden meer. Kies een andere datum.", "There are no arrival times left today. Choose another date.", "На сегодня свободного времени не осталось. Выберите другую дату.")) : (pick3(lang, "Alle tijden zijn lokale tijden in Amsterdam.", "All times are local to Amsterdam.", "Всё время указано по Амстердаму."))}</p>
+                <p id="reservation-availability" role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">{isPastDate ? t.reservations.errorPastDate
+                  : christmasSoldOut ? pick3(lang, "Deze avond is volgeboekt. Kies een andere datum.", "This evening is fully booked. Choose another date.", "Все места на этот вечер заняты. Выберите другую дату.")
+                  : isClosedDay ? (pick3(lang, "Op maandag zijn we gesloten. Kies dinsdag tot en met zondag.", "We are closed on Mondays. Choose Tuesday through Sunday.", "По понедельникам мы закрыты. Выберите день со вторника по воскресенье.")) : date && !availableSlots.length ? (pick3(lang, "Er zijn vandaag geen aankomsttijden meer. Kies een andere datum.", "There are no arrival times left today. Choose another date.", "На сегодня свободного времени не осталось. Выберите другую дату.")) : (pick3(lang, "Alle tijden zijn lokale tijden in Amsterdam.", "All times are local to Amsterdam.", "Всё время указано по Амстердаму."))}</p>
                 {/* Guests */}
                 <div className="mt-4">
                   <span className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -436,7 +524,11 @@ export default function ReservationsPage() {
                       className="h-10 w-20 rounded-full border border-slate-200 bg-white px-4 text-center text-sm font-bold text-slate-900 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     />
                   </div>
-                  <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{t.reservations.largeGroupNote} <a href="tel:+31203412995" className="inline-flex min-h-11 items-center font-semibold underline">+31 20 341 2995</a></p>
+                  {partyTooLarge && !christmasSoldOut && <p className="mt-3 text-sm font-semibold" role="status">{insufficientSeats}</p>}
+                  <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{christmasSelected ? pick3(lang,
+                    `Voor kerst kunt u online reserveren tot en met ${CHRISTMAS_MAX_GUESTS} gasten. Bel ons voor een grotere groep.`,
+                    `Book Christmas dinner online for up to ${CHRISTMAS_MAX_GUESTS} guests. For a larger group, call us.`,
+                    `Онлайн можно забронировать рождественский ужин на ${CHRISTMAS_MAX_GUESTS} гостей или меньше. Для большей группы позвоните нам.`) : t.reservations.largeGroupNote} <a href="tel:+31203412995" className="inline-flex min-h-11 items-center font-semibold underline">+31 20 341 2995</a></p>
                 </div>
 
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -527,7 +619,7 @@ export default function ReservationsPage() {
                 </label>
 
                 <p className="mt-1 text-right text-xs text-slate-500" aria-live="off">{note.length}/500</p>
-                {date && time && availableSlots.includes(time) && <output className="mt-4 block rounded-xl border border-emerald-500/20 p-4 text-sm" aria-live="polite">{fmtDate(date)} · {time} · {guests || "—"} {t.reservations.guestsSuffix}{christmasSelected && <><br /><strong>{christmasPlan === "pay" ? `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}` : CHRISTMAS_TITLE}: {guests || "—"} × {christmasEuro(CHRISTMAS_PRICE_CENTS)} = {christmasEuro(christmasTotal)}</strong><br /><span className="text-xs">{christmasPlan === "pay"
+                {date && time && availableSlots.includes(time) && (!christmasSelected || christmasTotal > 0) && <output className="mt-4 block rounded-xl border border-emerald-500/20 p-4 text-sm" aria-live="polite">{fmtDate(date)} · {time} · {guests || "—"} {t.reservations.guestsSuffix}{christmasSelected && <><br /><strong>{christmasPlan === "pay" ? `${CHRISTMAS_TITLE} + ${CHRISTMAS_DRINK}` : CHRISTMAS_TITLE}: {guests || "—"} × {christmasEuro(CHRISTMAS_PRICE_CENTS)} = {christmasEuro(christmasTotal)}</strong><br /><span className="text-xs">{christmasPlan === "pay"
                   ? pick3(lang, "Je tafel is gereserveerd zodra de online betaling binnen is (iDEAL, kaart e.a. via Mollie).", "Your table is booked as soon as the online payment is in (iDEAL, card and more via Mollie).", "Столик бронируется после онлайн-оплаты (iDEAL, карта и др. через Mollie).")
                   : pick3(lang, "Je betaalt in het restaurant. Drankjes zijn niet inbegrepen.", "You pay in the restaurant. Drinks are not included.", "Оплата в ресторане. Напитки не включены.")}</span></>}</output>}
                 {error && (
@@ -539,11 +631,11 @@ export default function ReservationsPage() {
                 <button
                   type="submit"
                   aria-busy={submitting}
-                  disabled={submitting || isClosedDay || availableSlots.length === 0 || christmasSoldOut}
+                  disabled={submitting || availableSlots.length === 0 || partyTooLarge}
                   className="btn-ember btn-shine mt-6 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FaCalendarCheck />
-                  {submitting ? t.reservations.submitting : christmasSelected && christmasPlan === "pay" ? `${pick3(lang, "Betaal", "Pay", "Оплатить")} ${christmasEuro(christmasTotal)} ${pick3(lang, "en bevestig", "and confirm", "и подтвердить")}` : t.reservations.submit}
+                  {submitting ? t.reservations.submitting : christmasSelected && christmasPlan === "pay" && christmasTotal > 0 && availableSlots.length > 0 ? `${pick3(lang, "Betaal", "Pay", "Оплатить")} ${christmasEuro(christmasTotal)} ${pick3(lang, "en bevestig", "and confirm", "и подтвердить")}` : t.reservations.submit}
                 </button>
               </form>
             )}

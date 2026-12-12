@@ -1,12 +1,17 @@
 /**
- * Christmas 2026: "Thali Christmas Experience + one drink", prepaid online.
+ * Christmas 2026. Prepaid thali includes a cocktail. Pay-at-restaurant excludes drinks.
  * Safe to import in client components (no server-only code here).
  */
 export const CHRISTMAS_DATES = ["2026-12-24", "2026-12-25"] as const;
 export type ChristmasDate = (typeof CHRISTMAS_DATES)[number];
 export const isChristmasDate = (date: string): date is ChristmasDate => (CHRISTMAS_DATES as readonly string[]).includes(date);
 
-/** Price per guest in euro cents. Charged in full before a Christmas table is confirmed. */
+/** Last arrival slot is 21:30. Compare against the Amsterdam clock, including on the day itself. */
+export function upcomingChristmasDates(localDateTime: string) {
+  return CHRISTMAS_DATES.filter(day => day + "T21:30" > localDateTime);
+}
+
+/** Price per guest in euro cents for either payment option. */
 export const CHRISTMAS_PRICE_CENTS = 4500;
 export const CHRISTMAS_TITLE = "Thali Christmas Experience";
 /** Stored in reservations.occasion: paid online, Thali + Christmas Cocktail. */

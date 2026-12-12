@@ -29,7 +29,13 @@ function load(file, imports = {}) {
   return evaluated.exports;
 }
 const locale = load("app/lib/locale.ts");
-const site = load("app/lib/seo.ts", { "./locale": locale });
+const christmas = load("app/lib/christmas.ts");
+let amsterdamNow = "2026-12-12T18:00";
+const clock = { amsterdamDateTime: () => amsterdamNow };
+const site = load("app/lib/seo.ts", { "./locale": locale, "./christmas": christmas, "./restaurantClock": clock });
+const festive = load("app/lib/festive.ts", { "./christmas": christmas, "./restaurantClock": clock });
+const interior = load("app/lib/interiorPhotography.ts");
+const assets = load("app/lib/interiorPhotoAssets.ts");
 const eventSeo = load("app/lib/eventSeo.ts", { "./locale": locale, "./seo": site });
 const shell = load("app/components/EventsShell.tsx", { "../lib/seo": site });
 const cookieNotice = load("app/lib/cookieNotice.ts");
@@ -50,26 +56,40 @@ const galleryPhotos = load("app/lib/eventGalleryPhotos.ts");
 const galleryFallbacks = load("app/lib/eventGalleryJpegFallbacks.ts");
 const editedPhotos = load("app/lib/editedRestaurantPhotos.ts");
 const galleryPhoto = load("app/components/EventGalleryPhoto.tsx", {
+  "../lib/interiorPhotoAssets": assets,
   "../lib/editedRestaurantPhotos": editedPhotos,
   "../lib/eventGalleryPhotos": galleryPhotos,
   "../lib/eventGalleryJpegFallbacks": galleryFallbacks,
   "next/image": { default: ({ src, alt }) => React.createElement("img", { src, alt }) },
+});
+const diningImports = { "next/link": { default: NativeLink }, "../lib/locale": locale, "../lib/festive": festive, "../lib/christmas": christmas };
+const dinner = load("app/kerstdiner-amsterdam/ChristmasDinner.tsx", {
+  ...diningImports, "../lib/restaurantClock": clock,
+  "../components/Breadcrumbs": load("app/components/Breadcrumbs.tsx", { ...diningImports, "../lib/seo": site }),
+  "../components/ChristmasDates": load("app/components/ChristmasDates.tsx", diningImports),
+  "./ChristmasGallery": load("app/kerstdiner-amsterdam/ChristmasGallery.tsx", diningImports),
 });
 const navigation = { usePathname: () => pathname, useRouter: () => ({ push: () => {} }) };
 const header = load("app/components/header.tsx", {
   "./LocaleLink": { default: Link }, "../lib/locale": locale, "./BrandLogo": { BrandLogo: () => null },
   "next/navigation": navigation, "../lib/clientStorage": { writeSessionValue: () => true }, "../providers": providers,
 });
-const footer = load("app/components/footer.tsx", { "./LocaleLink": { default: Link }, "./BrandLogo": { BrandLogo: () => null }, "../providers": providers, "./socialIcons": { SOCIAL_PLATFORMS: [] } });
-const consent = load("app/components/CookieConsent.tsx", { "./LocaleLink": { default: Link }, "../providers": providers, "../lib/cookieNotice": cookieNotice });
+const footer = load("app/components/footer.tsx", {
+  "./LocaleLink": { default: Link }, "./BrandLogo": { BrandLogo: () => null }, "../providers": providers,
+  "./socialIcons": { SOCIAL_PLATFORMS: [] }, "../lib/locale": locale,
+  "./other-brands": load("app/components/other-brands.tsx", { "./related-sites": load("app/components/related-sites.ts") }),
+});
+const consent = load("app/components/CookieConsent.tsx", {
+  "./LocaleLink": { default: Link }, "../providers": providers, "../lib/cookieNotice": cookieNotice,
+  "../lib/locale": locale, "../lib/visitorSignals": load("app/lib/visitorSignals.ts"),
+  "next/dynamic": { default: () => () => null },
+});
 const { proxy } = load("proxy.ts", { "./app/lib/locale": locale, "./app/lib/eventAccess": { hasEventAdminAccess: async () => { guardCalls++; return false; } } });
 const request = url => new NextRequest(url, { headers: { host: new URL(url).host, "x-shah-locale": "forged", "x-shah-path": "/forged" } });
 const rootLayout = load("app/layout.tsx", {
   "./lib/introSession": load("app/lib/introSession.ts"),
-  "./lib/introMedia": load("app/lib/introMedia.ts", {
-    "./capcutLuxuryPosters": load("app/lib/capcutLuxuryPosters.ts"),
-    "./capcutDutchPosters": load("app/lib/capcutDutchPosters.ts"),
-  }),
+  "./lib/introMedia": load("app/lib/introMedia.ts"),
+  "./lib/festive": festive, "./components/Snowfall": load("app/components/Snowfall.tsx"),
   "next/headers": {
     headers: async () => new Headers({ "x-shah-path": pathname, "x-shah-locale": locale.getLocalizedRoute(pathname)?.locale || "nl" }),
     cookies: async () => ({ get: () => undefined }),
@@ -94,15 +114,30 @@ const expectedHeadings = {
 };
 const decode = text => text.replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
 const plain = text => decode(text.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
-const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetadata: 0, eventServerRenders: 0 };
+function languages(paths, base = "") {
+  return { "nl-NL": base + paths.nl, en: base + paths.en, ...(paths.ru ? { ru: base + paths.ru } : {}), "x-default": base + paths.nl };
+}
+const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetadata: 0, eventServerRenders: 0, christmasServerRenders: 0 };
 (async () => {
-  assert.equal(allRoutes.length, 24);
-  assert.equal(new Set(allRoutes).size, 24);
-  assert.equal(Object.keys(locale.PUBLIC_PATHS).length, 5, "Root core/chapter route API stays unchanged");
+  assert.equal(allRoutes.length, 30);
+  assert.equal(new Set(allRoutes).size, 30);
+  assert.equal(Object.keys(locale.PUBLIC_PATHS).length, 6);
+  assert.deepEqual(locale.PUBLIC_PATHS.christmas, {
+    nl: "/kerstdiner-amsterdam", en: "/en/christmas-dinner-amsterdam", ru: "/ru/christmas-dinner-amsterdam",
+  });
+  assert.equal(locale.contentLang("ru"), "en");
+  for (const [key, paths] of Object.entries(allPairs)) {
+    const hasRussian = ["home", "menu", "christmas", "reservations"].includes(key);
+    assert.deepEqual(locale.availableLocales(paths), hasRussian ? ["nl", "en", "ru"] : ["nl", "en"]);
+    // A destination link falls back to English; explicitly switching language goes to the Russian home.
+    assert.equal(locale.localePath(paths.nl + "?q=one#target", "ru"), (hasRussian ? paths.ru : paths.en) + "?q=one#target");
+    assert.equal(locale.switchLocalePath(paths.en, "ru"), hasRussian ? paths.ru : "/ru");
+  }
   assert.equal(locale.getPublicRoute("/events"), null);
   assert.equal(locale.getPublicRoute("/en/events"), null);
-  for (const [key, paths] of Object.entries(allPairs)) for (const lang of ["nl", "en"]) {
+  for (const [key, paths] of Object.entries(allPairs)) for (const lang of Object.keys(paths)) {
     const route = paths[lang], info = locale.getLocalizedRoute(route);
+    assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), route);
     assert.equal(info.key, key); assert.equal(info.locale, lang); assert.equal(info.canonical, route);
     assert.equal(locale.resolveSiteLocale(route, lang === "nl" ? "en" : "nl"), lang, "URL wins over the opposite saved preference");
     assert.equal(locale.localePath(paths.nl + "?q=one%20two#target", lang), route + "?q=one%20two#target");
@@ -146,6 +181,7 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
       [segment ? "../../components/LocaleLink" : "../components/LocaleLink"]: { default: Link },
       [segment ? "../../providers" : "../providers"]: providers,
       "../../lib/locale": locale, "../../lib/seo": site, "../../lib/editedRestaurantPhotos": editedPhotos,
+      "../../lib/interiorPhotoAssets": assets, "../../lib/interiorPhotography": interior,
       "../../components/EventsContactCta": cta, "../../components/EventGalleryPhoto": galleryPhoto, "../../lib/eventGalleryPhotos": galleryPhotos,
     });
     let Page = view.default;
@@ -185,21 +221,84 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
     }
     const languageLinks = [...html.matchAll(/<a\b[^>]*>/g)].map(match => match[0]).filter(tag => tag.includes("data-language-link"));
     assert.ok(languageLinks.some(tag => tag.includes('href="' + paths[lang === "en" ? "nl" : "en"] + '"')));
+    assert.ok(languageLinks.some(tag => tag.includes('href="/ru"') && tag.includes('lang="ru"')));
+    if (key === "eventsCelebrations") {
+      assert.equal((html.match(/href="#event-contact"/g) || []).length, 6);
+      assert.equal((html.match(/id="event-contact"/g) || []).length, 1);
+      assert.ok(html.includes('href="tel:+31203412995"'));
+      assert.ok(html.includes('href="mailto:info@shahrestaurant.nl"'));
+      const service = schemas.find(x => x["@type"] === "Service");
+      assert.ok(service.audience.audienceType.includes("100"));
+      assert.ok(m.description.includes("100"));
+    }
     stats.eventServerRenders++;
   }
-  for (const key of Object.keys(locale.PUBLIC_PATHS)) for (const lang of ["nl", "en"]) {
+  for (const [key, paths] of Object.entries(locale.PUBLIC_PATHS)) for (const lang of Object.keys(paths)) {
     const metadata = site.publicMetadata(key, lang);
+    assert.equal(metadata.alternates.canonical, paths[lang]);
+    assert.deepEqual(metadata.alternates.languages, languages(paths));
+    assert.equal(metadata.robots.index, true);
+    assert.equal(metadata.openGraph.url, paths[lang]);
+    if (key === "christmas") {
+      const restaurant = site.siteSchema(lang)["@graph"].find(item => item["@type"] === "Restaurant");
+      assert.equal(restaurant.maximumAttendeeCapacity, 100);
+      assert.equal(restaurant.potentialAction["@type"], "ReserveAction");
+      assert.equal(restaurant.potentialAction.target, site.SITE_URL + locale.PUBLIC_PATHS.reservations[lang]);
+      assert.match(metadata.title.absolute, /24.*25/);
+      assert.match(metadata.title.absolute, /2026/);
+      assert.ok(metadata.description.includes(String(christmas.CHRISTMAS_PRICE_CENTS / 100)));
+      assert.equal(metadata.openGraph.images[0].url, christmas.CHRISTMAS_EMAIL_PHOTO);
+      assert.ok(fs.existsSync(path.join(root, "public", metadata.openGraph.images[0].url)));
+    }
     titles.push(metadata.title.absolute); descriptions.push(metadata.description);
   }
-  assert.equal(new Set(titles).size, 24); assert.equal(new Set(descriptions).size, 24);
-  const sitemap = load("app/sitemap.ts", { "./lib/locale": locale, "./lib/seo": site }).default();
-  assert.equal(sitemap.length, 24); assert.equal(new Set(sitemap.map(x => x.url)).size, 24);
-  for (const [key, paths] of Object.entries(allPairs)) for (const lang of ["nl", "en"]) {
+  assert.equal(new Set(titles).size, 30); assert.equal(new Set(descriptions).size, 30);
+  // Guests may arrive from a search result or a shared link after an evening has ended.
+  for (const [lang, route] of Object.entries(locale.PUBLIC_PATHS.christmas)) {
+    const { default: Page } = load("app" + route + "/page.tsx", {
+      [lang === "nl" ? "./ChristmasDinner" : "../../kerstdiner-amsterdam/ChristmasDinner"]: dinner,
+    });
+    const reservations = locale.PUBLIC_PATHS.reservations[lang];
+    for (const [now, dates] of [
+      ["2026-12-24T21:29", ["2026-12-24", "2026-12-25"]],
+      ["2026-12-24T21:30", ["2026-12-25"]],
+      ["2026-12-25T21:30", []],
+    ]) {
+      amsterdamNow = now;
+      const html = renderToStaticMarkup(React.createElement(Page));
+      const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+      assert.deepEqual(links.filter(href => href.includes("?kerst=")), dates.map(day => reservations + "?kerst=" + day));
+      assert.ok(links.includes(reservations) && links.includes(locale.PUBLIC_PATHS.menu[lang]));
+      assert.ok(html.includes(festive.FESTIVE_COPY[lang].title));
+      assert.equal(html.includes(christmas.CHRISTMAS_DRINK), dates.length > 0);
+      const metadata = site.publicMetadata("christmas", lang);
+      assert.equal(metadata.alternates.canonical, route);
+      assert.equal(metadata.title.absolute.includes("2026"), dates.length > 0);
+      assert.equal(metadata.title.absolute.includes("24"), dates.length === 2);
+      assert.equal(metadata.title.absolute.includes("25"), dates.length > 0);
+      assert.equal((html.match(/<picture>/g) ?? []).length, 3);
+      assert.equal((html.match(/type="radio"/g) ?? []).length, 3);
+      assert.equal(metadata.description.includes("€"), dates.length > 0);
+      stats.christmasServerRenders++;
+    }
+  }
+  const sitemap = load("app/sitemap.ts", {
+    "./lib/locale": locale, "./lib/seo": site, "./lib/festive": festive, "./lib/interiorPhotography": interior,
+  }).default();
+  assert.equal(sitemap.length, 30); assert.equal(new Set(sitemap.map(x => x.url)).size, 30);
+  for (const [key, paths] of Object.entries(allPairs)) for (const lang of Object.keys(paths)) {
     const row = sitemap.find(x => x.url === site.SITE_URL + paths[lang]); assert.ok(row, key);
-    assert.deepEqual(row.alternates.languages, { "nl-NL": site.SITE_URL + paths.nl, en: site.SITE_URL + paths.en, "x-default": site.SITE_URL + paths.nl });
+    assert.deepEqual(row.alternates.languages, languages(paths, site.SITE_URL));
+    if (key === "christmas") {
+      assert.equal(row.images.length, 3);
+      assert.deepEqual(row.images, festive.FESTIVE_PHOTOS.map(photo => site.SITE_URL + photo.fallback));
+      for (const image of row.images) assert.ok(fs.existsSync(path.join(root, "public", new URL(image).pathname)));
+    }
   }
   assert.ok(sitemap.every(x => !x.url.includes("/parties")));
   const robots = load("app/robots.ts", { "./lib/seo": site }).default();
   assert.ok(robots.rules.disallow.includes("/parties")); assert.ok(!robots.rules.disallow.includes("/events")); assert.ok(!robots.rules.disallow.includes("/en/events"));
-  console.log(JSON.stringify({ ...stats, uniqueMetadataSets: 24, sitemapUrls: 24, sitemapAlternates: 72, eventPairs: 7, privatePartyGuestChecksPass: true, coreOnlyRouteApiPreserved: true, networkCalls: 0, productionDatabaseCalls: 0, compiledHttpVerification: "pending coordinated build" }));
+  console.log(JSON.stringify({ ...stats, uniqueMetadataSets: titles.length, sitemapUrls: sitemap.length,
+    sitemapAlternates: sitemap.reduce((sum, item) => sum + Object.keys(item.alternates.languages).length, 0),
+    eventPairs: Object.keys(locale.EVENT_PATHS).length, privatePartyGuestChecksPass: true, coreOnlyRouteApiPreserved: true, networkCalls: 0, productionDatabaseCalls: 0, compiledHttpVerification: false }));
 })().catch(error => { console.error(error); process.exitCode = 1; });

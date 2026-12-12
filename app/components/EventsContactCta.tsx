@@ -9,7 +9,7 @@ export function EventsContactCta() {
   const { lang } = useLang();
   const nl = lang === "nl";
   return (
-    <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
+    <section id="event-contact" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-14 sm:px-6 lg:px-8">
       <div className="botanical-band relative overflow-hidden p-8 text-center sm:p-12">
         <div className="spice-dots pointer-events-none absolute inset-0 opacity-25" />
         <h2 className="font-display text-2xl font-semibold sm:text-3xl">
@@ -17,8 +17,8 @@ export function EventsContactCta() {
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-stone-200">
           {nl
-            ? "Deel uw wensen en ons events-team komt binnen één werkdag terug met een voorstel op maat."
-            : "Share your vision and our events team will reply within one working day with a tailored proposal."}
+            ? "Stuur ons uw datum, het aantal gasten en de gewenste locatie. Ons team stuurt u binnen één werkdag een voorstel op maat."
+            : "Tell us your date, guest count and preferred venue. Our events team will reply within one working day with a tailored proposal."}
         </p>
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a

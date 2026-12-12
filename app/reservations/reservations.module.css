@@ -65,4 +65,67 @@
 /* Christmas booking options: a plain radio and plain text inside the cards, not form-field styling. */
 .page.page :global(.form-lux) label[data-christmas-plan] input[type="radio"] { flex: none; align-self: flex-start; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; transform: none; }
 .page.page :global(.form-lux) label[data-christmas-plan] :is(span, strong) { letter-spacing: normal; }
-.page.page :global(.form-lux) label[data-christmas-plan] > [data-christmas-badge] { color: #fff; letter-spacing: .04em; }
+.page.page :global(.form-lux) label[data-christmas-plan] > [data-christmas-badge] { color: #172f30; letter-spacing: .04em; }
+
+/* Side-by-side holiday dates use the available form width, including at the tablet breakpoint. */
+.page [data-christmas] {
+  background: radial-gradient(ellipse at 100% 0, #e0af591b, transparent 55%), var(--shah-soft);
+  box-shadow: inset 0 1px var(--shah-edge), 0 4px 12px #071a1d0e;
+}
+.page [data-christmas-plan] { box-shadow: inset 0 1px var(--shah-edge), 0 2px var(--booking-border); }
+.page [data-christmas-plan]:has(:checked) {
+  background: var(--booking-surface);
+  box-shadow: inset 0 1px var(--shah-edge), 0 2px #ad823b, 0 8px 14px #071a1d1c;
+}
+.page [data-christmas-plan]:has(:focus-visible) { outline: 2px solid var(--booking-gold); outline-offset: 3px; }
+.evenings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  perspective: 700px;
+}
+.page :global(.form-lux) button.evening {
+  display: grid;
+  place-content: start center;
+  gap: 3px;
+  padding: 12px 6px;
+  color: var(--booking-ink);
+  text-align: center;
+  font-size: .8rem;
+  font-weight: 500;
+  line-height: 1.35;
+  border: 1px solid var(--booking-border);
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--booking-surface), var(--shah-soft));
+  box-shadow: inset 0 1px var(--shah-edge), 0 2px var(--booking-border), 0 6px 12px #071a1d10;
+}
+.evening time { display: flex; align-items: center; justify-content: center; gap: .35em; font-weight: 700; font-size: .96rem; }
+.evening time svg { font-size: .75rem; }
+.page :global(.form-lux) button.evening[aria-pressed="true"] {
+  background: linear-gradient(155deg, #f8d993, var(--shah-metal));
+  color: #172f30;
+  border-color: #b28234;
+  box-shadow: inset 0 1px #fff8, 0 3px #ad823b, 0 8px 14px #4f391323;
+}
+.page :global(.form-lux) button.evening:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--booking-muted);
+  background: var(--booking-surface);
+  box-shadow: none;
+}
+.page :global(.form-lux) button.otherDate {
+  display: block;
+  margin: 5px auto 0;
+  color: var(--booking-ink);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.page :global(.form-lux) input[type="date"] { scroll-margin-block: 8rem; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .evening { transition: transform .18s ease; }
+  .evening:enabled:hover { transform: translateZ(8px) rotateX(5deg); }
+  .evening:enabled:active { transform: translateY(2px); }
+}

@@ -890,8 +890,8 @@
 .home.home :is(.eveningSection, .occasions, .reviewsSection, .visit, .faq, .closing) { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 
 /* Seasonal "Kerst bij Shah" chapter (shown by app/lib/festive.ts dates only). */
-.christmas { padding-block: 84px; border-bottom: 1px solid var(--line); }
-.christmasHeading { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: end; margin-bottom: 44px; }
+.christmas { padding-block: 56px 84px; border-bottom: 1px solid var(--line); }
+.christmasHeading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 60px; align-items: center; margin-bottom: 44px; }
 .christmasHeading .sectionDescription { margin-top: 0; }
 .christmasHeading .actions { margin-top: 26px; }
 .christmasGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -906,3 +906,48 @@
   .christmasPhoto { aspect-ratio: 3 / 2; }
 }
 .christmasHeading .actions { justify-content: flex-start; }
+.home .opening:has(+ .christmas) { padding-bottom: 0; }
+.christmasHeading h2 { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .home .christmasHeading h2 { font-size: clamp(32px, 10vw, 42px); } }
+.christmasIntro { max-width: 40ch; margin-top: 1.3rem; font-size: 1.15rem; line-height: 1.55; color: var(--shah-muted); }
+.home .festiveDetails { display: inline-flex; gap: .75rem; align-items: center; min-height: 44px; color: var(--shah-gold); text-decoration: underline; text-underline-offset: .3em; }
+.festiveDetails svg { width: .9rem; }
+.filmActions {
+  position: absolute; z-index: 4; left: 50%; bottom: max(4.5svh, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; width: max-content; max-width: calc(100vw - 24px); align-items: stretch;
+  border-radius: 6px; background: #04282ef2; color: white; box-shadow: 0 8px 26px #0006;
+}
+.home .filmActions a {
+  display: inline-flex; justify-content: center; align-items: center; text-align: center;
+  min-height: 50px; min-width: 46px; padding: 10px clamp(14px, 2vw, 26px);
+  font-size: clamp(14px, 1.2vw, 17px); line-height: 1.25; color: inherit; border: 1px solid #e0af5990;
+}
+.home .heroMedia:has(video[data-manual="true"]) + .filmActions { bottom: max(86px, 12svh); }
+.home .filmActions a:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
+.home .filmActions a:last-child { background: #e0af59; color: #04282e; font-weight: 600; border-radius: 0 6px 6px 0; }
+.home .filmActions a:hover { background-color: #14515a; }
+.home .filmActions a:last-child:hover { background-color: #f4cb83; }
+.home .filmActions a:focus-visible { outline: 3px solid white; z-index: 1; }
+@media (max-width: 480px) { .home .filmActions a { padding-inline: 10px; } }
+
+/* Only lift photographic planes. Text, controls and scrolling stay anchored. */
+.home.home :is(.christmasPhoto, .menuPhoto, .eveningPhoto, .storyPhoto > div, .visitPhoto) {
+  box-shadow: 0 1px 0 var(--shah-line), 0 20px 36px -18px #00131680;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .home.home[data-motion="on"] [data-tilt]:not([data-reveal="pending"]) {
+    transform: perspective(1050px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform .42s var(--ease-cinema), box-shadow .42s var(--ease-cinema);
+  }
+  .home.home[data-motion="on"] [data-tilt]:hover {
+    box-shadow: 0 1px 0 var(--shah-gold), 0 26px 48px -16px #00131699;
+  }
+  .home.home[data-motion="on"] [data-tilt]:hover::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 1;
+    background: radial-gradient(ellipse at var(--light-x, 50%) var(--light-y, 50%), #ffebbf20, transparent 62%);
+  }
+}
+.home.home .primaryButton {
+  box-shadow: inset 0 1px #fff5, 0 3px #976c2d, 0 10px 24px -8px #00161880;
+}
+.home.home .primaryButton:active { box-shadow: inset 0 2px 6px #40240030; }

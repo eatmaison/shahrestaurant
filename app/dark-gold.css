@@ -79,7 +79,5 @@
 :root.dark:not([data-shah-theme="gold"]) :is(body[data-cinematic-page] main,.events-pages) :is(.text-emerald-600,.text-emerald-700,[class~="dark:text-emerald-400"],.lux-overline) { color:#93b8bb; }
 :root.dark:not([data-shah-theme="gold"]) :is(body[data-cinematic-page] main,.events-pages) :is(a[class~="bg-emerald-600"],button[class~="bg-emerald-500/15"]) { color:#0D4952; }
 
-/* A dark inset ring stays visible on the gold logo plate during keyboard focus. */
-:root.dark[data-shah-theme="gold"] a:focus-visible > [data-tone="adaptive"]::before { outline:3px solid #0D4952; outline-offset:-4px; }
 
 :root.dark[data-shah-theme="gold"] [data-site-footer]::before { background-image:url("/brand/shah-mark-teal-v1.svg"); opacity:.18; }

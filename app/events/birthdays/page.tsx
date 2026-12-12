@@ -115,8 +115,8 @@ export default function BirthdaysPage() {
     {
       q: nl ? "Is het restaurant afsluitbaar voor privégebruik?" : "Can the restaurant be booked exclusively?",
       a: nl
-        ? "Ja, wij bieden volledige exclusiviteit voor groepen vanaf 60 personen. Neem contact op voor beschikbaarheid en tarieven."
-        : "Yes - full venue exclusivity is available for groups of 60 or more. Contact us for availability and pricing.",
+        ? "Ja, voor groepen van 60 tot 100 personen kunt u de hele zaal reserveren. Neem contact op voor beschikbaarheid en tarieven."
+        : "Yes, you can book the entire dining room for 60 to 100 guests. Contact us for availability and pricing.",
     },
     {
       q: nl ? "Hoe ver van tevoren moet ik boeken?" : "How far in advance should I book?",
