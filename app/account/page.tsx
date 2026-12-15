@@ -1,4 +1,5 @@
 "use client";
+import { ShahArrow } from "../components/ShahArrow";
 import workspace from "../components/Workspace.module.css";
 import { formatEuro } from "../lib/money";
 
@@ -410,7 +411,7 @@ export default function AccountPage() {
         </div>
 
         <a className={dashboard.back} href="#account-overview">
-          {pick3(lang, "Terug naar overzicht", "Back to overview", "Вернуться к обзору")} ↑
+          {pick3(lang, "Terug naar overzicht", "Back to overview", "Вернуться к обзору")} <ShahArrow direction="up" />
         </a>
       </div>
     );

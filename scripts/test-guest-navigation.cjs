@@ -13,6 +13,8 @@ function load(file, dependencies = {}) {
   }).outputText;
   const exports = {};
   new Function("require", "exports", script)(id => {
+    if (id.endsWith("/ShahArrow")) return load("app/components/ShahArrow.tsx");
+    if (id === "react-icons/fi") return require(id);
     if (Object.hasOwn(dependencies, id)) return dependencies[id];
     if (["react", "react/jsx-runtime"].includes(id)) return require(id);
     throw Error("Unexpected dependency " + id);
@@ -114,6 +116,8 @@ test("server markup keeps the film skip, guest tools and locale-aware footer wit
     assert.ok(header.includes('href="' + PUBLIC_PATHS.reservations[lang] + '"'));
     assert.ok(header.includes('href="' + PUBLIC_PATHS.menu[lang] + '"'));
     for (const html of [header, footer]) {
+      assert.doesNotMatch(html, /\u2197|\uFE0F/u);
+      if (html === footer) assert.match(html, /<svg[^>]*focusable="false"/);
       assert.ok(!html.includes("/admin") && !html.includes("/parties"));
       assert.ok(!html.includes('href="' + PUBLIC_PATHS.christmas[lang] + '"'));
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../components/ShahArrow";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChristmasDates } from "../components/ChristmasDates";
@@ -192,7 +193,7 @@ export function DinnerPlanner({ lang, initialTime, gallery, example, address }: 
               <ChristmasDates lang={lang} dates={dates} guests={choice} today={currentTime.slice(0, 10)} />
               <p className={styles.note}>{copy.next}</p>
             </div>
-          ) : <Link className={styles.link} href={reservations}>{copy.reserve} →</Link>}
+          ) : <Link className={styles.link} href={reservations}>{copy.reserve} <ShahArrow direction="right" /></Link>}
           <nav className={styles.shortcuts} aria-label={copy.jump}>
             {open && <a className={styles.link} href="#christmas-thali">{copy.compare}</a>}
             <a className={styles.link} href="#christmas-room">{copy.room}</a>
@@ -223,7 +224,7 @@ export function DinnerPlanner({ lang, initialTime, gallery, example, address }: 
                 ))}
               </div>
               <div className={styles.actions}>
-                <a className={styles.book} href="#christmas-dates">{copy.choose} ↑</a>
+                <a className={styles.book} href="#christmas-dates">{copy.choose} <ShahArrow direction="up" /></a>
                 <a className={styles.link} href="#christmas-guests">{copy.edit}</a>
                 <CopyText lang={lang} label={copy.copy} text={plan} />
               </div>

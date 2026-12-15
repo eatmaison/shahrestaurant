@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../components/ShahArrow";
 import { EventBreadcrumbs } from "../components/EventBreadcrumbs";
 import Link from "../components/LocaleLink";
 import { EventsContactCta } from "../components/EventsContactCta";
@@ -75,7 +76,7 @@ export default function EventsHubPage() {
             <Link key={href} href={href} prefetch={false}>
               <span aria-hidden="true">0{index + 1}</span>
               <div><h3 className="font-display">{label}</h3><p>{text}</p></div>
-              <span aria-hidden="true">↗</span>
+              <span aria-hidden="true"><ShahArrow /></span>
             </Link>
           ))}
         </div>

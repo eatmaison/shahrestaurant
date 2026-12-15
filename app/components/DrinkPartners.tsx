@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import Link from "./LocaleLink";
 import { pick3 } from "../lib/locale";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -143,8 +144,8 @@ export function DrinkPartners({ site }: { site: Site }) {
         <div className={styles.bottom}>
           <p>{pick3(lang, "Benieuwd wat er op de kaart staat?", "Curious about our menu?", "Хотите посмотреть меню?")}</p>
           <div className={styles.links}>
-            <Link href="/order" className={styles.menuLink}>{pick3(lang, "Bekijk eten & drinken", "Explore food & drinks", "Еда и напитки")}<span aria-hidden="true">↗</span></Link>
-            {site !== "eattogo" && <Link href="/reservations" className={styles.reserveLink}>{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<span aria-hidden="true">→</span></Link>}
+            <Link href="/order" className={styles.menuLink}>{pick3(lang, "Bekijk eten & drinken", "Explore food & drinks", "Еда и напитки")}<span aria-hidden="true"><ShahArrow /></span></Link>
+            {site !== "eattogo" && <Link href="/reservations" className={styles.reserveLink}>{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<span aria-hidden="true"><ShahArrow direction="right" /></span></Link>}
           </div>
         </div>
       </div>

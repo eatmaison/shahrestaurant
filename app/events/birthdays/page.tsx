@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../../components/ShahArrow";
 import { useState } from "react";
 import { EventHero, GuestGuide, matchGroups } from "../EventHero";
 import { EventBreadcrumbs } from "../../components/EventBreadcrumbs";
@@ -181,7 +182,7 @@ export default function BirthdaysPage() {
               <a className="mt-auto inline-flex items-center gap-2 pt-3 font-semibold underline underline-offset-4"
                 href={"mailto:info@shahrestaurant.nl?subject=" + encodeURIComponent(title)}
                 aria-label={(nl ? "Vraag naar dit pakket · " : "Enquire about this package · ") + title}>
-                {nl ? "Vraag naar dit pakket" : "Enquire about this package"} <span aria-hidden="true">↗</span>
+                {nl ? "Vraag naar dit pakket" : "Enquire about this package"} <span aria-hidden="true"><ShahArrow /></span>
               </a>
             </article>
           ))}

@@ -1,4 +1,5 @@
 "use client";
+import { ShahArrow } from "../components/ShahArrow";
 import { readSessionValue, removeSessionValue } from "../lib/clientStorage";
 import { categoryLabel } from "../lib/categoryLabels";
 import { pick3 } from "../lib/locale";
@@ -728,7 +729,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
       {isPickup ? (
         <p>{t.order.pickupInfo}{" "}
           <a className={ui.link} href={pickupMap} target="_blank" rel="noopener noreferrer">
-            {pick3(lang, "Bekijk op de kaart", "View on map", "Показать на карте")} ↗
+            {pick3(lang, "Bekijk op de kaart", "View on map", "Показать на карте")} <ShahArrow />
           </a>
         </p>
       ) : belowMinOrder ? (

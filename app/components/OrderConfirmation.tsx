@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import { useState } from "react";
 import Link from "./LocaleLink";
 import { pick3 } from "../lib/locale";
@@ -52,7 +53,7 @@ export function OrderConfirmation({ order, onClose }: { order: Order; onClose: (
           {pickup ? <>
             <p>{t.order.pickupInfo}</p>
             <a className={ui.link} href={pickupMap} target="_blank" rel="noopener noreferrer">
-              {pick3(lang, "Bekijk op de kaart", "View on map", "Показать на карте")} ↗
+              {pick3(lang, "Bekijk op de kaart", "View on map", "Показать на карте")} <ShahArrow />
             </a>
           </> : <p>{[order.address, order.postcode].filter(Boolean).join(" · ")}</p>}
           {order.schedule && <p><strong>

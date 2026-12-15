@@ -14,6 +14,8 @@ function load(name, deps = {}) {
   });
   const result = {};
   new Function("require", "exports", outputText)(id => {
+    if (id.endsWith("/ShahArrow")) return load("components/ShahArrow.tsx");
+    if (id === "react-icons/fi") return require(id);
     if (id === "react" || id === "react/jsx-runtime") return require(id);
     if (id.endsWith(".module.css")) return { default: {} };
     if (Object.hasOwn(deps, id)) return deps[id];

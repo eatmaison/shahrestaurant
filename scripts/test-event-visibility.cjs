@@ -14,6 +14,8 @@ function load(file, mocks = {}) {
   const code = ts.transpileModule(source(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)(id => {
+    if (id.endsWith("/ShahArrow")) return load("app/components/ShahArrow.tsx");
+    if (id === "react-icons/fi") return require(id);
     if (Object.hasOwn(mocks, id)) return mocks[id];
     if (['react', 'react/jsx-runtime', 'next/server', 'react-icons/fa6'].includes(id)) return require(id);
     const iconPack = id.match(/(?:^|\/)icons\/(fa6|si|md)$/)?.[1];

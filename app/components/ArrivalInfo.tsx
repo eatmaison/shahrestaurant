@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import { useState } from "react";
 import { useLang } from "../providers";
 import { localePath, pick3 } from "../lib/locale";
@@ -52,7 +53,7 @@ export function ArrivalInfo() {
     <div className={styles.route}>
       <p aria-live="polite">{hints[mode]}</p>
       <a href={DIRECTIONS + "&travelmode=" + mode} target="_blank" rel="noopener noreferrer">
-        {label[mode]} · {t("Route in Google Maps", "Route in Google Maps", "Маршрут в Google Maps")} <span aria-hidden="true">↗</span>
+        {label[mode]} · {t("Route in Google Maps", "Route in Google Maps", "Маршрут в Google Maps")} <span aria-hidden="true"><ShahArrow /></span>
       </a>
     </div>
     <noscript><style>{`[data-arrival] fieldset,[data-arrival] fieldset+div{display:none!important}`}</style>
@@ -64,21 +65,21 @@ export function ArrivalInfo() {
         "GVB bus 38 serves the Klaprozenweg stop. Check your route before departure.",
         "Автобус GVB № 38 останавливается на остановке Klaprozenweg. Перед поездкой проверьте маршрут.")}</p>
       <a href="https://www.gvb.nl/reisinformatie/halte/NL%3AS%3A30001401" target="_blank" rel="noopener noreferrer">
-        {t("Halte Klaprozenweg bij GVB", "Klaprozenweg stop on GVB", "Остановка Klaprozenweg на сайте GVB")} ↗</a>
+        {t("Halte Klaprozenweg bij GVB", "Klaprozenweg stop on GVB", "Остановка Klaprozenweg на сайте GVB")} <ShahArrow /></a>
       <a href={lang === "nl" ? "https://9292.nl/" : "https://9292.nl/en"} target="_blank" rel="noopener noreferrer">
-        {t("Reis plannen met 9292", "Plan your journey with 9292", "Планировщик маршрутов 9292")} ↗</a>
+        {t("Reis plannen met 9292", "Plan your journey with 9292", "Планировщик маршрутов 9292")} <ShahArrow /></a>
       <p>{t("U kunt gratis parkeren aan de overkant bij KARWEI. Volg de borden en voorwaarden op het parkeerterrein.",
         "Free parking is available across the road by KARWEI. Follow the signs and conditions at the car park.",
         "Бесплатная парковка есть напротив, у магазина KARWEI. Соблюдайте указатели и правила парковки.")}</p>
       <a href="https://www.amsterdam.nl/parkeren/parkeertarieven-kaart/" target="_blank" rel="noopener noreferrer">
-        {t("Parkeertarieven en zones", "City parking rates and zones", "Тарифы и зоны парковки")} ↗</a>
+        {t("Parkeertarieven en zones", "City parking rates and zones", "Тарифы и зоны парковки")} <ShahArrow /></a>
       <p>{t("Vragen over toegankelijkheid? Bespreek uw wensen met ons vóór uw bezoek.",
         "Questions about access? Call us to discuss your needs before you visit.",
         "Вопросы о доступности? Позвоните нам до визита, чтобы обсудить детали.")}</p>
       <a href={PHONE}>+31 20 341 2995</a>
     </details>
     <a className={styles.contact} href={contactCard(localePath("/", lang))} download="Shah-Restaurant.vcf">
-      {t("Shah opslaan in contacten", "Save Shah to contacts", "Сохранить контакт Shah")} <span>vCard ↓</span>
+      {t("Shah opslaan in contacten", "Save Shah to contacts", "Сохранить контакт Shah")} <span>vCard <ShahArrow direction="down" /></span>
     </a>
   </section>;
 }

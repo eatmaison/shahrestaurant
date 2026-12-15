@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import Link from "./LocaleLink";
 import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
@@ -232,7 +233,7 @@ export function Header() {
   const actions = <>
     <a href={PHONE} onClick={closeMenu}><FaPhone aria-hidden="true" />{pick3(lang, "Bel Shah", "Call Shah", "Позвонить")}</a>
     <a href={DIRECTIONS} onClick={closeMenu} target="_blank" rel="noopener noreferrer" aria-label={pick3(lang, "Route · Google Maps in nieuw tabblad", "Directions · Google Maps in new tab", "Маршрут · Google Карты в новой вкладке")}><FaLocationDot aria-hidden="true" />
-      {pick3(lang, "Route", "Directions", "Маршрут")}<span aria-hidden="true">↗</span></a>
+      {pick3(lang, "Route", "Directions", "Маршрут")}<span aria-hidden="true"><ShahArrow /></span></a>
   </>;
 
   return (

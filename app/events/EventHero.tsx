@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../components/ShahArrow";
 import { useSyncExternalStore } from "react";
 import Link from "../components/LocaleLink";
 import { EventGalleryPhoto } from "../components/EventGalleryPhoto";
@@ -40,7 +41,7 @@ export function EventHero({ scene, eyebrow, title, intro, jump, detail }: HeroPr
         <p>{intro}</p>
         {detail && <strong>{detail}</strong>}
         <div className={styles.actions}>
-          <a className={styles.primary} href="#event-options">{jump} <span aria-hidden="true">↓</span></a>
+          <a className={styles.primary} href="#event-options">{jump} <span aria-hidden="true"><ShahArrow direction="down" /></span></a>
           {reserve
             ? <Link className={styles.textLink} href="/reserveren">{nl ? "Reserveer een tafel" : "Reserve a table"}</Link>
             : <Link className={styles.textLink} href="/events/gallery">{nl ? "Bekijk de zaal" : "View the room"}</Link>}
@@ -50,7 +51,7 @@ export function EventHero({ scene, eyebrow, title, intro, jump, detail }: HeroPr
         <EventGalleryPhoto src={image.src} alt={copy.alt} loading="eager" fetchPriority="high"
           sizes="(max-width: 879px) calc(100vw - 48px), (min-width: 1280px) 623px, 49vw"
           placeholderFit="contain" />
-        <span><span>{copy.title}</span><span>{nl ? "Galerij" : "Gallery"} <span aria-hidden="true">↗</span></span></span>
+        <span><span>{copy.title}</span><span>{nl ? "Galerij" : "Gallery"} <span aria-hidden="true"><ShahArrow /></span></span></span>
       </Link>
     </header>
   );

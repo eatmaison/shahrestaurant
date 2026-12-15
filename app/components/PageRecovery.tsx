@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import { useTransition } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export function PageRecovery({ retry }: { retry?: () => void }) {
     </div>
     <div className={styles.contact}>
       <a href={PHONE}>{t("Bel Shah", "Call Shah", "Позвонить")} · +31 20 341 2995</a>
-      <a href={DIRECTIONS} target="_blank" rel="noopener noreferrer">{t("Route", "Directions", "Маршрут")} · Klaprozenweg 36a ↗</a>
+      <a href={DIRECTIONS} target="_blank" rel="noopener noreferrer">{t("Route", "Directions", "Маршрут")} · Klaprozenweg 36a <ShahArrow /></a>
     </div>
   </section>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "./ShahArrow";
 import Link from "./LocaleLink";
 import { localePath, pick3 } from "../lib/locale";
 import { BrandLogo } from "./BrandLogo";
@@ -102,7 +103,7 @@ export function Footer() {
             <address>
               <a href={DIRECTIONS} target="_blank" rel="noopener noreferrer">
                 <FaLocationDot aria-hidden="true" />
-                <span>Klaprozenweg 36a <span className={styles.external} aria-hidden="true">↗</span><br />1032 KL Amsterdam
+                <span>Klaprozenweg 36a <span className={styles.external} aria-hidden="true"><ShahArrow /></span><br />1032 KL Amsterdam
                   <span className="sr-only"> · Google Maps, {newTab}</span>
                 </span>
               </a>

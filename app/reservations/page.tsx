@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../components/ShahArrow";
 import Link from "../components/LocaleLink";
 import { pick3, PUBLIC_PATHS } from "../lib/locale";
 import { RestaurantPhoto } from "../components/RestaurantPhoto";
@@ -454,7 +455,7 @@ export default function ReservationsPage() {
                 {christmasUpcoming && !christmasSelected && <div className={styles.jump}>
                   <button type="button" onClick={() => focusBookingField("booking-date")}>
                     {pick3(lang, "Direct naar de kalender", "Go straight to the calendar", "Перейти к календарю")}
-                    <span aria-hidden="true">↓</span>
+                    <span aria-hidden="true"><ShahArrow direction="down" /></span>
                   </button>
                 </div>}
                 {expiredLink && <p role="status" className="mt-4 text-sm font-semibold">
@@ -848,7 +849,7 @@ export default function ReservationsPage() {
               <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
                 {t.reservations.signInPrompt}{" "}
                 <Link href="/account" className="font-semibold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400">
-                  {t.common.signIn} →
+                  {t.common.signIn} <ShahArrow direction="right" />
                 </Link>
               </p>
             ) : myReservations.length === 0 ? (

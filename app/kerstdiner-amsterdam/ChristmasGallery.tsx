@@ -1,5 +1,6 @@
 "use client";
 
+import { ShahArrow } from "../components/ShahArrow";
 import { useState } from "react";
 import { FestivePhoto, FestivePicture } from "../components/FestivePhoto";
 import { DINNER_PHOTOS, PHOTO_ALT, photoJpeg } from "../lib/festive";
@@ -52,7 +53,7 @@ export function ChristmasGallery({ lang }: { lang: SiteLocale }) {
             const link = document.querySelector<HTMLAnchorElement>("#room-stage > a");
             link?.focus({ preventScroll: true });
             link?.click();
-          }}>{enlarge} <span aria-hidden="true">↗</span></a>
+          }}>{enlarge} <span aria-hidden="true"><ShahArrow /></span></a>
       </div>
       <div className={styles.stage} id="room-stage">
         <FestivePhoto photo={active} lang={lang} collection={DINNER_PHOTOS} priority
@@ -67,7 +68,7 @@ export function ChristmasGallery({ lang }: { lang: SiteLocale }) {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 setCurrent(index);
-              }}>{offset < 0 ? "←" : "→"}</a>
+              }}>{offset < 0 ? <ShahArrow direction="left" /> : <ShahArrow direction="right" />}</a>
           );
         })}
         <span aria-live="polite" aria-atomic="true"><b>{current + 1} / {count}</b> {PHOTO_ALT[active][lang]}</span>

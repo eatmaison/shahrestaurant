@@ -1,3 +1,4 @@
+import { ShahArrow } from "../components/ShahArrow";
 import Link from "next/link";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { localizedPath, pick3, PUBLIC_PATHS, type SiteLocale } from "../lib/locale";
@@ -48,7 +49,7 @@ export function ChristmasDinner({ lang }: { lang: SiteLocale }) {
             <h2>{copy.guests}</h2>
             <p>{copy.room}</p>
             <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.home, lang) + "#table"} prefetch={false}>
-              {pick3(lang, "Bekijk een voorbeeldtafel in 3D", "Explore a sample table in 3D", "Посмотреть пример столика в 3D")} →
+              {pick3(lang, "Bekijk een voorbeeldtafel in 3D", "Explore a sample table in 3D", "Посмотреть пример столика в 3D")} <ShahArrow direction="right" />
             </Link>
           </div>}
         />
@@ -57,25 +58,25 @@ export function ChristmasDinner({ lang }: { lang: SiteLocale }) {
             <h2 id="visit-title">{copy.visit}</h2>
             <address>{address}</address>
             <div className={styles.actions}>
-              <a className={styles.link} href={directions}>{copy.route} ↗</a>
+              <a className={styles.link} href={directions}>{copy.route} <ShahArrow /></a>
               <CopyText lang={lang} label={copy.copy} text={address} />
             </div>
             <a className={styles.link} href="tel:+31203412995">{copy.call} · +31 20 341 2995</a>
           </div>
           <div>
-            <a className={styles.link} href={directions + "&travelmode=transit"}>{copy.transit} ↗</a>
+            <a className={styles.link} href={directions + "&travelmode=transit"}>{copy.transit} <ShahArrow /></a>
             <p>{copy.bus}</p>
           </div>
           <div>
-            <a className={styles.link} href={directions + "&travelmode=driving"}>{copy.driving} ↗</a>
+            <a className={styles.link} href={directions + "&travelmode=driving"}>{copy.driving} <ShahArrow /></a>
             <p>{copy.parking}</p>
           </div>
         </section>
         <section className={styles.other}>
           <h2>{copy.other}</h2>
           <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.menu, lang)}>{copy.menu}</Link>
-          <Link className={styles.book} href={localizedPath(PUBLIC_PATHS.reservations, lang)}>{copy.reserve} →</Link>
-          <a className={styles.link} href="#christmas">{copy.top} ↑</a>
+          <Link className={styles.book} href={localizedPath(PUBLIC_PATHS.reservations, lang)}>{copy.reserve} <ShahArrow direction="right" /></Link>
+          <a className={styles.link} href="#christmas">{copy.top} <ShahArrow direction="up" /></a>
         </section>
       </article>
     </>

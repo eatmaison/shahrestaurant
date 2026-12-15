@@ -15,6 +15,8 @@ function load(file, imports = {}) {
   }).outputText;
   const evaluated = { exports: {} };
   new Function("require", "module", "exports", output)(id => {
+    if (id.endsWith("/ShahArrow")) return load("app/components/ShahArrow.tsx");
+    if (id === "react-icons/fi") return require(id);
     if (Object.hasOwn(imports, id)) return imports[id];
     if (["react", "react/jsx-runtime", "react-icons/fa6", "next/server"].includes(id)) return require(id);
     const iconPack = id.match(/(?:^|\/)icons\/(fa6|si|md)$/)?.[1];
