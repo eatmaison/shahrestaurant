@@ -3,7 +3,7 @@ import { ShahArrow } from "./ShahArrow";
 
 import Link from "./LocaleLink";
 import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
-import { SideDrawer } from "./SideDrawer";
+import { SideDrawer, useDrawerInputMode } from "./SideDrawer";
 import { BrandLogo } from "./BrandLogo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
@@ -113,6 +113,7 @@ function LanguageToggle({ inline = false }: { inline?: boolean }) {
 }
 
 export function Header() {
+  useDrawerInputMode();
   const { theme, toggleTheme } = useTheme();
   const { lang, t } = useLang();
   const { cart, currentUser } = useStore();
@@ -156,9 +157,6 @@ export function Header() {
         if (!(target instanceof Node) || !panel.contains(target)) dismiss(panel);
       }
     };
-    const keyboardFocus = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Tab") menuToggleRef.current?.removeAttribute("data-pointer-focus");
-    };
     const closeNavigation = () => { closeMenu(); dismissOthers(null); };
     const outside = (event: Event) => {
       dismissOthers(event.target);
@@ -171,25 +169,18 @@ export function Header() {
       if (hadFocus) header.querySelector<HTMLAnchorElement>("[data-home-link]")?.focus({ preventScroll: true });
     };
     breakpoint.addEventListener("change", layoutChange);
-    document.addEventListener("keydown", keyboardFocus);
     document.addEventListener("focusin", outside);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("popstate", closeNavigation);
     window.addEventListener("shah:film-opening", closeNavigation);
     return () => {
       breakpoint.removeEventListener("change", layoutChange);
-      document.removeEventListener("keydown", keyboardFocus);
       document.removeEventListener("focusin", outside);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("popstate", closeNavigation);
       window.removeEventListener("shah:film-opening", closeNavigation);
     };
   }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    headerRef.current?.querySelector<HTMLElement>("#mobile-navigation a")?.focus({ preventScroll: true });
-  }, [open]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -275,7 +266,6 @@ export function Header() {
             if (open) closeMenu();
             else {
               const trigger = event.currentTarget;
-              trigger.toggleAttribute("data-pointer-focus", event.detail > 0);
               trigger.focus({ preventScroll: true });
               setEventsOpen(onEvents);
               setOpen(true);

@@ -1,9 +1,33 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { FaXmark } from "./icons/fa6";
 import type { SiteLocale } from "../lib/locale";
 import styles from "./SideDrawer.module.css";
+
+// Safari may keep :focus-visible on the dialog's first button and restored trigger
+// after touch. Capture input before showModal() or focus restoration can run.
+export function useDrawerInputMode() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const attribute = "data-shah-drawer-pointer";
+    const pointer = () => root.setAttribute(attribute, "");
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "Tab" || event.key === "Enter" || event.key === " " || event.key.startsWith("Arrow")) {
+        root.removeAttribute(attribute);
+      }
+    };
+    document.addEventListener("pointerdown", pointer, { capture: true, passive: true });
+    document.addEventListener("touchstart", pointer, { capture: true, passive: true });
+    document.addEventListener("keydown", keyboard, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointer, true);
+      document.removeEventListener("touchstart", pointer, true);
+      document.removeEventListener("keydown", keyboard, true);
+      root.removeAttribute(attribute);
+    };
+  }, []);
+}
 
 type DrawerProps = {
   kind: "navigation" | "categories";

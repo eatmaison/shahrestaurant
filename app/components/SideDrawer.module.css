@@ -13,6 +13,13 @@
 .drawer .top button[data-close-drawer] { background: var(--shah-surface); color: var(--shah-gold); flex: none; display: grid; place-items: center; width: 46px; height: 46px; min-width: 46px; min-height: 46px; border: 1px solid var(--shah-line); border-radius: 50%; font-size: 19px; }
 .body { padding: 18px var(--side-padding) max(32px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--shah-gold) transparent; }
 .drawer :is(a,button):focus-visible { outline: 2px solid var(--shah-gold); outline-offset: -2px; }
+.drawer[data-drawer="navigation"] .top button[data-close-drawer] {
+  background: transparent; border-color: transparent; box-shadow: none; -webkit-tap-highlight-color: transparent;
+}
+.drawer[data-drawer="navigation"] .top button[data-close-drawer]:focus { outline: none; }
+:global(html:not([data-shah-drawer-pointer])) .drawer[data-drawer="navigation"] .top button[data-close-drawer]:focus-visible {
+  outline: 1px solid currentColor; outline-offset: -5px;
+}
 @media (prefers-reduced-motion:no-preference) {
   .drawer[open] { animation: arrive .22s cubic-bezier(.22,.61,.36,1); }
   @keyframes arrive { from { transform: translateX(-100%); } to { transform: none; } }
