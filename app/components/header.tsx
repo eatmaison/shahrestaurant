@@ -8,8 +8,8 @@ import { BrandLogo } from "./BrandLogo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  FaBars, FaCalendarCheck, FaChevronDown, FaClock, FaLocationDot,
-  FaMoon, FaPhone, FaSun, FaXmark,
+  FaCalendarCheck, FaChevronDown, FaClock, FaLocationDot,
+  FaMoon, FaPhone, FaSun,
 } from "./icons/fa6";
 import { useLang, useStore, useTheme } from "../providers";
 import { activeDestination, DIRECTIONS, focusBookingDate, languageDestination, PHONE, useVisitInfo } from "./guestNavigation";
@@ -156,6 +156,9 @@ export function Header() {
         if (!(target instanceof Node) || !panel.contains(target)) dismiss(panel);
       }
     };
+    const keyboardFocus = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Tab") menuToggleRef.current?.removeAttribute("data-pointer-focus");
+    };
     const closeNavigation = () => { closeMenu(); dismissOthers(null); };
     const outside = (event: Event) => {
       dismissOthers(event.target);
@@ -168,12 +171,14 @@ export function Header() {
       if (hadFocus) header.querySelector<HTMLAnchorElement>("[data-home-link]")?.focus({ preventScroll: true });
     };
     breakpoint.addEventListener("change", layoutChange);
+    document.addEventListener("keydown", keyboardFocus);
     document.addEventListener("focusin", outside);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("popstate", closeNavigation);
     window.addEventListener("shah:film-opening", closeNavigation);
     return () => {
       breakpoint.removeEventListener("change", layoutChange);
+      document.removeEventListener("keydown", keyboardFocus);
       document.removeEventListener("focusin", outside);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("popstate", closeNavigation);
@@ -265,10 +270,29 @@ export function Header() {
         }
       }} className={styles.skipLink}>{pick3(lang, isHome ? "Film overslaan en naar inhoud" : "Ga naar inhoud", isHome ? "Skip film to content" : "Skip to content", isHome ? "Пропустить фильм и перейти к содержанию" : "Перейти к содержанию")}</a>
       <div ref={barRef} data-site-header-bar className={`${styles.bar} mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8`}>
+        <button type="button" ref={menuToggleRef} data-open-navigation aria-haspopup="dialog"
+          onClick={event => {
+            if (open) closeMenu();
+            else {
+              const trigger = event.currentTarget;
+              trigger.toggleAttribute("data-pointer-focus", event.detail > 0);
+              trigger.focus({ preventScroll: true });
+              setEventsOpen(onEvents);
+              setOpen(true);
+            }
+          }}
+          className={styles.menuToggle}
+          aria-label={open ? pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню") : pick3(lang, "Menu openen", "Open menu", "Открыть меню")}
+          aria-expanded={open} aria-controls={open ? "mobile-navigation" : undefined}>
+          <svg aria-hidden="true" width="23" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+            <path d="M2 4h20M2 11h20M2 18h14" />
+          </svg>
+        </button>
         <Link data-home-link href="/" aria-label="Shah Restaurant · Amsterdam" className={styles.brand} onClick={closeMenu}>
           <BrandLogo className={styles.brandArtwork} alt="" eager={!isHome || scrolled} />
           <BrandLogo variant="mark" className={styles.brandMark} alt="" eager={!isHome || scrolled} />
           <span className={styles.brandCaption}>Restaurant · Amsterdam</span>
+          <span className={styles.mobileWordmark}>Shah<small>Restaurant</small></span>
         </Link>
         <nav aria-label={pick3(lang, "Hoofdnavigatie", "Primary navigation", "Основная навигация")} className={styles.desktopNav}>
           {topLinks}
@@ -286,7 +310,7 @@ export function Header() {
 
         <div className={styles.headerActions}>
           <div className={styles.languageControl} onFocus={() => { if (open) closeMenu(); }}><LanguageToggle /></div>
-          <button type="button" onClick={toggleTheme}
+          <button type="button" className={styles.themeControl} onClick={toggleTheme}
             aria-label={theme === "light" ? t.common.darkMode : t.common.lightMode}
             title={theme === "light" ? t.common.darkMode : t.common.lightMode} suppressHydrationWarning>
             <span className="grid place-items-center" suppressHydrationWarning>
@@ -309,16 +333,6 @@ export function Header() {
             aria-label={reserve} aria-current={page === "reservations" ? "page" : undefined}>
             <FaCalendarCheck aria-hidden="true" /><span>{reserve}</span>
           </Link>
-          <button type="button" ref={menuToggleRef} data-open-navigation aria-haspopup="dialog"
-            onClick={() => {
-              if (open) closeMenu();
-              else { menuToggleRef.current?.focus({ preventScroll: true }); setEventsOpen(onEvents); setOpen(true); }
-            }}
-            className={styles.menuToggle}
-            aria-label={open ? pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню") : pick3(lang, "Menu openen", "Open menu", "Открыть меню")}
-            aria-expanded={open} aria-controls={open ? "mobile-navigation" : undefined}>
-            {open ? <FaXmark aria-hidden="true" /> : <FaBars aria-hidden="true" />}
-          </button>
         </div>
       </div>
       {open && (
@@ -346,7 +360,15 @@ export function Header() {
               {destination({ href: "/#visit", label: visitLabel })}
               {utilityLinks}
             </div>
-            <LanguageToggle inline />
+            <div className={styles.drawerPreferences}>
+              <LanguageToggle inline />
+              <button type="button" className={styles.drawerTheme} onClick={toggleTheme}
+                aria-label={theme === "light" ? t.common.darkMode : t.common.lightMode}
+                aria-pressed={theme === "light"} suppressHydrationWarning>
+                {theme === "light" ? <FaMoon aria-hidden="true" /> : <FaSun aria-hidden="true" />}
+                {theme === "light" ? t.common.darkMode : t.common.lightMode}
+              </button>
+            </div>
           </nav>
         </div>
         </SideDrawer>
