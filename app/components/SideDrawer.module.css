@@ -1,0 +1,19 @@
+:global(html):has(.drawer[open]) { overflow: hidden; }
+.drawer[data-drawer] {
+  --side-padding: clamp(16px, 5vw, 26px);
+  position: fixed; inset: 0 auto 0 0; width: min(390px, calc(100vw - 38px)); max-width: none;
+  height: 100dvh; max-height: 100dvh; overflow: hidden; margin: 0; padding: 0;
+  background: var(--shah-page); border: none; border-right: 1px solid var(--shah-line); color: var(--shah-ink);
+  box-shadow: 20px 0 70px #00151770; font-family: var(--font-jost), sans-serif;
+}
+.drawer::backdrop { background: rgb(0 15 19 / 73%); }
+.panel { display: grid; height: 100%; grid-template-rows: auto minmax(0, 1fr); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(12px,env(safe-area-inset-top)) 12px 12px var(--side-padding); border-bottom: 1px solid var(--shah-line); }
+.drawer .top h2 { font: 500 32px/1.1 var(--font-cormorant), serif; margin: 0; }
+.drawer .top button[data-close-drawer] { background: var(--shah-surface); color: var(--shah-gold); flex: none; display: grid; place-items: center; width: 46px; height: 46px; min-width: 46px; min-height: 46px; border: 1px solid var(--shah-line); border-radius: 50%; font-size: 19px; }
+.body { padding: 18px var(--side-padding) max(32px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--shah-gold) transparent; }
+.drawer :is(a,button):focus-visible { outline: 2px solid var(--shah-gold); outline-offset: -2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .drawer[open] { animation: arrive .22s cubic-bezier(.22,.61,.36,1); }
+  @keyframes arrive { from { transform: translateX(-100%); } to { transform: none; } }
+}

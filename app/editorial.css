@@ -42,26 +42,6 @@ main :is(.premium-panel, .card-lux), .dark main :is(.premium-panel, .card-lux) {
 @media (forced-colors: active) { .shah-frame::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .shah-frame img { transition: none !important; } }
 
-/* Menu: dish frames share the photographic grade; cards become flat planes. */
-:root body[data-cinematic-page="menu"] main article { border-radius: 0; box-shadow: none; }
-:root body[data-cinematic-page="menu"] main article:focus-within { box-shadow: none; }
-main .dish-img { background: var(--shah-soft); }
-main .dish-img img { filter: saturate(.9) contrast(1.04) sepia(.05); }
-main .dish-img::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--shah-grain) 0 0 / 160px 160px; opacity: .16; mix-blend-mode: soft-light; }
-main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transparent); }
-@media (forced-colors: active) { main .dish-img::after { content: none; } }
-
-/* Menu opening: type first, one framed photograph beside it on wider screens. */
-:root body[data-cinematic-page="menu"] main .order-hero-strip::before, :root body[data-cinematic-page="menu"] main .order-hero-strip::after { content: none; }
-:root body[data-cinematic-page="menu"] main .order-hero-strip .ornament-gem { display: none; }
-:root body[data-cinematic-page="menu"] main .order-hero-strip .ember-text { background: none; -webkit-text-fill-color: currentColor; }
-.order-hero-photo { display: none; margin: 0; }
-@media (min-width: 900px) {
-  :root body[data-cinematic-page="menu"] main .order-hero-strip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); column-gap: clamp(40px, 6vw, 96px); align-items: end; }
-  :root body[data-cinematic-page="menu"] main .order-hero-strip > :not(.order-hero-photo) { grid-column: 1; }
-  .order-hero-photo { display: block; grid-column: 2; grid-row: 1 / span 5; align-self: stretch; position: relative; }
-}
-
 /* Reservations opening: left-aligned type, hours as a plain line, framed photo beside. */
 :root body[data-cinematic-page="reservations"] main .reservation-hero-strip::before { content: none; }
 :root body[data-cinematic-page="reservations"] main .reservation-hero-strip { display: grid; gap: 0 clamp(40px, 6vw, 96px); padding: clamp(44px, 6vw, 88px) max(24px, calc((100% - 1216px) / 2)); text-align: left; }
@@ -76,26 +56,6 @@ main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transpar
   :root body[data-cinematic-page="reservations"] main .reservation-hero-strip { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); align-items: center; }
   .reservation-hero-photo { display: block; position: relative; aspect-ratio: 4 / 3; }
 }
-
-/* Menu on phones and tablets: editorial rows (square thumbnail, name, price,
-   two-line description, add control) so guests scan dishes, not cards. */
-@media (max-width: 1023px) {
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-products] { display: block; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; padding: 20px 0; border: 0; border-bottom: 1px solid var(--shah-line); border-radius: 0; background: transparent; box-shadow: none; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] .dish-img { width: 112px; aspect-ratio: 1 / 1; align-self: start; border: 0; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] .dish-img button { width: 36px; height: 36px; min-width: 36px; min-height: 36px; top: 4px; right: 4px; border-radius: 0; box-shadow: none; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] > div:last-child { padding: 0; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] h3 { font-size: 21px; line-height: 1.15; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] > div:last-child > p { margin-top: 6px; font-size: 13px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  :root body[data-cinematic-page="menu"] main [data-menu-mobile] [data-menu-dish] fieldset { margin-top: 12px; }
-}
-
-/* Cookie notice: a slim bar instead of a card over half the phone screen. */
-[data-cookie-notice] { padding: 0; }
-[data-cookie-notice] > div, .dark [data-cookie-notice] > div { max-width: none; margin: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
-[data-cookie-notice] p { font-size: 12px; line-height: 1.5; }
-[data-cookie-notice] button { min-height: 44px; border-radius: 0; font-size: 13px; }
-@media (min-width: 640px) { [data-cookie-notice] > div, .dark [data-cookie-notice] > div { padding-inline: max(24px, calc((100% - 1216px) / 2)); } }
 
 /* 404 and error states: same editorial voice as the rest of the site. */
 .shah-state { width: min(100% - 48px, 1216px); min-height: 62vh; margin: 0 auto; padding: clamp(64px, 10vw, 140px) 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border-bottom: var(--hairline); }
@@ -126,3 +86,142 @@ main .dish-img > span { color: color-mix(in srgb, var(--shah-gold) 45%, transpar
 .events-pages :is(a, div, article)[class*="rounded-3xl"] h3 { margin-top: 18px; font-size: 26px; font-weight: 500; }
 .events-pages details[class*="rounded"] { background: transparent; border-width: 0 0 1px; border-color: var(--shah-line); }
 .events-pages .animate-fade-up { animation: none; }
+
+/* One product card for both kitchens. Mixed galleries retain compact rows until
+   all their photos are connected. Missing photos never reserve blank tiles. */
+:root body[data-cinematic-page="menu"] main [data-menu-products] {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  align-items: stretch; gap: 14px;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-products] > div:only-child { grid-column: 1 / -1; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish] {
+  display: flex; align-items: stretch; min-width: 0; overflow: hidden; position: relative; isolation: isolate;
+  border: 1px solid var(--shah-line); border-radius: 12px; background: var(--shah-surface);
+  transition: border-color .2s, background-color .2s;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish]:is(:focus-within,:hover,[data-in-basket]) {
+  border-color: color-mix(in srgb, var(--shah-gold) 80%, var(--shah-line));
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] .dish-img {
+  position: relative; align-self: center; flex: none; width: clamp(95px, 26vw, 112px);
+  aspect-ratio: 1; background: var(--shah-soft); margin: 11px 0 11px 11px; border-radius: 8px; overflow: hidden;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] .dish-img img {
+  display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .45s var(--ease-cinema);
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] .dish-img:has(> span[role="img"]) { display: none; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-body] {
+  display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; justify-content: center;
+  padding: 16px 16px 12px; gap: 6px;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-heading] {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] h3 {
+  color: var(--shah-ink); font: 500 21px/1.26 var(--font-jost),sans-serif; overflow-wrap: anywhere;
+  margin: 0; text-wrap: pretty; letter-spacing: -.012em;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-details] {
+  display: grid; flex: none; place-items: center; position: relative; z-index: 3;
+  color: var(--shah-gold); font-size: 19px; width: 44px; height: 44px; margin: -9px -8px -6px 0;
+  background: transparent; border: 0; border-radius: 50%;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-details]:hover { background: var(--shah-soft); }
+:root body[data-cinematic-page="menu"] main [data-menu-dish] p { margin: 0; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-description] {
+  font: 400 15px/1.44 var(--font-jost),sans-serif; color: var(--shah-muted); overflow-wrap: anywhere;
+}
+:root body[data-cinematic-page="menu"] main [data-dish-badges] {
+  display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--shah-gold); font-size: 13px;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-order] {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  margin-top: auto; gap: 4px 8px; min-width: 0;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-price] {
+  color: var(--shah-gold); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-price] > span {
+  color: inherit; background: transparent; padding: 0; font: 500 18px/1.3 var(--font-jost),sans-serif; align-items: flex-start;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] fieldset {
+  display: flex; flex-direction: column; border: none; margin: 0 0 0 auto; padding: 0; min-width: 0;
+}
+:root body[data-cinematic-page="menu"] main article[data-side-options] fieldset { width: 100%; }
+:root body[data-cinematic-page="menu"] main article[data-pending] fieldset > button {
+  color: var(--shah-muted); background: transparent; box-shadow: none; padding: 0;
+  white-space: normal; font-size: 14px; line-height: 1.35; text-align: end; font-weight: 400; cursor: not-allowed;
+}
+/* Compact visual disc with a full-width touch target and separate details control. */
+:root body[data-cinematic-page="menu"] main article[data-menu-dish] fieldset :is(button[data-action],[data-quantity-stepper] button) {
+  display: grid; place-items: center; width: 46px; height: 46px; min-width: 46px; min-height: 46px;
+  color: var(--shah-button-ink); background: var(--shah-gold); border: 3px solid transparent;
+  background-clip: padding-box; border-radius: 50%; padding: 0; box-shadow: none; font-size: 16px;
+  transition: background-color .16s; transform: none;
+}
+:root body[data-cinematic-page="menu"] main article[data-menu-dish] fieldset > button[data-action] {
+  position: static; overflow: visible;
+}
+:root body[data-cinematic-page="menu"] main article[data-menu-dish] fieldset > button[data-action]::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; cursor: pointer; pointer-events: auto;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] fieldset [data-quantity-stepper] {
+  display: grid; align-items: center; grid-template-columns: 46px minmax(24px, 1fr) 46px; gap: 0;
+  background: transparent; padding: 0; min-width: 116px; text-align: center;
+}
+:root body[data-cinematic-page="menu"] main article[data-menu-dish] fieldset [data-quantity-stepper] > span {
+  font: 500 17px/1 var(--font-jost),sans-serif; color: var(--shah-ink); font-variant-numeric: tabular-nums;
+}
+:root body[data-cinematic-page="menu"] main article[data-menu-dish] fieldset [data-quantity-stepper] button:first-child {
+  background-color: var(--shah-line); color: var(--shah-ink);
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish] fieldset button[data-action]:enabled:hover { background-color: #efc479; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish] fieldset button:focus-visible { outline-offset: -2px; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-body] {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  align-content: center; gap: 0 12px; min-height: 104px; padding: 16px;
+}
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-body] > :not([data-dish-order]) { grid-column: 1; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-body] > :not(:first-child,:last-child) { margin-top: 5px; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-order] { display: contents; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-price] { grid-column: 1; margin-top: 5px; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] fieldset { grid-area: 1 / 2 / span 5 / 3; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo][data-pending] fieldset { max-width: 98px; }
+:root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo][data-side-options] fieldset { grid-area: auto / 1 / auto / 3; }
+:root body[data-cinematic-page="menu"] main [data-basket-sidebar] { max-height: calc(100dvh - var(--site-header-height) - 30px); overflow-y: auto; scrollbar-width: thin; }
+:root body[data-cinematic-page="menu"] main [data-basket-sidebar] > div { border-radius: 8px; box-shadow: none; }
+:root body[data-cinematic-page="menu"] main [data-basket-sidebar] [hidden] { display: none; }
+:root body[data-cinematic-page="menu"] main [data-cart-line] button { min-width: 44px; min-height: 44px; }
+@media (min-width: 1024px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-desktop] { padding-block: 24px 44px; grid-template-columns: 220px minmax(0,1fr) 285px; gap: 26px; }
+  :root body[data-cinematic-page="menu"] main [data-category-heading]:has(+ p) { padding-bottom: 12px; margin-bottom: 12px; }
+}
+@media (min-width: 1200px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-products] { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+  :root body[data-cinematic-page="menu"] main [data-photo-grid] [data-menu-dish] { flex-direction: column; }
+  :root body[data-cinematic-page="menu"] main [data-photo-grid] [data-menu-dish] .dish-img {
+    width: 100%; margin: 0; aspect-ratio: 1.65; border-radius: 0; border-bottom: 1px solid var(--shah-line);
+  }
+  :root body[data-cinematic-page="menu"] main [data-photo-grid] [data-menu-dish] [data-dish-body] { justify-content: flex-start; padding: 18px 18px 12px; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-desktop] { grid-template-columns: 205px minmax(0,1fr) 264px; gap: 18px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] .dish-img { width: 138px; }
+}
+@media (max-width: 1023px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-products] { gap: 12px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-body] { padding: 14px 12px 9px 14px; gap: 5px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-body] { min-height: 88px; padding: 14px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] h3 { font-size: 18px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-price] > span { font-size: 16px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-description] { font-size: 14px; line-height: 1.4; }
+}
+@media (max-width: 370px) {
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] .dish-img { width: 80px; margin: 9px 0 9px 9px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] [data-dish-body] { padding: 12px 10px 8px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish][data-no-photo] [data-dish-body] { padding: 12px; column-gap: 8px; }
+  :root body[data-cinematic-page="menu"] main [data-menu-dish] h3 { font-size: 17px; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion:no-preference) {
+  :root body[data-cinematic-page="menu"] main [data-menu-dish]:hover .dish-img img { transform: scale(1.035); }
+}

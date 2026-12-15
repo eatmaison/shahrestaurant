@@ -30,7 +30,14 @@
 .headerActions > :is(a,button):active { transform: translateY(1px); }
 .headerActions .reserve { border-radius: 32px; min-height: 48px; background: #e0af59; border-color: #e0af59; color: #0d4952; gap: .55rem; padding-inline: 1rem; font-size: .95rem; font-weight: 650; }
 .headerActions .reserve:hover { background: #edc581; border-color: #edc581; }
-.cartBadge { position: absolute; top: -4px; right: -5px; background: #e0af59; color: #0d4952; font-size: .72rem; line-height: 1.65; min-width: 20px; padding-inline: .25rem; border-radius: 22px; font-weight: 700; }
+.headerActions > [data-header-cart] {
+  width:auto; min-width:44px; min-height:44px; padding:0 6px; gap:5px;
+  color:var(--shah-gold); display:inline-flex; align-items:center; justify-content:center;
+  border:0; background:transparent; box-shadow:none;
+}
+.headerActions > [data-header-cart]:hover { color:var(--shah-ink); background:transparent; box-shadow:none; }
+.headerActions [data-header-cart] svg { width:20px; height:22px; }
+.cartBadge { display:inline; color:inherit; font:600 14px/1 var(--font-jost); font-variant-numeric:tabular-nums; }
 .desktopNav { display: none; align-items: center; gap: 2px; }
 .desktopNav :is(a, summary), .mobileLinks :is(a,button), .languageMenu li :is(a,button) {
   display: flex; align-items: center; min-height: 48px; color: var(--shah-ink);
@@ -59,12 +66,8 @@
 .languageMenu :is([aria-current],[aria-pressed="true"]) { box-shadow: inset 3px 0 var(--shah-brand-gold); }
 .languageMenu small, .languageNote, .inlineLanguages small { color: var(--shah-muted); font-size: .8rem; }
 .languageNote { padding-inline: 12px; }
-.mobilePanel {
-  position: absolute; top: 100%; inset-inline: 0; padding: 12px max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom));
-  max-height: calc(100dvh - var(--site-header-height, 88px)); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--shah-surface); border-block: 1px solid var(--shah-line); box-shadow: 0 16px 32px #062b3226;
-  scroll-padding-block: 12px;
-}
+.mobilePanel { padding-block: 4px max(16px, env(safe-area-inset-bottom)); }
+.mobilePanel :is(a,button) { overflow-wrap:anywhere; }
 .mobilePanel nav { max-width: 760px; margin-inline: auto; }
 .quickLinks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .quickLinks a { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; text-align: center; min-height: 48px; padding: 8px 4px; line-height: 1.3; font-weight: 600; font-size: .94rem; border: 1px solid var(--shah-line); border-radius: 8px; }
@@ -75,8 +78,8 @@
 .mobileLinks :is(a, button) { font-size: 1rem; justify-content: space-between; }
 .mobileEvents { margin-left: 14px; padding-left: 10px; border-left: 1px solid var(--shah-line); }
 .inlineLanguages ul { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin-top: 6px; border-top: 1px solid var(--shah-line); padding-top: 10px; }
-.inlineLanguages li { display: flex; flex: 1; }
-.inlineLanguages :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; font-size: .94rem; border-radius: 6px; min-height: 48px; padding: 6px 4px; }
+.inlineLanguages li { display: flex; flex: 1 1 auto; }
+.inlineLanguages :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; font-size: .94rem; border-radius: 6px; min-height: 48px; padding: 6px 4px; overflow-wrap: normal; }
 .inlineLanguages li span { display: none; }
 .inlineLanguages :is([aria-current],[aria-pressed="true"]) { font-weight: 650; background: var(--shah-soft); text-decoration: underline; text-underline-offset: .25em; }
 @media (min-width: 1280px) {
@@ -108,5 +111,6 @@
   .quickLinks { grid-template-columns: 1fr 1fr; }
   .quickLinks a:first-child { grid-column: 1 / -1; }
   .quickLinks svg { flex-basis: auto; }
+  .inlineLanguages :is(a,button) { font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { .header, .header *, .header *::after { animation: none !important; transition: none !important; } }

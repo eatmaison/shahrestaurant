@@ -102,7 +102,10 @@ const imports = {
   "./header.module.css": { default: {} }, "./footer.module.css": { default: {} },
   "./socialIcons": { SOCIAL_PLATFORMS: [] }, "./other-brands": { OtherBrands: () => null },
 };
-const { Header } = load("app/components/header.tsx", imports);
+const drawer = load("app/components/SideDrawer.tsx", {
+  "./SideDrawer.module.css": { default: {} }, "./icons/fa6": imports["./icons/fa6"],
+});
+const { Header } = load("app/components/header.tsx", { ...imports, "./SideDrawer": drawer });
 const { Footer } = load("app/components/footer.tsx", imports);
 const render = Component => renderToStaticMarkup(React.createElement(Component));
 test("server markup keeps the film skip, guest tools and locale-aware footer without expired dates", () => {

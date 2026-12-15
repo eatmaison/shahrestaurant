@@ -9,6 +9,7 @@ import "./optimizations.css";
 import "./accessibility.css";
 import "./dark-gold.css";
 import "./editorial.css";
+import "./notice.css";
 import "./festive.css";
 import { CinematicSections } from "./components/CinematicSections";
 import { Providers } from "./providers";
@@ -89,10 +90,9 @@ export default async function RootLayout({
       <body data-cinematic-page={route && route.key !== "home" ? route.key : undefined} data-festive={snow ? "christmas" : undefined} className="flex min-h-full flex-col">
         <Providers initialLang={initialLang} initialDictionaries={initialDictionaries}>
           <CinematicSections />
-          {/* Fixed to the bottom of the screen; placed first so it is parsed and painted with the first frame, not after the streamed page. */}
-          <CookieConsent initialAcknowledged={initialAcknowledged} />
           <Header />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
+          <CookieConsent initialAcknowledged={initialAcknowledged} />
           <Footer />
           {snow && <Snowfall />}
         </Providers>

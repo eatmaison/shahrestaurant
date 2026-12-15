@@ -157,3 +157,83 @@
   .evening { transition:transform 150ms ease,border-color 150ms ease; }
   .evening:hover { transform:perspective(900px) translateZ(4px) rotateX(1deg); }
 }
+
+.shell .header {
+  background:var(--shah-surface); border:1px solid var(--shah-line); border-radius:16px;
+  padding:clamp(16px,2vw,26px); align-items:center; position:relative; isolation:isolate; overflow:hidden;
+}
+.header::before {
+  content:""; position:absolute; inset:-18% 31% -18% auto; width:24%; opacity:.045;
+  background:url("/brand/shah-mark-gold-v1.svg") no-repeat center / contain; z-index:-1;
+}
+.title { min-width:0; flex:1; }
+.title .signature { margin:0 0 6px; font-size:12px; font-weight:600; color:var(--shah-gold); letter-spacing:.12em; text-transform:uppercase; }
+.title h1 { font:500 clamp(32px,3vw,46px)/1.07 var(--font-cormorant),Georgia,serif; letter-spacing:-.02em; }
+.shell .header .tools { min-width:0; justify-content:flex-end; }
+.shell .header .tools > a { background:var(--shah-button); color:var(--shah-button-ink); border-color:var(--shah-button); }
+.shell .nav { border:0; padding:0; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin:14px 0 20px; overflow:visible; }
+.shell .nav a,.shell .nav a[aria-current=page] {
+  border-radius:8px; border:1px solid var(--shah-line); background:var(--shah-surface); padding:10px 6px;
+  justify-content:center; text-align:center; font-size:14px; white-space:normal; overflow-wrap:anywhere; line-height:1.24;
+}
+.shell .nav a svg { color:var(--shah-gold); flex:none; }
+.shell .nav a[aria-current=page] { background:var(--shah-button); color:var(--shah-button-ink); border-color:var(--shah-button); box-shadow:none; }
+.shell .nav a[aria-current=page] svg { color:inherit; }
+.shell .nav a:hover { border-color:var(--shah-gold); }
+.workspaceSkip:not(:focus-visible) { position:absolute; clip-path:inset(50%); height:1px; min-height:0; width:1px; overflow:hidden; }
+@media(max-width:1100px) {
+  .shell .nav { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .shell .nav a:last-child { grid-column:span 2; }
+  .shell .header { flex-wrap:wrap; gap:14px; }
+  .shell .title { flex-basis:100%; }
+  .shell .header .tools { justify-content:flex-start; }
+}
+@media(max-width:660px) {
+  .shell .nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shell .tools .refreshControls { flex-wrap:wrap; }
+  .shell .nav a { font-size:13px; gap:6px; }
+  .shell .header .button { padding-inline:10px; min-height:44px; }
+  .shell .title p:not(.signature) { margin-top:5px; font-size:13px; }
+}
+
+/* The shared menu editor sits inside the product filters. Leave room for
+   item names and use the existing accessible edit button on narrow screens. */
+.shell .panel[aria-labelledby="shah-togo-title"] {
+  scroll-margin-block:16px;
+}
+.shell .panel[aria-labelledby="shah-togo-title"] h3 {
+  font:500 26px/1.1 var(--font-cormorant),serif;
+}
+.shell .panel[aria-labelledby="shah-togo-title"] .rows { margin-top:10px; }
+.shell .panel[aria-labelledby="shah-togo-title"] .rows li {
+  display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:12px;
+  min-height:72px; border-bottom:1px solid var(--shah-line);
+}
+.shell .panel[aria-labelledby="shah-togo-title"] .rows li > span:first-child {
+  background:var(--shah-soft); color:var(--shah-muted);
+}
+.shell .panel[aria-labelledby="shah-togo-title"] .rows li > span:nth-child(2) {
+  font-size:14px; font-variant-numeric:tabular-nums; color:var(--shah-gold); line-height:1.4;
+}
+.shell .panel[aria-labelledby="shah-togo-title"] .rows strong {
+  font-size:15px; font-weight:550; color:var(--shah-ink);
+}
+@media (max-width:540px) {
+  .shell .panel[aria-labelledby="shah-togo-title"] {
+    padding:16px 0 0; margin-inline:-10px; border:0; border-top:1px solid var(--shah-line);
+    background:none; border-radius:0; box-shadow:none;
+  }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows li {
+    grid-template-columns:32px minmax(0,1fr) 44px; gap:8px;
+  }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows li > span:first-child { width:32px; height:36px; }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows .button {
+    padding:0; min-height:44px; width:44px; gap:0; font-size:0; color:var(--shah-gold);
+  }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows .button svg { font-size:16px; }
+}
+@media (max-width:359px) {
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows li { grid-template-columns:minmax(0,1fr) 44px; }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows li > span:first-child:not(:has(img)) { display:none; }
+  .shell .panel[aria-labelledby="shah-togo-title"] .rows li:has(img) { grid-template-columns:30px minmax(0,1fr) 44px; }
+}

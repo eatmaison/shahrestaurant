@@ -71,10 +71,11 @@ export function CookieConsent({ initialAcknowledged }: { initialAcknowledged: bo
   };
 
   return <>{allowed && <VisitObserver />}{visible && (
-    <div data-cookie-notice role="region" aria-label="Cookies" className="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6">
-      <div className="card-lux mx-auto flex max-w-3xl flex-col gap-4 rounded-2xl p-5 shadow-2xl sm:flex-row sm:items-center">
+    <div data-cookie-notice role="region" aria-label="Cookies" className="shah-cookie" data-preferences={preferences || undefined}>
+      <div className="cookie-panel">
         <p className="flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {pick3(lang, "We gebruiken noodzakelijke opslag voor inloggen, uw winkelmand en voorkeuren. Alleen met uw toestemming bewaren we beperkte bezoekbronnen en activiteitssignalen gedurende maximaal 30 dagen voor analyse. Geen advertentietrackers.", "We use required storage for login, your cart and preferences. Only with your permission do we record limited visit sources and activity signals for up to 30 days for analysis. No advertising trackers.", "Мы используем необходимое хранилище для входа, корзины и настроек. Только с вашего согласия мы сохраняем ограниченные данные об источниках визитов и активности до 30 дней для анализа. Никаких рекламных трекеров.")}{" "}
+          <span>{pick3(lang, "We bewaren je mandje en voorkeuren en houden je ingelogd.", "We save your basket and preferences and keep you signed in.", "Мы сохраняем вход, корзину и настройки.")}</span>{" "}
+          {pick3(lang, "Optionele bezoekanalyse tot 30 dagen.", "Optional visit analytics for up to 30 days.", "Аналитика по желанию, до 30 дней.")}{" "}
           <Link href="/privacy" className="font-semibold text-emerald-600 underline underline-offset-2 hover:text-emerald-500 dark:text-emerald-400">
             {t.footer.privacy}
           </Link>
@@ -90,10 +91,10 @@ export function CookieConsent({ initialAcknowledged }: { initialAcknowledged: bo
           </button>
           <button
             type="button"
-            onClick={() => choose("accepted")}
+            data-allow-analytics onClick={() => choose("accepted")}
             className="min-h-12 rounded-full bg-emerald-500 px-5 py-2 text-sm font-bold text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-600"
           >
-            {pick3(lang, "Bezoekanalyse toestaan", "Allow visit analytics", "Разрешить аналитику визитов")}
+            {pick3(lang, "Analyse toestaan", "Allow analytics", "Разрешить аналитику")}
           </button>
           {preferences && <button type="button" onClick={() => { acknowledgeNotice(); setVisible(false); setPreferences(false); trigger.current?.focus({ preventScroll: true }); }} className="min-h-12 rounded-full border px-4 py-2 text-sm">{pick3(lang, "Sluiten", "Close", "Закрыть")}</button>}
         </div>

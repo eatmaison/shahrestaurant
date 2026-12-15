@@ -1,18 +1,25 @@
 "use client";
-
 import { ShahArrow } from "./ShahArrow";
+
 import Link from "./LocaleLink";
 import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
+import { SideDrawer } from "./SideDrawer";
 import { BrandLogo } from "./BrandLogo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  FaBars, FaCalendarCheck, FaCartShopping, FaChevronDown, FaClock, FaLocationDot,
+  FaBars, FaCalendarCheck, FaChevronDown, FaClock, FaLocationDot,
   FaMoon, FaPhone, FaSun, FaXmark,
 } from "./icons/fa6";
 import { useLang, useStore, useTheme } from "../providers";
 import { activeDestination, DIRECTIONS, focusBookingDate, languageDestination, PHONE, useVisitInfo } from "./guestNavigation";
 import styles from "./header.module.css";
+
+export function BagIcon() {
+  return <svg aria-hidden="true" width="20" height="22" viewBox="0 0 24 26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+    <path d="M4 8h16l1.5 15H2.5L4 8Z" /><path d="M8 11V6a4 4 0 0 1 8 0v5" />
+  </svg>;
+}
 
 const LANGUAGES = [
   { code: "nl", name: "Nederlands" },
@@ -295,17 +302,17 @@ export function Header() {
                 window.dispatchEvent(new Event("open-cart-modal"));
               }
             }} aria-label={cartLabel} title={cartLabel} data-header-cart>
-            <FaCartShopping aria-hidden="true" />
+            <BagIcon />
             {cartCount > 0 && <span className={styles.cartBadge} aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
           </Link>
           <Link href="/reservations" onClick={bookClick} className={`${styles.reserve} btn-shine`}
             aria-label={reserve} aria-current={page === "reservations" ? "page" : undefined}>
             <FaCalendarCheck aria-hidden="true" /><span>{reserve}</span>
           </Link>
-          <button type="button" ref={menuToggleRef}
+          <button type="button" ref={menuToggleRef} data-open-navigation aria-haspopup="dialog"
             onClick={() => {
               if (open) closeMenu();
-              else { setEventsOpen(onEvents); setOpen(true); }
+              else { menuToggleRef.current?.focus({ preventScroll: true }); setEventsOpen(onEvents); setOpen(true); }
             }}
             className={styles.menuToggle}
             aria-label={open ? pick3(lang, "Menu sluiten", "Close menu", "Закрыть меню") : pick3(lang, "Menu openen", "Open menu", "Открыть меню")}
@@ -315,6 +322,7 @@ export function Header() {
         </div>
       </div>
       {open && (
+        <SideDrawer kind="navigation" lang={lang} title={pick3(lang,"Navigatie","Navigation","Навигация")} close={closeMenu}>
         <div data-site-mobile-panel className={styles.mobilePanel}>
           <nav id="mobile-navigation" aria-label={pick3(lang, "Mobiele navigatie", "Mobile navigation", "Мобильная навигация")}>
             <div className={styles.quickLinks}>
@@ -341,6 +349,7 @@ export function Header() {
             <LanguageToggle inline />
           </nav>
         </div>
+        </SideDrawer>
       )}
     </header>
   );

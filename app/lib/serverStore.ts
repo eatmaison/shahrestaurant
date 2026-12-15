@@ -471,6 +471,7 @@ async function loadOrders(userId?: string): Promise<Order[]> {
            ORDER BY created_at DESC
            LIMIT 1
          ) p ON true
+         WHERE COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht'
          ORDER BY o.created_at DESC`
       )) as any[]);
   if (orderRows.length === 0) return [];

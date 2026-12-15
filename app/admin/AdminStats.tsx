@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import type { RangeFilter } from "../lib/adminMetrics";
@@ -14,6 +14,7 @@ import { prepareStatistics, quickRange, statisticsForRange, type Comparison } fr
 import { StatisticsPatterns, StatisticsQuality, StatisticsSummary } from "./StatisticsSummary";
 import { StatisticsTrend } from "./StatisticsTrend";
 import { StatisticsDays, StatisticsProducts } from "./StatisticsTables";
+import { PaidOrders } from "./RestaurantOperations";
 import styles from "./admin.module.css";
 import ui from "./statistics.module.css";
 
@@ -26,8 +27,15 @@ export default function AdminStats() {
   // Only compare through the loaded snapshot. A paused or offline tab must not
   // silently extend today's empty period while the order list stays unchanged.
   const now = dataUpdatedAt;
-  const data = useMemo(() => prepareStatistics(orders, now), [orders, now]);
+  const data = useMemo(() => prepareStatistics(orders.filter(o=>o.shopLocation !== "utrecht"), now), [orders, now]);
   const report = useMemo(() => now ? statisticsForRange(data, range, now, compare) : undefined, [data, range, now, compare]);
+  // Dashboard links can arrive before the asynchronous admin snapshot.
+  const ready = Boolean(now);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.location.hash.slice(1);
+    if (id === "taurus-sales" || id === "kitchen-report") document.getElementById(id)?.scrollIntoView({ block:"start" });
+  }, [ready]);
   const rangeKey = now ? rangeFilename(range, now) : "";
   const change = (next: RangeFilter) => { setPriorSelection(undefined); setRange(next); };
   const focusDates = () => requestAnimationFrame(() => document.getElementById("statistics-dates")?.focus());
@@ -39,18 +47,20 @@ export default function AdminStats() {
     <nav aria-label={nl ? "Statistieken" : "Statistics"} className={ui.tools}>
       <a href="#statistics-dates">{nl ? "Besteloverzicht" : "Order overview"}</a>
       {report && <>
+        <a href="#kitchen-report">{nl?"Keukens":"Kitchens"}</a>
         <a href="#workspace-progress">{nl ? "Bestelverloop" : "Order trends"}</a>
         <a href="#statistics-products">{nl ? "Menuprestaties" : "Menu performance"}</a>
         <a href="#customer-insights-title">{nl ? "Klantgroepen" : "Customer groups"}</a>
       </>}
       <a href="#taurus-sales">{nl ? "Taurus kassaverkoop" : "Taurus till sales"}</a>
+      <a href="/admin/stock">{nl?"Drankvoorraad":"Drinks stock"}</a>
     </nav>
     <section className={ui.panel} aria-labelledby="statistics-dates">
       <div className={ui.top}>
         <h2 tabIndex={-1} id="statistics-dates">{nl ? "Bestelperiode" : "Order dates"}</h2>
         <p className={ui.note}>{nl ? "Geladen op " : "Loaded "}{absoluteTime(now, lang)} · Amsterdam</p>
       </div>
-      <p className={ui.note}>{nl ? "Alle merken in het gedeelde bestelsysteem. Reserveringen en kassabonnen zijn niet inbegrepen. Taurus heeft een eigen periodefilter." : "All brands in the shared ordering system. Reservations and till receipts are excluded. Taurus uses a separate date filter."}</p>
+      <p className={ui.note}>{nl ? "Online bestellingen in Amsterdam-Noord. Reserveringen en kassabonnen zijn niet inbegrepen. Taurus heeft een eigen periodefilter." : "Online orders in Amsterdam-Noord. Reservations and till receipts are excluded. Taurus uses a separate date filter."}</p>
       <AdminDateRange value={range} onChange={change} now={now} lang={lang}/>
       <div className={ui.tools}>
         {([["yesterday", nl ? "Gisteren" : "Yesterday"], ["completeWeek", nl ? "7 volledige dagen" : "7 complete days"], ["month", nl ? "Deze maand" : "Month to date"], ["year", nl ? "Dit jaar" : "Year to date"]] as const)
@@ -61,6 +71,7 @@ export default function AdminStats() {
     </section>
     {!report ? <p role="status" className={styles.notice}>{nl ? "Kies een geldige periode vanaf 1970 om de bestellingen te bekijken." : "Select valid dates from 1970 onward to view orders."}</p> : <>
       <StatisticsSummary report={report} lang={lang} compare={compare} onCompare={setCompare}/>
+      <PaidOrders orders={data.clean} matches={report.matches}/>
       <div id="workspace-progress" tabIndex={-1}>
         <StatisticsTrend key={rangeKey} days={report.daily} lang={lang} onInspect={inspect}/>
       </div>

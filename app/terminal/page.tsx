@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { amsterdamDateKey } from "../lib/adminMetrics";
+import ui from "../admin/restaurantOperations.module.css";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  FaBellConcierge,
   FaCashRegister,
   FaCircleCheck,
   FaClock,
@@ -243,18 +244,30 @@ function printFromKassa(order: Order, lang: string): void {
 const LS_SEEN = "tm.terminal.seen";
 const LS_AUTOPRINT = "tm.terminal.autoprint";
 
+// A change in another tab must not switch printing on in this terminal.
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+function savedPrintPreference() {
+  try { return localStorage.getItem(LS_AUTOPRINT) === "1"; }
+  catch { return false; }
+}
+
 export default function TerminalPage() {
   const { t, lang } = useLang();
-  const { currentUser, orders: allOrders, updateOrderStatus, refresh, hydrated } = useStore();
+  const { currentUser, orders: allOrders, updateOrderStatus, refresh, hydrated, catalogStatus, dataUpdatedAt } = useStore();
   const orders = useMemo(() => allOrders.filter(order => order.shopLocation !== "utrecht"), [allOrders]);
 
-  const [autoPrint, setAutoPrint] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
+  const initialPreference = useMemo(() => mounted && savedPrintPreference(), [mounted]);
+  const [printOverride, setPrintOverride] = useState<boolean>();
+  const autoPrint = printOverride ?? initialPreference;
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [flash, setFlash] = useState<string[]>([]);
   const seenRef = useRef<Set<string>>(new Set());
   const audioRef = useRef<AudioContext | null>(null);
   const autoPrintRef = useRef(false);
-  autoPrintRef.current = autoPrint;
+  useEffect(() => { autoPrintRef.current = autoPrint; }, [autoPrint]);
 
   const isStaff = currentUser?.role === "admin";
 
@@ -279,14 +292,16 @@ export default function TerminalPage() {
   useEffect(() => {
     try {
       seenRef.current = new Set(JSON.parse(localStorage.getItem(LS_SEEN) ?? "[]"));
-      setAutoPrint(localStorage.getItem(LS_AUTOPRINT) === "1");
     } catch {
       /* ignore */
     }
   }, []);
 
-  /* Best-effort: unlock audio + keep the screen on as soon as the terminal opens (no tap needed). */
+  // Staff must be signed in before the terminal may keep the device awake.
   useEffect(() => {
+    if (!isStaff) return;
+    let disposed = false;
+    let lock: WakeLockSentinel | undefined;
     const unlockAudio = async () => {
       try {
         audioRef.current = audioRef.current ?? new AudioContext();
@@ -298,14 +313,16 @@ export default function TerminalPage() {
     const requestWakeLock = async () => {
       try {
         // Keep the terminal screen awake while the feed is open.
-        const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<unknown> } };
-        await nav.wakeLock?.request("screen");
+        if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+        const nextLock = await navigator.wakeLock?.request("screen");
+        if (disposed) await nextLock?.release();
+        else lock = nextLock;
       } catch {
         /* not supported - staff can raise the screen timeout instead */
       }
     };
-    unlockAudio();
-    requestWakeLock();
+    void requestWakeLock();
+    document.addEventListener("visibilitychange", requestWakeLock);
     // Autoplay policies block audio until a real gesture - silently retry on the first tap.
     const retryUnlock = () => {
       unlockAudio();
@@ -317,17 +334,25 @@ export default function TerminalPage() {
     return () => {
       window.removeEventListener("pointerdown", retryUnlock);
       window.removeEventListener("keydown", retryUnlock);
+      document.removeEventListener("visibilitychange", requestWakeLock);
+      disposed = true;
+      void lock?.release().catch(() => undefined);
+      void audioRef.current?.close().catch(() => undefined);
+      audioRef.current = null;
     };
-  }, []);
+  }, [isStaff]);
 
-  /* Poll for new orders every 15 seconds. */
   useEffect(() => {
-    const id = setInterval(() => {
-      refresh().then(() => setLastUpdate(new Date()));
-    }, 15_000);
-    refresh().then(() => setLastUpdate(new Date()));
-    return () => clearInterval(id);
-  }, [refresh]);
+    if (!isStaff) return;
+    let active = true;
+    const poll = async () => {
+      const updated = await refresh();
+      if (updated && active) setLastUpdate(new Date());
+    };
+    const timer = setInterval(poll, 15_000);
+    void poll();
+    return () => { active = false; clearInterval(timer); };
+  }, [isStaff, refresh]);
 
   /* Detect newly arrived orders -> beep, flash, optionally print. */
   useEffect(() => {
@@ -354,20 +379,19 @@ export default function TerminalPage() {
   }, [orders, isStaff]);
 
   const toggleAutoPrint = useCallback(() => {
-    setAutoPrint((v) => {
-      localStorage.setItem(LS_AUTOPRINT, v ? "0" : "1");
-      return !v;
-    });
-  }, []);
+    setPrintOverride(!autoPrint);
+    try { localStorage.setItem(LS_AUTOPRINT, autoPrint ? "0" : "1"); }
+    catch { /* The preference still works for the current session. */ }
+  }, [autoPrint]);
 
   const active = useMemo(
     () => orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && o.status !== "delivered").sort((a, b) => a.createdAt - b.createdAt),
     [orders]
   );
   const doneToday = useMemo(() => {
-    const start = new Date().setHours(0, 0, 0, 0);
-    return orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && o.status === "delivered" && o.createdAt >= start).length;
-  }, [orders]);
+    const today = amsterdamDateKey(dataUpdatedAt);
+    return orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && o.status === "delivered" && Number.isFinite(o.createdAt) && o.createdAt <= dataUpdatedAt && amsterdamDateKey(o.createdAt) === today).length;
+  }, [orders, dataUpdatedAt]);
 
   const statusLabels: Record<OrderStatus, string> = {
     new: t.fulfillment.statusNew,
@@ -402,22 +426,23 @@ export default function TerminalPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-3 py-6 sm:px-6">
+    <div className={`${ui.terminal} mx-auto max-w-3xl px-3 py-6 sm:px-6`}>
+      <header className={ui.heading}>
+        <div><p>Shah Restaurant · Amsterdam-Noord</p><h1>{t.terminal.title}</h1></div>
+        <Link prefetch={false} href="/admin">← {t.nav.admin}</Link>
+      </header>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display flex items-center gap-2.5 text-2xl font-semibold text-slate-900 dark:text-white">
-            <FaBellConcierge className="text-emerald-600 dark:text-emerald-400" /> {t.terminal.title}
-          </h1>
           <p className="mt-1 flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
             </span>
-            {t.terminal.live}
+            {catalogStatus === "error" ? (lang === "nl" ? "Verbinding verbroken · laatste gegevens" : "Disconnected · last known data") : t.terminal.live}
             {lastUpdate && (
               <span className="font-normal text-slate-400">
-                · {t.terminal.lastUpdate} {lastUpdate.toLocaleTimeString()}
+                · {t.terminal.lastUpdate} {lastUpdate.toLocaleTimeString(lang === "nl" ? "nl-NL" : "en-GB",{timeZone:"Europe/Amsterdam"})}
               </span>
             )}
           </p>
@@ -457,6 +482,7 @@ export default function TerminalPage() {
                 return (
                   <li
                     key={o.id}
+                    data-ticket={isNew ? 'new' : 'active'}
                     className={`rounded-3xl border-2 p-4 transition sm:p-5 ${
                       isNew
                         ? "animate-pulse-soft border-emerald-500 bg-emerald-500/10"

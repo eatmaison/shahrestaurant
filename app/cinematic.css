@@ -51,42 +51,13 @@ body[data-cinematic-page="reservations"] {
   }
 }
 
-/* Menu: a wide food-led opening, then a quiet catalogue with sculpted cards. */
-body[data-cinematic-page="menu"] main .order-hero-strip {
-  display: block; position: relative; isolation: isolate; overflow: hidden; max-width: none;
-  padding: clamp(52px, 7vw, 98px) max(24px, calc((100% - 1216px) / 2));
-  margin: 0 auto 42px; background: var(--shah-brand-teal); color: #f7f2e7;
-  border-block: 1px solid color-mix(in srgb, var(--shah-brand-gold) 32%, transparent);
-}
-body[data-cinematic-page="menu"] main .order-hero-strip::before {
-  content: ""; position: absolute; z-index: -2; inset: -30px; pointer-events: none;
-  background: linear-gradient(90deg, var(--shah-brand-teal) 10%, color-mix(in srgb, var(--shah-brand-teal) 91%, transparent) 42%, color-mix(in srgb, var(--shah-brand-teal) 16%, transparent)), var(--cinema-menu-photo) right 45% / 62% auto no-repeat, var(--cinema-menu-placeholder) right 45% / 62% auto no-repeat;
-  transform: translate3d(0, var(--cinema-parallax, 0px), 0) scale(1.04);
-}
-body[data-cinematic-page="menu"] main .order-hero-strip::after {
-  content: ""; position: absolute; pointer-events: none; inset: 22px;
-  border: 1px solid color-mix(in srgb, var(--shah-brand-gold) 28%, transparent);
-  mask-image: linear-gradient(90deg, #000, transparent 72%);
-}
-body[data-cinematic-page="menu"] main .order-hero-strip > :not(.pointer-events-none) { position: relative; z-index: 1; }
-body[data-cinematic-page="menu"] main .order-hero-strip h1 { max-width: 760px; margin-top: 20px; font-size: clamp(46px, 6vw, 80px); line-height: 1.02; letter-spacing: -.035em; }
-body[data-cinematic-page="menu"] main .order-hero-strip h1 > span { color: #f7f2e7; -webkit-text-fill-color: currentColor; }
-body[data-cinematic-page="menu"] main .order-hero-strip > .lux-overline { color: var(--shah-brand-gold); }
-body[data-cinematic-page="menu"] main .order-hero-strip > p { max-width: 540px; margin-top: 22px; font-size: 16px; line-height: 1.85; color: #bdd1cf; }
-body[data-cinematic-page="menu"] main .order-hero-strip > .gold-rule { width: 100px; margin-top: 30px; background: var(--shah-brand-gold); }
+/* Menu cards and basket */
 body[data-cinematic-page="menu"] main aside > .premium-panel,
 body[data-cinematic-page="menu"] main aside > .space-y-3 > div { border-top: 2px solid var(--shah-gold); box-shadow: var(--cinema-shadow); background: var(--shah-surface); }
 body[data-cinematic-page="menu"] main section > div:has(> .gold-rule) { margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--shah-line); }
 body[data-cinematic-page="menu"] main section > div:has(> .gold-rule) h2 { font-size: 28px; font-weight: 500; }
-body[data-cinematic-page="menu"] main article { position: relative; border: 1px solid var(--shah-line); border-radius: 10px; overflow: hidden; background: var(--shah-surface); box-shadow: inset 0 1px 0 var(--shah-edge), 0 2px 0 var(--shah-line), 0 16px 34px color-mix(in srgb, var(--shah-brand-teal) 7%, transparent); transition: box-shadow .55s var(--cinema-ease), border-color .4s; }
-body[data-cinematic-page="menu"] main article > div:last-child { padding: 22px 20px; }
-body[data-cinematic-page="menu"] main article h3 { font-size: 25px; font-weight: 500; line-height: 1.14; }
-body[data-cinematic-page="menu"] main article > div:last-child > p { margin-top: 12px; line-height: 1.8; }
-body[data-cinematic-page="menu"] main article .dish-img { border-bottom: 1px solid var(--shah-line); }
-body[data-cinematic-page="menu"] main article .dish-img img { transition: transform .9s var(--cinema-ease); }
-body[data-cinematic-page="menu"] main article:focus-within { border-color: var(--shah-gold); box-shadow: var(--cinema-shadow); }
-body[data-cinematic-page="menu"] main [data-menu-search] { gap: 10px 24px; }
-body[data-cinematic-page="menu"] main [data-menu-ordering-note] { margin-block: 0 8px; color: var(--shah-muted); font-size: 12px; }
+body[data-cinematic-page="menu"] main > nav[aria-label] { max-width: 1400px; padding-block: 4px; }
+body[data-cinematic-page="menu"] main [data-menu-ordering-note] { max-width: 1400px; margin-block: 0; color: var(--shah-muted); font-size: 12px; }
 body[data-cinematic-page="menu"] main [data-menu-ordering-note] > summary { display: flex; align-items: center; gap: 9px; min-height: 48px; cursor: pointer; list-style: none; }
 body[data-cinematic-page="menu"] main [data-menu-ordering-note] > summary::-webkit-details-marker { display: none; }
 body[data-cinematic-page="menu"] main [data-menu-ordering-note] > summary > svg:first-child { color: var(--shah-gold); }
@@ -188,37 +159,16 @@ body:is([data-cinematic-page="privacy"], [data-cinematic-page="terms"]) main > d
 }
 @media (min-width: 1024px) {
   body[data-cinematic-page="menu"] main [data-menu-desktop] { max-width: 1400px; grid-template-columns: 240px minmax(0, 1fr) 280px; gap: 22px; }
-  body[data-cinematic-page="menu"] main [data-menu-products] { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] { display: grid; grid-template-columns: minmax(130px, 32%) minmax(0, 1fr); align-items: stretch; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] .dish-img { height: 100%; min-height: 190px; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--shah-line); }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] > div:last-child { padding: 22px; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  body[data-cinematic-page="menu"] main article:hover { border-color: var(--shah-gold); box-shadow: var(--cinema-shadow); }
-  body[data-cinematic-page="menu"] main article:hover .dish-img img { transform: scale(1.045); }
   body[data-cinematic-page="reservations"] main .reservation-contact-card[href] { transition: border-color .4s, background .4s; }
   body[data-cinematic-page="reservations"] main .reservation-contact-card[href]:hover { border-color: var(--shah-brand-gold); background: var(--shah-brand-teal); }
 }
 @media (max-width: 700px) {
   body[data-cinematic-page] main > nav[aria-label] { padding-block: 5px; }
-  body[data-cinematic-page="menu"] main .order-hero-strip { padding-block: 28px; margin-bottom: 22px; }
-  body[data-cinematic-page="menu"] main .order-hero-strip h1 { margin-top: 12px; font-size: 42px; }
-  body[data-cinematic-page="menu"] main .order-hero-strip > p { margin-top: 13px; line-height: 1.7; }
-  body[data-cinematic-page="menu"] main .order-hero-strip > .gold-rule { margin-top: 18px; width: 72px; }
-  body[data-cinematic-page="menu"] main .order-hero-strip::before { background: linear-gradient(90deg, color-mix(in srgb, var(--shah-brand-teal) 97%, transparent), color-mix(in srgb, var(--shah-brand-teal) 75%, transparent)), var(--cinema-menu-photo) 70% center / cover, var(--cinema-menu-placeholder) 70% center / cover; }
-  body[data-cinematic-page="menu"] main .order-hero-strip::after { inset: 14px; }
-  body[data-cinematic-page="menu"] main .order-hero-strip > p { font-size: 14px; }
-  body[data-cinematic-page="menu"] main [data-menu-search] { gap: 6px; padding-bottom: 12px; }
   body[data-cinematic-page="menu"] main [data-menu-loyalty] { flex-basis: 100%; padding-left: 0; border-left: 0; border-bottom: 1px solid var(--shah-line); }
   body[data-cinematic-page="menu"] main [data-menu-loyalty] summary { gap: 10px; }
   body[data-cinematic-page="menu"] main [data-menu-loyalty] summary strong { font-size: 12px; }
-  body[data-cinematic-page="menu"] main [data-menu-products] { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] { display: grid; grid-template-columns: minmax(0, 1fr); }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] .dish-img { height: auto; min-height: 0; aspect-ratio: 4 / 3; border-bottom: 1px solid var(--shah-line); border-right: 0; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] .dish-img img { object-fit: contain; transform: none; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] h3 { font-size: 23px; }
-  body[data-cinematic-page="menu"] main article > div:last-child { padding: 20px 17px; }
-  body[data-cinematic-page="menu"] main article[data-menu-dish] > div:last-child > div:first-child { gap: 8px; }
   body[data-cinematic-page="reservations"] main .reservation-hero-strip > .relative { padding-block: 34px; }
   body[data-cinematic-page="reservations"] main .reservation-hero-strip h1 { font-size: 42px; }
   body[data-cinematic-page="reservations"] main .reservation-hero-strip > .relative > p:first-of-type { font-size: 14px; line-height: 1.75; }
@@ -249,7 +199,6 @@ body:is([data-cinematic-page="privacy"], [data-cinematic-page="terms"]) main > d
 @media (prefers-reduced-motion: reduce) {
   body[data-cinematic-page] main [data-cinema-reveal] { opacity: 1 !important; transform: none !important; }
   body[data-cinematic-page] main :is(.order-hero-strip, .reservation-hero-strip, .reservation-location)::before { transform: none; }
-  body[data-cinematic-page="menu"] main article .dish-img img { transition: none; transform: none; }
 }
 
 @media (1024px <= width < 1200px) { body[data-cinematic-page="menu"] main [data-menu-desktop] { grid-template-columns: 220px minmax(0, 1fr) 280px; } }

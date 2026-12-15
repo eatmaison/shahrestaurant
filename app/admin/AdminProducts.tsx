@@ -1,4 +1,5 @@
 "use client";
+import ShahToGoCatalog from "./ShahToGoCatalog";
 import workspace from "../components/Workspace.module.css";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
@@ -891,6 +892,7 @@ export default function AdminProducts() {
                 ))}
               </select>
             </div>
+            {productBrandFilter === "eattogo" && <ShahToGoCatalog nl={lang === "nl"} search={productSearch} />}
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
               <button
                 type="button"

@@ -1,0 +1,53 @@
+/* The notice sticks above the viewport edge until it reaches its place before the footer. */
+html:has([data-site-footer]) { overscroll-behavior-y: none; }
+.shah-cookie[data-cookie-notice] {
+  --notice-gap: clamp(14px, 2vw, 24px);
+  --notice-edge: calc(var(--notice-gap) + env(safe-area-inset-bottom));
+  position: sticky; bottom: var(--notice-edge); z-index: 46;
+  flex: none; margin-block: 0 var(--notice-edge);
+  padding: 0; margin-inline: auto; width: min(720px, calc(100% - 2 * var(--notice-gap)));
+  background: transparent; border: 0;
+}
+.shah-cookie[data-cookie-notice][data-preferences] {
+  position: fixed; inset-inline: 0; z-index: 51; margin-block: 0;
+  width: min(820px, calc(100% - 2 * var(--notice-gap)));
+}
+.shah-cookie[data-cookie-notice] > .cookie-panel {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 22px;
+  max-height: calc(100dvh - 2 * var(--notice-gap) - env(safe-area-inset-bottom)); overflow: auto;
+  padding: 15px 20px; border: 1px solid color-mix(in srgb, var(--shah-gold) 34%, var(--shah-line));
+  border-radius: 12px; background: var(--shah-surface); box-shadow: 0 8px 40px #00121655;
+}
+.shah-cookie[data-cookie-notice] p { color: var(--shah-muted); font: 400 14px/1.5 var(--font-jost), sans-serif; }
+.shah-cookie[data-cookie-notice] p span { display: block; color: var(--shah-ink); }
+.shah-cookie[data-cookie-notice] p a { display: inline; min-height: 0; min-width: 0; color: var(--shah-gold); white-space: nowrap; padding-block: 3px; }
+.shah-cookie[data-cookie-notice] .cookie-panel > div { flex-wrap: nowrap; }
+.shah-cookie[data-cookie-notice] .cookie-panel button {
+  flex: none; border: 1px solid var(--shah-line); border-radius: 5px; font-size: 14px; line-height: 1.2;
+  min-height: 44px; cursor: pointer; padding: 10px 14px; color: var(--shah-ink); background: transparent; box-shadow: none;
+}
+.shah-cookie[data-cookie-notice] .cookie-panel button[data-allow-analytics] { background: var(--shah-gold); color: var(--shah-button-ink); font-weight: 600; }
+.shah-cookie[data-cookie-notice] .cookie-panel button:hover { border-color: var(--shah-gold); }
+body:has(#choose-title) .shah-cookie[data-cookie-notice]:not([data-preferences]) {
+  position: relative; inset: auto; margin-block: 0 max(22px, env(safe-area-inset-bottom));
+}
+@media (max-width: 880px) {
+  .shah-cookie[data-cookie-notice], .shah-cookie[data-cookie-notice][data-preferences] { width: min(382px, calc(100% - 2 * var(--notice-gap))); }
+  .shah-cookie[data-cookie-notice] > .cookie-panel { display: grid; grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+  .shah-cookie[data-cookie-notice] p { font-size: 13px; line-height: 1.45; }
+  .shah-cookie[data-cookie-notice] .cookie-panel > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shah-cookie[data-cookie-notice] .cookie-panel button { font-size: 13px; padding: 7px 4px; }
+  .shah-cookie[data-cookie-notice] button:nth-child(3) { grid-column: 1 / -1; }
+}
+@media (max-width: 1023px) {
+  /* Once a mobile basket appears, leave both the bottom action and
+     the notice reachable without one covering the other. */
+  body[data-cinematic-page="menu"]:has([data-mobile-basket]) .shah-cookie:not([data-preferences]) {
+    position: relative; inset: auto; margin-block: 16px var(--notice-edge);
+  }
+}
+@media (max-width: 359px) {
+  .shah-cookie[data-cookie-notice] { --notice-gap: 12px; }
+  .shah-cookie[data-cookie-notice] > .cookie-panel { padding-inline: 10px; }
+  .shah-cookie[data-cookie-notice] .cookie-panel button { font-size: 12.5px; }
+}

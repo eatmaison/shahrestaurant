@@ -1,0 +1,33 @@
+.rosette {
+  position: relative; justify-self: center; aspect-ratio: 1; width: min(28vw, 340px);
+  pointer-events: none; border-radius: 50%; color: var(--shah-gold);
+  background: radial-gradient(circle, #efb75b21, #0000 46%, #0002 49%, #edbc660a 57%, #0000 68%);
+}
+.rosette > svg { opacity: .8; width: 100%; height: 100%; display: block; }
+.filigree, .halo { transform-box: fill-box; transform-origin: 50%; }
+.halo { color: #ffda92; }
+.emblemFace {
+  position: absolute; inset: 25.5%;
+  filter: drop-shadow(0 2px 1px #321c07) drop-shadow(1px 9px 10px #0005);
+  background: url("/brand/shah-mark-gold-v1.svg") center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .filigree { animation: turn-emblem 84s linear infinite; }
+  .halo { animation: turn-emblem 48s linear infinite reverse; }
+  .emblemFace::after {
+    content: ""; pointer-events: none; position: absolute; inset: 0;
+    background: linear-gradient(110deg, #0000 39%, #fff1bb40 45%, #fff3c3 50%, #fff1bb40 55%, #0000 61%) 100% / 350% 100% no-repeat;
+    mask: url("/brand/shah-mark-gold-v1.svg") center / contain no-repeat;
+    animation: shine-emblem 6s ease-in-out infinite;
+  }
+}
+@keyframes turn-emblem { to { transform: rotate(1turn); } }
+@keyframes shine-emblem { 0%, 5% { background-position: 100%; } 40%, 100% { background-position: 0; } }
+@media (max-width: 1100px) { .rosette { width: 26vw; } }
+@media (max-width: 900px) {
+  .rosette { width: clamp(76px, 22vw, 112px); flex: none; }
+  .rosette > svg { opacity: 1; }
+  .emblemFace { inset: 24%; }
+  .filigree { stroke-width: 1.65px; }
+}
+@media (forced-colors: active), print { .rosette { display: none; } }
