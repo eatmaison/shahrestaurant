@@ -5,17 +5,17 @@ import { contentLang } from "../lib/locale";
 import { useLang, useStore } from "../providers";
 import type { RangeFilter } from "../lib/adminMetrics";
 import { rangeFilename } from "../lib/adminComparison";
-import { absoluteTime } from "./adminFormat";
 import { AdminDateRange } from "./AdminDateRange";
 import { LifetimeRevenueChart } from "./LifetimeRevenueChart";
 import { CustomerInsights } from "./CustomerInsights";
 import TaurusSales from "./TaurusSales";
-import { prepareStatistics, quickRange, statisticsForRange, type Comparison } from "./statistics";
+import { prepareStatistics, statisticsForRange, type Comparison } from "./statistics";
 import { StatisticsPatterns, StatisticsQuality, StatisticsSummary } from "./StatisticsSummary";
 import { StatisticsTrend } from "./StatisticsTrend";
 import { StatisticsDays, StatisticsProducts } from "./StatisticsTables";
 import { PaidOrders } from "./RestaurantOperations";
 import styles from "./admin.module.css";
+import { StatsLifetime, StatsPeriod } from "./stats/StatsControls";
 import ui from "./statistics.module.css";
 
 export default function AdminStats() {
@@ -50,6 +50,7 @@ export default function AdminStats() {
         <a href="#kitchen-report">{nl?"Keukens":"Kitchens"}</a>
         <a href="#workspace-progress">{nl ? "Bestelverloop" : "Order trends"}</a>
         <a href="#statistics-products">{nl ? "Menuprestaties" : "Menu performance"}</a>
+        <a href="#statistics-history">{nl ? "Historie" : "History"}</a>
         <a href="#customer-insights-title">{nl ? "Klantgroepen" : "Customer groups"}</a>
       </>}
       <a href="#taurus-sales">{nl ? "Taurus kassaverkoop" : "Taurus till sales"}</a>
@@ -58,15 +59,13 @@ export default function AdminStats() {
     <section className={ui.panel} aria-labelledby="statistics-dates">
       <div className={ui.top}>
         <h2 tabIndex={-1} id="statistics-dates">{nl ? "Bestelperiode" : "Order dates"}</h2>
-        <p className={ui.note}>{nl ? "Geladen op " : "Loaded "}{absoluteTime(now, lang)} · Amsterdam</p>
       </div>
       <p className={ui.note}>{nl ? "Online bestellingen in Amsterdam-Noord. Reserveringen en kassabonnen zijn niet inbegrepen. Taurus heeft een eigen periodefilter." : "Online orders in Amsterdam-Noord. Reservations and till receipts are excluded. Taurus uses a separate date filter."}</p>
       <AdminDateRange value={range} onChange={change} now={now} lang={lang}/>
-      <div className={ui.tools}>
-        {([["yesterday", nl ? "Gisteren" : "Yesterday"], ["completeWeek", nl ? "7 volledige dagen" : "7 complete days"], ["month", nl ? "Deze maand" : "Month to date"], ["year", nl ? "Dit jaar" : "Year to date"]] as const)
-          .map(([key, title]) => <button type="button" key={key} className={ui.link} onClick={() => change(quickRange(key, now))}>{title}</button>)}
+      <StatsPeriod range={range} now={now} snapshot={dataUpdatedAt} nl={nl} change={change} scope="Amsterdam-Noord"/>
+      {priorSelection && <div className={ui.tools}>
         {priorSelection && <button type="button" className={styles.button} onClick={() => {change(priorSelection); focusDates();}}>← {nl ? "Vorige selectie" : "Restore selection"}</button>}
-      </div>
+      </div>}
       <StatisticsQuality data={data} lang={lang}/>
     </section>
     {!report ? <p role="status" className={styles.notice}>{nl ? "Kies een geldige periode vanaf 1970 om de bestellingen te bekijken." : "Select valid dates from 1970 onward to view orders."}</p> : <>
@@ -78,7 +77,7 @@ export default function AdminStats() {
       <StatisticsDays key={rangeKey} report={report} lang={lang} rangeKey={rangeKey}/>
       <StatisticsPatterns report={report} lang={lang}/>
       <StatisticsProducts report={report} products={products} lang={lang} rangeKey={rangeKey}/>
-      <LifetimeRevenueChart orders={data.clean} now={now} lang={lang}/>
+      <StatsLifetime nl={nl}><LifetimeRevenueChart orders={data.clean} now={now} lang={lang}/></StatsLifetime>
       {!!data.audit.conflictingPayments && <p className={styles.notice}>{nl ? "Klantgroepen gebruiken de oorspronkelijke betaalvlaggen. Controleer de tegenstrijdige betaalstatussen bij verschillen." : "Customer groups use the original paid flags. Check conflicting payment flags if totals differ."}</p>}
       <CustomerInsights matches={report.matches} rangeKey={rangeKey}/>
     </>}

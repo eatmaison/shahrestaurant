@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useStore } from "../providers";
 import { adminDataView } from "../lib/adminView";
+import { AdminRefreshControls } from "./AdminRefreshControls";
 import { AdminDraftProvider } from "./AdminDrafts";
 import workspace from "../components/Workspace.module.css";
 import { FaArrowsRotate, FaChartColumn, FaCalendarDays, FaBoxOpen, FaUsers, FaUtensils, FaEnvelope, FaLayerGroup } from "react-icons/fa6";
@@ -63,23 +64,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const refreshing = !switching && catalogStatus === "loading";
   const stale = dataUpdatedAt > 0 && now - dataUpdatedAt > 90_000;
   return <AdminDraftProvider key={currentUser.id} userId={currentUser.id}><div data-workspace="admin" className={`${workspace.page} ${styles.shell} mx-auto max-w-7xl px-4 sm:px-6 lg:px-8`}>
-    <header className={styles.header}>
+    <header className={styles.header} data-admin-overview>
       <div className={styles.title}>
         <p className={styles.signature}>Shah Restaurant <span>·</span> Amsterdam-Noord</p>
         <h1 ref={heading} tabIndex={-1}>{active.title}</h1>
         {active.description && <p>{active.description}</p>}
       </div>
       <div className={styles.tools}>
-        <div className={styles.refreshControls}>
-          <button type="button" className={styles.button} aria-busy={refreshing} disabled={!online || catalogStatus === "loading"} onClick={async () => { retryAfter.current = 0; failures.current = 0; await refresh(); }}>
-            <FaArrowsRotate aria-hidden className={refreshing ? styles.busyIcon : undefined} />
-            {nl ? "Verversen" : "Refresh"}
-          </button>
-          <label className={styles.button}>
-            <input type="checkbox" checked={auto} onChange={event => setAuto(event.target.checked)} />
-            {nl ? "Automatisch verversen" : "Auto refresh"}
-          </label>
-        </div>
+        <AdminRefreshControls nl={nl} loading={catalogStatus === "loading"} refreshing={refreshing}
+          online={online} auto={auto} onAutoChange={setAuto}
+          updatedAt={dataUpdatedAt}
+          onRefresh={() => { retryAfter.current = 0; failures.current = 0; void refresh(); }} />
         <Link prefetch={false} href="/terminal" className={styles.button}>{nl ? "Keukenscherm" : "Kitchen terminal"}</Link>
       </div>
     </header>

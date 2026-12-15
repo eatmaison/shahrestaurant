@@ -901,8 +901,13 @@ test("Taurus Stock UI asks before changing counts and reports the confirmed resu
   find(render(),x=>x.props["aria-label"]==="Match to Stock product: Fanta X").props.onChange({target:{value:item.id}});
   assert.match(texts(render()),/Linked: Fixture soda/);
   assert.match(texts(render()),/Sales statistics only · 1/);
+  assert.match(texts(render()),/taurus-sales-synthetic.xlsx/);
+  const reviewFilter=find(render(),x=>x.type==="label"&&texts(x).includes("Show unmapped stock candidates only"));
+  find(reviewFilter,x=>x.type==="input").props.onChange({target:{checked:true}});
+  assert.equal(find(render(),x=>x.props["aria-label"]==="Match to Stock product: Fanta X"),undefined);
   click(render(),"Preview import").props.onClick();
   await spin(()=>Boolean(click(render(),"Confirm import")));
+  assert.match(texts(render()),/Preview before saving/);
   assert.match(texts(render()),/Before: 23 → After: 21/);
   assert.equal(click(render(),"Confirm import").props.disabled,true);
   assert.equal(calls.length,1);
@@ -917,6 +922,12 @@ test("Taurus Stock UI asks before changing counts and reports the confirmed resu
   assert.match(texts(render()),/Sales lines saved: 4 · stock lines: 1/);
   assert.equal((await db.query("SELECT total_units FROM shah_stock_items WHERE id=$1",[item.id])).rows[0].total_units,21);
   assert.equal((await db.query("SELECT sum(cents)::int n FROM shah_taurus_sale_lines")).rows[0].n,2470);
+  find(render(),x=>x.type==="input"&&x.props.type==="file").props.onChange({target:{files:[{name:"taurus-sales-synthetic.xlsx",size:2024}]},currentTarget:{}});
+  await spin(()=>Boolean(click(render(),"Remove file")));
+  click(render(),"Remove file").props.onClick();
+  assert.equal(click(render(),"Preview import"),undefined);
+  assert.equal(click(render(),"Confirm import"),undefined);
+  assert.equal(calls.length,2);
   await Promise.all(work);
 });
 

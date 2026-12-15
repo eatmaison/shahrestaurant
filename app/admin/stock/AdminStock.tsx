@@ -303,7 +303,7 @@ export default function AdminStock() {
   const toOrderCount = active.filter(item => item.toOrder).length;
   const zero = active.filter(item => stockRemaining(item) === 0).length;
   const low = active.filter(stockReorder).length;
-  const lowLabel = lang==="nl"?"Bijbestellen":"Reorder";
+  const lowLabel = lang==="nl"?"Voorraad laag":"Low stock";
   const shown = items ? visibleStockItems(items, filter, category, query) : [];
   const editing = editor !== null;
   const problem = failure === "conflict" ? copy.conflict : failure ? errorMessage(failure, copy) : "";
@@ -324,6 +324,13 @@ export default function AdminStock() {
         <button type="button" className={shared.button + " " + shared.primary} onClick={() => open(null)} disabled={editing || !items || busy || categoryBusy || loading || categories.length === 0}>{copy.add}</button>
       </div>
     </header>
+    {items && <dl className={styles.metrics}>
+      <div className={shared.metric}><dt>{copy.products}</dt><dd><strong>{format(active.length)}</strong></dd></div>
+      <div className={shared.metric}><dt>{copy.totalLabel}</dt><dd><strong>{format(total)}</strong></dd></div>
+      {active.some(item=>item.keg)&&<div className={shared.metric}><dt>{copy.volume}</dt><dd><strong>{format(volume/1000)} L</strong></dd></div>}
+      <div className={shared.metric}><dt>{copy.zero}</dt><dd><strong>{format(zero)}</strong></dd></div>
+      <div className={shared.metric}><dt>{lowLabel}</dt><dd><strong>{format(low)}</strong><small>{lang === "nl" ? "Automatische voorraadmelding" : "Automatic stock alert"}</small></dd></div>
+    </dl>}
     {items && <SligroPrices items={items} lang={lang === "nl" ? "nl" : "en"}
       disabled={editing || loading || busy || categoryBusy} onSaved={changed => {
         const byId = new Map(changed.map(item => [item.id, item]));
@@ -333,13 +340,6 @@ export default function AdminStock() {
         }) ?? null);
       }}/>}
     {items && <TaurusStock items={items} lang={lang === "nl" ? "nl" : "en"} disabled={editing || loading || busy || categoryBusy} onSaved={()=>void refresh()}/>}
-    {items && <dl className={styles.metrics}>
-      <div className={shared.metric}><dt>{copy.products}</dt><dd><strong>{format(active.length)}</strong></dd></div>
-      <div className={shared.metric}><dt>{copy.totalLabel}</dt><dd><strong>{format(total)}</strong></dd></div>
-      {active.some(item=>item.keg)&&<div className={shared.metric}><dt>{copy.volume}</dt><dd><strong>{format(volume/1000)} L</strong></dd></div>}
-      <div className={shared.metric}><dt>{copy.zero}</dt><dd><strong>{format(zero)}</strong></dd></div>
-      <div className={shared.metric}><dt>{lowLabel}</dt><dd><strong>{format(low)}</strong></dd></div>
-    </dl>}
     <p ref={liveNotice} role="status" className={notice ? styles.success : styles.visuallyHidden}>{notice}</p>
     {problem && !editor && <p role="alert" className={styles.problem}>{problem}</p>}
     {items && <StockCategories lang={lang} categories={sortedCategories} items={items} label={labelCategory}
@@ -350,11 +350,11 @@ export default function AdminStock() {
       }} />}
     {editor && !editor.item && <div className={styles.newItem}>{form}</div>}
     {!!items && <div className={styles.filters}>
-      <div className={styles.actions} aria-label={copy.inStock}>
+      <div className={styles.actions} role="group" aria-label={copy.inStock}>
         {(["active", "to_order", "zero", "archived"] as const).map(view => <button key={view} type="button"
           className={shared.button + (filter === view ? " " + styles.selected : "")} aria-pressed={filter === view}
           disabled={editing || busy || categoryBusy} onClick={() => { setFilter(view); setFailure(""); }}>
-          {view === "active" ? copy.active : view === "to_order" ? `${copy.toOrder} (${format(toOrderCount)})` : view === "zero" ? copy.zero : copy.archived}
+          {[view === "active" ? copy.active : view === "to_order" ? copy.toOrder : view === "zero" ? copy.zero : copy.archived, format(view === "active" ? active.length : view === "to_order" ? toOrderCount : view === "zero" ? zero : items.length - active.length)].join(" · ")}
         </button>)}
       </div>
       <label>{copy.category}<select value={category} disabled={editing || busy || categoryBusy} onChange={event => setCategory(event.target.value as StockCategory | "all")}>
@@ -362,6 +362,14 @@ export default function AdminStock() {
         {sortedCategories.map(option => <option key={option.id} value={option.id}>{labelCategory(option)}</option>)}
       </select></label>
       <label>{copy.search}<input type="search" value={query} disabled={editing || busy || categoryBusy} onChange={event => setQuery(event.target.value)} /></label>
+    </div>}
+    {items && <div className={styles.resultTools}>
+      <div><p role="status">{lang === "nl" ? "Getoonde producten" : "Products shown"}: <strong>{format(shown.length)}</strong></p>
+      {filter === "to_order" && <p className={shared.muted}>{lang === "nl" ? "Handmatig gemarkeerd; er wordt geen bestelling geplaatst." : "Marked manually; this does not place an order."}</p>}</div>
+      {(filter !== "active" || category !== "all" || query) && <button type="button" className={shared.button}
+        disabled={editing || busy || categoryBusy} onClick={() => {setFilter("active");setCategory("all");setQuery("");setFailure("");}}>
+        {lang === "nl" ? "Filters wissen" : "Clear filters"}
+      </button>}
     </div>}
     {loading && !items && <p role="status" className={styles.empty}>{copy.loading}</p>}
     {items && shown.length === 0 && <p className={styles.empty}>{filter === "archived" && category === "all" && !query ? copy.noArchived :

@@ -1,0 +1,13 @@
+.context,.actions,.shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.context { justify-content:space-between; margin-block:8px 14px; color:var(--shah-muted); font-size:13px; overflow-wrap:anywhere; }
+.context strong { color:var(--shah-gold); font-weight:650; }
+.actions { margin-block:12px; }
+.actions button,.shortcuts a { display:inline-flex; align-items:center; padding:8px 12px; min-height:44px; border:1px solid var(--shah-line); border-radius:8px; font-size:13px; text-decoration:none; }
+.actions button[aria-pressed=true] { border-color:var(--shah-gold); background:var(--shah-soft); color:var(--shah-gold); }
+.actions .reset { margin-inline-start:auto; }
+.reset:disabled { opacity:.58; }
+.history { min-width:0; border:1px solid var(--shah-line); border-radius:10px; padding:8px 16px 16px; background:var(--shah-surface); }
+.history summary { min-height:44px; padding-block:12px; cursor:pointer; font-weight:650; }
+.history > p { font-size:13px; color:var(--shah-muted); margin-bottom:12px; }
+.history,.anchor { scroll-margin-block-start:calc(var(--site-header-height,88px) + 16px); }
+@media(max-width:540px){.actions .reset { margin-inline-start:0; }}

@@ -9,7 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { FaChevronDown, FaGripVertical, FaImage, FaLock, FaMagnifyingGlass, FaPen, FaPlus, FaCircleCheck, FaCircleExclamation, FaDownload, FaSliders, FaSpinner, FaStore, FaTrash, FaXmark } from "react-icons/fa6";
+import { FaChevronDown, FaGripVertical, FaImage, FaLock, FaPen, FaPlus, FaCircleCheck, FaCircleExclamation, FaDownload, FaSliders, FaSpinner, FaStore, FaTrash, FaXmark } from "react-icons/fa6";
 import { useLang, useStore } from "../providers";
 import { CATEGORY_ICON_CHOICES, categoryIconFor, isDrinkCategory } from "../lib/data";
 import dynamic from "next/dynamic";
@@ -17,6 +17,8 @@ const RichTextEditor = dynamic(() => import("../components/RichTextEditor"), { s
 import { processImageFile } from "./adminImage";
 import { downloadCsv } from "./adminFormat";
 import adminStyles from "./admin.module.css";
+import catalogueStyles from "./products/catalogue.module.css";
+import { catalogueAudit, catalogueTerms, matchesCatalogueTerms, sortCatalogue, type CatalogueAudit, type CatalogueSort } from "./products/catalogue";
 import { BrandNameEditor } from "./BrandNameEditor";
 import { CategoryOrdering } from "./CategoryOrdering";
 import type { Brand, Category, Product } from "../lib/types";
@@ -194,6 +196,10 @@ export default function AdminProducts() {
   const [deleting, setDeleting] = useState<Product | null>(null);
 
   const [productSearch, setProductSearch] = useState("");
+  const [audit, setAudit] = useState<CatalogueAudit>("all");
+  const [sort, setSort] = useState<CatalogueSort>("menu");
+  const [moveError, setMoveError] = useState("");
+  const catalogueSearch = useRef<HTMLInputElement>(null);
   const [productBrandFilter, setProductBrandFilter] = useState<Brand | "all">("all");
   const [productCategoryFilter, setProductCategoryFilter] = useState<Category | "all">("all");
   const [productSubcategoryFilter, setProductSubcategoryFilter] = useState<Category | "all">("all");
@@ -248,38 +254,55 @@ export default function AdminProducts() {
     return [...map.values()];
   }, [products]);
 
-  const filteredProductGroups = useMemo<ProductGroup[]>(() => {
-    const q = productSearch.trim().toLowerCase();
-    return productGroups.flatMap((group) => {
-      const matches = group.products.filter((p) => {
+  const auditChoices: {key:CatalogueAudit;label:string}[] = [
+    { key:"all", label: lang === "nl" ? "Menu-items" : "Menu entries" },
+    { key:"photo", label: lang === "nl" ? "Zonder foto" : "Missing photo" },
+    { key:"dutch", label: lang === "nl" ? "Geen NL-omschrijving" : "Missing Dutch description" },
+    { key:"promotion", label: lang === "nl" ? "1+1-acties" : "Buy-one-get-one" },
+  ];
+  const auditCounts = useMemo(() => ({
+    all: products.length,
+    photo: products.filter(product => catalogueAudit(product,"photo")).length,
+    dutch: products.filter(product => catalogueAudit(product,"dutch")).length,
+    promotion: products.filter(product => catalogueAudit(product,"promotion")).length,
+  }), [products]);
+  const filteredProductGroups = useMemo(() => {
+    const q = catalogueTerms(productSearch);
+    const filtered = productGroups.flatMap(group => {
+      const matches = group.products.filter(p => {
         if (productBrandFilter !== "all" && p.brand !== productBrandFilter) return false;
         if (activeProductCategoryFilter !== "all") {
-          if (activeProductCategoryFilter === "Drinks") {
-            if (!isDrinkCategory(p.category)) return false;
-          } else if (p.category !== activeProductCategoryFilter) {
-            return false;
-          }
+          if (activeProductCategoryFilter === "Drinks" ? !isDrinkCategory(p.category) : p.category !== activeProductCategoryFilter) return false;
           if (activeProductSubcategoryFilter !== "all" && p.subcategory !== activeProductSubcategoryFilter) return false;
         }
-        if (!q) return true;
-        const brandName = brands.find((b) => b.id === p.brand)?.name ?? p.brand;
-        return [p.name, p.description, p.descriptionNl ?? "", p.category, p.subcategory ?? "", brandName, p.price.toFixed(2)]
-          .join(" ")
-          .toLowerCase()
-          .includes(q);
+        if (!catalogueAudit(p,audit)) return false;
+        const brandName = brands.find(brand => brand.id === p.brand)?.name ?? p.brand;
+        return matchesCatalogueTerms(q,[p.id,p.name,p.description,p.descriptionNl,p.category,p.subcategory,brandName,p.price.toFixed(2)]);
       });
-      return matches.length > 0 ? [{ ...group, product: matches[0] }] : [];
+      return matches.length ? [{ ...group, product:matches[0], matches }] : [];
     });
-  }, [activeProductCategoryFilter, activeProductSubcategoryFilter, brands, productBrandFilter, productGroups, productSearch]);
+    return sortCatalogue(filtered, sort, lang);
+  }, [activeProductCategoryFilter, activeProductSubcategoryFilter, audit, brands, lang, productBrandFilter, productGroups, productSearch, sort]);
+  const catalogueMoney = useMemo(() => new Intl.NumberFormat(lang,{style:"currency",currency:"EUR"}), [lang]);
+  const matchingVariants = filteredProductGroups.flatMap(group => group.matches);
+  const filtering = Boolean(productSearch.trim() || audit !== "all" || productBrandFilter !== "all" || activeProductCategoryFilter !== "all" || activeProductSubcategoryFilter !== "all");
+  const canReorder = !productSearch.trim() && audit === "all" && sort === "menu";
+  const chooseCategory = (category: Category | "all") => {
+    setProductCategoryFilter(category); setProductSubcategoryFilter("all");
+  };
+  const resetCatalogue = () => {
+    setProductSearch(""); setProductBrandFilter("all"); chooseCategory("all"); setAudit("all"); setSort("menu"); catalogueSearch.current?.focus();
+  };
 
   const handleProductDragStart = (event: DragEvent<HTMLDivElement>, group: ProductGroup) => {
+    if (!canReorder) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", group.key);
     setDraggingProductKey(group.key);
   };
 
   const handleProductDragOver = (event: DragEvent<HTMLDivElement>, group: ProductGroup) => {
-    if (!draggingProductKey || draggingProductKey === group.key || movingProductKey) return;
+    if (!canReorder || !draggingProductKey || draggingProductKey === group.key || movingProductKey) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     setDropProductKey(group.key);
@@ -294,6 +317,7 @@ export default function AdminProducts() {
 
   const handleProductDrop = async (event: DragEvent<HTMLDivElement>, target: ProductGroup) => {
     event.preventDefault();
+    if (!canReorder) return;
     const sourceKey = event.dataTransfer.getData("text/plain") || draggingProductKey;
     const source = filteredProductGroups.find((group) => group.key === sourceKey);
     setDropProductKey(null);
@@ -302,7 +326,9 @@ export default function AdminProducts() {
     const rect = event.currentTarget.getBoundingClientRect();
     const placement = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
     setMovingProductKey(source.key);
-    await moveProduct(source.product.id, target.product.id, placement);
+    setMoveError("");
+    const result = await moveProduct(source.product.id, target.product.id, placement);
+    if (!result.ok) setMoveError(lang === "nl" ? "De menuvolgorde is niet opgeslagen. Ververs en probeer opnieuw." : "The menu order was not saved. Refresh and try again.");
     setDraggingProductKey(null);
     setMovingProductKey(null);
   };
@@ -312,7 +338,7 @@ export default function AdminProducts() {
     setDropProductKey(null);
   };
 
-  const exportProducts = () => downloadCsv("products.csv", [["Name", "Brand", "Category", "Subcategory", "Price"], ...products.map((p) => [p.name, brands.find((b) => b.id === p.brand)?.name ?? p.brand, p.category, p.subcategory ?? "", p.price.toFixed(2)])]);
+  const exportProducts = (rows = products) => downloadCsv(rows === products ? "products.csv" : "products-filtered.csv", [["Name", "Brand", "Category", "Subcategory", "Price"], ...rows.map((p) => [p.name, brands.find((b) => b.id === p.brand)?.name ?? p.brand, p.category, p.subcategory ?? "", p.price.toFixed(2)])]);
 
   if (!hydrated) return <AdminLoading />;
 
@@ -825,215 +851,109 @@ export default function AdminProducts() {
           </div>
         </div>
 
-        {/* Product list */}
-        <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-          <div className="flex items-center justify-between">
-            <h2  className="text-lg font-black text-slate-900 dark:text-white">{t.admin.manageProducts}</h2>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={exportProducts} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 transition hover:border-emerald-400 dark:border-white/10 dark:text-slate-300"><FaDownload /> {t.admin.exportProducts}</button>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {filteredProductGroups.length}/{productGroups.length}
-              </span>
+        {/* Product catalogue: grouping and writes still use the existing store. */}
+        <section className={catalogueStyles.catalogue} aria-labelledby="product-catalogue-title" data-product-catalogue>
+          <div className={catalogueStyles.catalogueHeading}>
+            <h2 id="product-catalogue-title">{lang === "nl" ? "Productcatalogus" : "Product catalogue"}</h2>
+            <div className={catalogueStyles.toolbar}>
+              <button type="button" className={catalogueStyles.quiet} onClick={() => exportProducts()}><FaDownload aria-hidden /> {t.admin.exportProducts}</button>
+              {filtering && matchingVariants.length > 0 && <button type="button" className={catalogueStyles.quiet} onClick={() => exportProducts(matchingVariants)}><FaDownload aria-hidden /> {lang === "nl" ? "Gefilterde CSV" : "Filtered CSV"}</button>}
             </div>
           </div>
-          {(productSearch || productBrandFilter !== "all" || productCategoryFilter !== "all" || productSubcategoryFilter !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setProductSearch("");
-                setProductBrandFilter("all");
-                setProductCategoryFilter("all");
-                setProductSubcategoryFilter("all");
-              }}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
-            >
-              <FaXmark className="text-[10px]" /> {t.admin.clearProductFilters}
-            </button>
-          )}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
-            <div className="grid gap-2 md:grid-cols-[1fr_0.7fr_0.7fr]">
-              <label className="relative block">
-                <FaMagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
-                <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  placeholder={t.admin.productSearch}
-                  aria-label={t.admin.productSearch}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/10 dark:text-white"
-                />
-                {productSearch && <button type="button" onClick={() => setProductSearch("")} aria-label="Clear product search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-emerald-600"><FaXmark /></button>}
+          <div className={catalogueStyles.audits} role="group" aria-label={lang === "nl" ? "Cataloguscontrole" : "Catalogue checks"}>
+            {auditChoices.map(({ key, label }) => <button key={key} type="button" aria-pressed={audit === key}
+              onClick={() => setAudit(key)}><strong>{auditCounts[key]}</strong>{label}</button>)}
+          </div>
+          <div className={catalogueStyles.filters}>
+            <div className={catalogueStyles.fields}>
+              <label className={catalogueStyles.searchField}>
+                {lang === "nl" ? "Zoeken op product, categorie of artikelnummer" : "Search by product, category or item ID"}
+                <input ref={catalogueSearch} type="search" value={productSearch} placeholder={t.admin.productSearch}
+                  onChange={event => setProductSearch(event.target.value)} onKeyDown={event => {
+                    if (event.key === "Escape" && productSearch) { event.preventDefault(); setProductSearch(""); }
+                  }} />
+                {productSearch && <button type="button" aria-label={lang === "nl" ? "Zoekopdracht wissen" : "Clear product search"}
+                  onClick={() => {setProductSearch("");catalogueSearch.current?.focus();}}><FaXmark aria-hidden /></button>}
               </label>
-              <select
-                value={productBrandFilter}
-                onChange={(e) => {
-                  setProductBrandFilter(e.target.value as Brand | "all");
-                  setProductCategoryFilter("all");
-                  setProductSubcategoryFilter("all");
-                }}
-                aria-label={t.admin.restaurant}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/10 dark:text-white"
-              >
-                <option value="all">{t.admin.allRestaurants}</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-              <select
-                value={activeProductCategoryFilter}
-                onChange={(e) => setProductCategoryFilter(e.target.value as Category | "all")}
-                aria-label={t.admin.productCategory}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/10 dark:text-white"
-              >
-                <option value="all">{t.admin.allCategories}</option>
-                {productFilterCategories.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
+              <label>{t.admin.restaurant}
+                <select value={productBrandFilter} onChange={event => {
+                  setProductBrandFilter(event.target.value as Brand | "all");setProductCategoryFilter("all");setProductSubcategoryFilter("all");
+                }}>
+                  <option value="all">{t.admin.allRestaurants}</option>
+                  {brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+                </select>
+              </label>
+              <label>{t.admin.productCategory}
+                <select value={activeProductCategoryFilter} onChange={event => chooseCategory(event.target.value as Category | "all")}>
+                  <option value="all">{t.admin.allCategories}</option>
+                  {productFilterCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                </select>
+              </label>
+              <label>{lang === "nl" ? "Sorteren" : "Sort"}
+                <select value={sort} onChange={event => setSort(event.target.value as CatalogueSort)}>
+                  <option value="menu">{lang === "nl" ? "Menuvolgorde" : "Menu order"}</option>
+                  <option value="az">{lang === "nl" ? "Naam A–Z" : "Name A–Z"}</option>
+                  <option value="za">{lang === "nl" ? "Naam Z–A" : "Name Z–A"}</option>
+                  <option value="price-up">{lang === "nl" ? "Prijs oplopend" : "Price: low to high"}</option>
+                  <option value="price-down">{lang === "nl" ? "Prijs aflopend" : "Price: high to low"}</option>
+                </select>
+              </label>
+              {productFilterSubcategories.length > 0 && <label>{lang === "nl" ? "Subcategorie" : "Subcategory"}
+                <select value={activeProductSubcategoryFilter} onChange={event => setProductSubcategoryFilter(event.target.value as Category | "all")}>
+                  <option value="all">{lang === "nl" ? "Alle subcategorieën" : "All subcategories"}</option>
+                  {productFilterSubcategories.map(sub => <option key={sub} value={sub}>{sub}</option>)}
+                </select>
+              </label>}
             </div>
             {productBrandFilter === "eattogo" && <ShahToGoCatalog nl={lang === "nl"} search={productSearch} />}
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => setProductCategoryFilter("all")}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                  activeProductCategoryFilter === "all"
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/25"
-                    : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-emerald-700 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10"
-                }`}
-              >
-                {t.admin.allCategories}
-              </button>
-              {productFilterCategories.map((cat) => {
+            <div className={catalogueStyles.chips} role="group" aria-label={t.admin.productCategory}>
+              <button type="button" aria-pressed={activeProductCategoryFilter === "all"} onClick={() => chooseCategory("all")}>{t.admin.allCategories}</button>
+              {productFilterCategories.map(cat => {
                 const Icon = categoryIconFor(brands, cat);
-                const active = activeProductCategoryFilter === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      setProductCategoryFilter(cat);
-                      setProductSubcategoryFilter("all");
-                    }}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/25"
-                        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-emerald-700 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10"
-                    }`}
-                  >
-                    <Icon aria-hidden="true" className="text-[11px]" /> {cat}
-                  </button>
-                );
+                return <button key={cat} type="button" aria-pressed={activeProductCategoryFilter === cat} onClick={() => chooseCategory(cat)}><Icon aria-hidden />{cat}</button>;
               })}
             </div>
-            {activeProductCategoryFilter !== "all" && productFilterSubcategories.length > 0 && (
-              <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setProductSubcategoryFilter("all")}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                    activeProductSubcategoryFilter === "all"
-                      ? "bg-sky-600 text-white shadow-md shadow-sky-600/25"
-                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-sky-700 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10"
-                  }`}
-                >
-                  All {activeProductCategoryFilter.toLowerCase()}
-                </button>
-                {productFilterSubcategories.map((sub) => {
-                  const Icon = categoryIconFor(brands, sub);
-                  const active = activeProductSubcategoryFilter === sub;
-                  return (
-                    <button
-                      key={sub}
-                      type="button"
-                      onClick={() => setProductSubcategoryFilter(sub)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                        active
-                          ? "bg-sky-600 text-white shadow-md shadow-sky-600/25"
-                          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-sky-700 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10"
-                      }`}
-                    >
-                      <Icon aria-hidden="true" className="text-[11px]" /> {sub}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
-          <div className="mt-4 max-h-[28rem] space-y-2 overflow-y-auto pr-1">
-            {filteredProductGroups.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-6 text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
-                {t.admin.noProductMatches}
-              </p>
-            ) : filteredProductGroups.map((group) => {
+          <div className={catalogueStyles.resultsStatus}>
+            <span role="status">{lang === "nl"
+              ? filteredProductGroups.length + " van " + productGroups.length + " producten · " + matchingVariants.length + " menuregels"
+              : filteredProductGroups.length + " of " + productGroups.length + " products · " + matchingVariants.length + " menu entries"}</span>
+            {(filtering || sort !== "menu") && <button type="button" className={catalogueStyles.quiet} onClick={resetCatalogue}><FaXmark aria-hidden /> {t.admin.clearProductFilters}</button>}
+          </div>
+          {filteredProductGroups.length > 1 && <p className={catalogueStyles.reorderHint}>{canReorder
+            ? (lang === "nl" ? "Sleep om de menuvolgorde te wijzigen." : "Drag to change the menu order.")
+            : (lang === "nl" ? "Wis de selectie en kies Menuvolgorde om te slepen." : "Clear the selection and choose Menu order to reorder.")}</p>}
+          {moveError && <p role="alert" className={catalogueStyles.moveError}>{moveError}</p>}
+          <div className={catalogueStyles.list} data-product-results>
+            {filteredProductGroups.length === 0 ? <div className={catalogueStyles.empty}>
+              <p>{t.admin.noProductMatches}</p>
+              {filtering && <button type="button" className={catalogueStyles.quiet} onClick={resetCatalogue}>{lang === "nl" ? "Toon alle producten" : "Show all products"}</button>}
+            </div> : filteredProductGroups.map(group => {
               const p = group.product;
               const Icon = categoryIconFor(brands, p.category);
-              const groupBrands = [...new Set(group.products.map((item) => item.brand))];
-              const isMoving = movingProductKey === group.key;
-              const isDragging = draggingProductKey === group.key;
-              const isDropTarget = dropProductKey === group.key && draggingProductKey !== group.key;
-              return (
-                <div
-                  key={group.key}
-                  draggable={!movingProductKey}
-                  onDragStart={(event) => handleProductDragStart(event, group)}
-                  onDragOver={(event) => handleProductDragOver(event, group)}
-                  onDragLeave={(event) => handleProductDragLeave(event, group)}
-                  onDrop={(event) => handleProductDrop(event, group)}
-                  onDragEnd={handleProductDragEnd}
-                  className={`flex cursor-grab items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-2.5 transition active:cursor-grabbing dark:border-white/5 dark:bg-white/5 ${
-                    isDragging ? "opacity-50 ring-2 ring-sky-400" : ""
-                  } ${isDropTarget ? "border-sky-300 bg-sky-50 ring-2 ring-sky-300 dark:border-sky-500/40 dark:bg-sky-500/10" : ""} ${
-                    isMoving ? "opacity-70" : ""
-                  }`}
-                  title="Drag to reorder"
-                >
-                  <span className="grid h-8 w-4 shrink-0 place-items-center text-slate-300 dark:text-slate-600" aria-hidden="true">
-                    {isMoving ? <FaSpinner className="animate-spin text-xs" /> : <FaGripVertical className="text-xs" />}
-                  </span>
-                  <span className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                    {p.image ? <Image src={p.image} alt={p.name} fill sizes="44px" className="object-cover" /> : <Icon aria-hidden="true" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-                      <span className="truncate">{p.name}</span>
-                      {groupBrands.map((brandId) => {
-                        const brandName = brands.find((b) => b.id === brandId)?.name ?? brandId;
-                        return (
-                          <span
-                            key={brandId}
-                            className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300"
-                            title={brandName}
-                          >
-                            {brandName.replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}
-                          </span>
-                        );
-                      })}
-                    </p>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {p.category}{p.subcategory ? ` -> ${p.subcategory}` : ""} · €{p.price.toFixed(2)}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => openEditor(p)}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-emerald-500/10 hover:text-emerald-600"
-                    aria-label={t.common.edit}
-                    title={t.common.edit}
-                  >
-                    <FaPen className="text-sm" />
-                  </button>
-                  <button
-                    onClick={() => setDeleting(p)}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-red-500/10 hover:text-red-600"
-                    aria-label={t.common.remove}
-                  >
-                    <FaTrash className="text-sm" />
-                  </button>
+              const groupBrands = [...new Set(group.matches.map(item => item.brand))];
+              const moving = movingProductKey === group.key;
+              return <div key={group.key} className={catalogueStyles.row} draggable={canReorder && !movingProductKey}
+                data-product-row={p.id} data-reorder={canReorder} data-dragging={draggingProductKey === group.key}
+                data-drop={dropProductKey === group.key && draggingProductKey !== group.key} aria-busy={moving || undefined}
+                onDragStart={event => handleProductDragStart(event, group)} onDragOver={event => handleProductDragOver(event, group)}
+                onDragLeave={event => handleProductDragLeave(event, group)} onDrop={event => handleProductDrop(event, group)}
+                onDragEnd={handleProductDragEnd}>
+                {canReorder && <span className={catalogueStyles.grip} aria-hidden>{moving ? <FaSpinner className="animate-spin" /> : <FaGripVertical />}</span>}
+                <span className={catalogueStyles.thumb}>{p.image ? <Image src={p.image} alt="" fill sizes="38px" className="object-cover" /> : <Icon aria-hidden />}</span>
+                <div className={catalogueStyles.rowInfo}>
+                  <span className={catalogueStyles.rowName}>{p.name}</span>
+                  <p className={catalogueStyles.rowMeta}>{p.category}{p.subcategory && " / " + p.subcategory} · <strong>{catalogueMoney.format(p.price)}</strong></p>
+                  <p className={catalogueStyles.brandTag}>{groupBrands.map(id => brands.find(brand => brand.id === id)?.name ?? id).join(" · ")}</p>
                 </div>
-              );
+                <div className={catalogueStyles.rowActions}>
+                  <button type="button" onClick={() => openEditor(p)} aria-label={t.common.edit + ": " + p.name} title={t.common.edit}><FaPen aria-hidden /></button>
+                  <button type="button" data-remove onClick={() => setDeleting(p)} aria-label={t.common.remove + ": " + p.name} title={t.common.remove}><FaTrash aria-hidden /></button>
+                </div>
+              </div>;
             })}
           </div>
-        </div>
+        </section>
       </div>
       </section>
 

@@ -36,6 +36,7 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
   const nl=lang==="nl";
   const [batch,setBatch]=useState<{lines:TaurusSaleLine[];footerCents:number}|null>(null);
   const [salesOnly,setSalesOnly]=useState(false);
+  const [fileName,setFileName]=useState(""), [onlyReview,setOnlyReview]=useState(false);
   const lines=useMemo(()=>batch?.lines.filter(stockEligible)??[],[batch]);
   const formatMoney=(cents:number)=>new Intl.NumberFormat(nl?"nl-NL":"en-NL",{style:"currency",currency:"EUR"}).format(cents/100);
   const [saved,setSaved]=useState<Record<string,Mapping>>({}), [map,setMap]=useState<Record<string,string>>({});
@@ -84,6 +85,7 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
     return <ul className={own.bars}>{data.map(([key,n])=><li key={key}><span>{key}</span><strong>{n}</strong><div aria-hidden="true" className={own.track}><div style={{width:`${n/max*100}%`}} /></div></li>)}</ul>;
   };
   async function choose(file?:File) {
+    setFileName(file?.name ?? "");setOnlyReview(false);
     setApproved(false);setPlan(null);setBatch(null);setSalesOnly(false);setMsg("");setMap({});setPours({});
     if(!file)return;
     setBusy(true);
@@ -124,6 +126,8 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
     <label>{c.choose}<input type="file" accept=".xlsx" disabled={busy||disabled}
       onChange={e=>{void choose(e.target.files?.[0]);e.currentTarget.value="";}} /></label>
     {batch&&<>
+      <div className={own.reviewHeading}><h3>{nl?"Controleer dit bestand":"Review this workbook"}</h3><button type="button" className={styles.button} disabled={busy||disabled} onClick={()=>void choose()}>{nl?"Bestand verwijderen":"Remove file"}</button></div>
+      <p className={own.fileName}>{fileName}</p>
       <p>{c.old}: <strong>{batch.lines[0].day}</strong> · {formatMoney(batch.footerCents)} · {batch.lines.length} {nl?"bonregels":"receipt lines"}</p>
       <label><input type="checkbox" checked={salesOnly} disabled={busy||disabled} onChange={e=>{setSalesOnly(e.target.checked);setPlan(null);setApproved(false);}}/> {nl?"Alleen verkoop, voorraad niet aanpassen":"Sales only, keep stock unchanged"}</label>
       <div className={own.legend} aria-live="polite">
@@ -132,9 +136,12 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
       </div>
       {!salesOnly&&<>
         <p>{nl?"Controleer de kassanaam en het gekoppelde voorraadproduct eronder. Niet-gekoppelde artikelen behouden hun kassanaam in Statistieken.":"Check the till name against the stock product shown below it. Unlinked items keep their till name in Stats."}</p>
+        <label><input type="checkbox" checked={onlyReview} onChange={e=>setOnlyReview(e.target.checked)}/> {nl?"Toon alleen niet-gekoppelde voorraadregels":"Show unmapped stock candidates only"}</label>
+        {onlyReview && groups.length===mappedCount && <p role="status">{nl?"Geen niet-gekoppelde voorraadregels.":"No unmapped stock candidates."}</p>}
         <div className={own.mapping}>{groups.map(([key,g])=>{
           const {item,tap,blocked,portion,pourMl}=matching(key);
           const linked=item&&!blocked&&(!item.keg||pourMl);
+          if(onlyReview&&linked)return null;
           return <div key={key} className={own.mappingEntry+" "+(linked?own.linkedCard:own.salesCard)}>
             <span className={own.rowTitle}><strong>{g.name}</strong><span>×{g.qty}</span></span>
             <span className={linked?own.linkedBadge:own.salesBadge}>{linked?(nl?"Gekoppeld: ":"Linked: ")+item!.name+(pourMl?" · "+pourMl+" ml":""):nl?"Alleen verkoopstatistiek":"Sales statistics only"}</span>
@@ -156,11 +163,12 @@ export default function TaurusStock({items,lang,onSaved,disabled}:{items:StockIt
       {salesOnly&&<p>{nl?"Alle artikelen worden opgeslagen voor statistieken. De voorraad verandert niet.":"All items are recorded for statistics. Stock will not change."}</p>}
       <button type="button" className={styles.button} disabled={busy||disabled||needsSize} onClick={()=>void request("preview")}>{c.preview}</button>
     </>}
-    {plan&&<div className={own.preview}>
+    {plan&&<div className={own.preview} aria-labelledby="taurus-preview-title">
+      <h3 id="taurus-preview-title">{nl?"Voorbeeld vóór opslaan":"Preview before saving"}</h3>
       <p><strong>{formatMoney(plan.summary.saleSummary.cents)}</strong> · {plan.summary.saleSummary.receipts} {nl?"bonnen":"receipts"} · {plan.summary.saleSummary.duplicates} {nl?"eerder opgeslagen verkoopregels":"sales lines already recorded"}</p>
       <p>{nl?"Nieuwe verkoopregels":"New sales lines"}: <strong>{plan.summary.saleSummary.lines-plan.summary.saleSummary.duplicates}</strong> · {c.duplicates} ({nl?"voorraad":"stock"}): {plan.summary.duplicates}</p>
       {plan.summary.changes.length===0?<p>{c.nothing}</p>:<ul>{plan.summary.changes.map(x=><li key={x.id}><strong>{x.name}</strong> · {x.volume?(nl?"Af te boeken":"To deduct"):c.qty}: {stockAmount(x.units,x.volume)} · {c.before}: {stockAmount(x.before,x.volume)} → {c.after}: {stockAmount(x.after,x.volume)}</li>)}</ul>}
-      {plan.summary.changes.some(x=>x.after<0)?<p role="alert">{c.short}</p>:<>
+      {plan.summary.changes.some(x=>x.after<0)?<p role="alert" className={own.blocked}>{c.short}</p>:<>
         <label><input type="checkbox" checked={approved} disabled={busy||disabled} onChange={e=>setApproved(e.target.checked)}/> {c.confirm}</label>
         <button type="button" className={styles.button} disabled={!approved||busy||disabled} onClick={()=>void request("apply")}>{c.apply}</button>
       </>}

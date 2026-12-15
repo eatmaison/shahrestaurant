@@ -11,8 +11,8 @@ for(const [name,file] of Object.entries({
   "react-dom/client":"react-dom/cjs/react-dom-client.production.js", scheduler:"scheduler/cjs/scheduler.production.js",
   "react/jsx-runtime":"react/cjs/react-jsx-runtime.production.js"
 })) modules[name] = source("node_modules/"+file);
-for(const name of ["AdminStats","RestaurantOperations","business","money","StatisticsTrend","StatisticsTables","StatisticsSummary","DailySalesChart","LifetimeRevenueChart","AdminPagination","AdminDateRange","AdminExport","CustomerInsights","adminFormat","statistics","locale","adminMetrics","adminOrderQuality","adminCustomerMetrics","adminList","adminComparison","restaurantClock"]){
-  const file = ["admin","lib"].flatMap(dir=>[".ts",".tsx"].map(ext=>"app/"+dir+"/"+name+ext)).find(f=>fs.existsSync(f));
+for(const name of ["StatsControls","AdminStats","RestaurantOperations","business","money","StatisticsTrend","StatisticsTables","StatisticsSummary","DailySalesChart","LifetimeRevenueChart","AdminPagination","AdminDateRange","AdminExport","CustomerInsights","adminFormat","statistics","locale","adminMetrics","adminOrderQuality","adminCustomerMetrics","adminList","adminComparison","restaurantClock"]){
+  const file = ["admin/stats","admin","lib"].flatMap(dir=>[".ts",".tsx"].map(ext=>"app/"+dir+"/"+name+ext)).find(f=>fs.existsSync(f));
   modules[name]=ts.transpileModule(source(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 }
 const font=(name,file)=>'@font-face{font-family:'+name+';font-weight:100 900;src:url(data:font/woff2;base64,'+fs.readFileSync("public/fonts/"+file).toString("base64")+')}';
@@ -20,6 +20,7 @@ const css=font('Jost','jost-latin-235d8f8964bf-v1.woff2')+font('Cormorant','corm
   '*{box-sizing:border-box;margin:0;padding:0}html{--font-cormorant:Cormorant} body{font-family:Jost,sans-serif;}button,input,select{font:inherit;color:inherit;} button{cursor:pointer} main{max-width:1280px;margin:auto;padding:16px;}ol,ul{list-style:none} .flex{display:flex}.justify-between{justify-content:space-between}.py-3{padding-block:12px}.mx-auto{margin-inline:auto}.mt-4{margin-top:16px}'+
   source("app/design-system.css").replace(/@import[^;]*;/g,"")+
   source("app/components/Workspace.module.css").replace(/:global\(([^)]+)\)/g,"$1")+source("app/admin/restaurantOperations.module.css")+source("app/admin/admin.module.css").replaceAll(":global(.dark)",".dark")+
+  source("app/admin/stats/statsControls.module.css")+
   source("app/admin/statistics.module.css").replace(/\.([a-zA-Z])([a-zA-Z0-9_-]*)/g,".stat-$1$2");
 async function mount(page, lang) {
   await page.setContent('<!doctype html><html lang="'+lang+'" class="dark"><meta charset="utf-8"><body><main class="page shell"><p style="font-size:12px;letter-spacing:1.75px">SHAH &nbsp; / &nbsp; '+(lang==="en"?"DEMO · SYNTHETIC ORDERS":"DEMO · FICTIEVE BESTELLINGEN")+'</p><div id="stat"></div></main></body></html>');
@@ -34,7 +35,7 @@ async function mount(page, lang) {
     }));
     const cache={data:{SITE_ID:"tandoor"},providers:{useLang:()=>({lang}),useStore:()=>({dataUpdatedAt:stamp,orders,products:[],users:[]})},
       TaurusSales:{default:()=>null},WorkspaceDialog:{WorkspaceDialog:()=>null},
-      "restaurantOperations.module.css":{default:new Proxy({},{get:(_,key)=>key})}, "statistics.module.css":{default:new Proxy({},{get:(_,key)=>"stat-"+key})}, "admin.module.css":{default:new Proxy({},{get:(_,key)=>key})}};
+      "statsControls.module.css":{default:new Proxy({},{get:(_,key)=>key})}, "restaurantOperations.module.css":{default:new Proxy({},{get:(_,key)=>key})}, "statistics.module.css":{default:new Proxy({},{get:(_,key)=>"stat-"+key})}, "admin.module.css":{default:new Proxy({},{get:(_,key)=>key})}};
     const load=name=>{
       const key=name.startsWith(".")?name.split("/").at(-1):name;
       if(cache[key])return cache[key];
@@ -62,6 +63,16 @@ async function mount(page, lang) {
       const nl=lang==="nl";
       const button=name=>p.getByRole("button",{name,exact:true}).first();
       const trend=p.locator("#workspace-progress");
+      assert.equal(await p.locator('#statistics-history').getAttribute('open'), "");
+      await p.locator('#statistics-history summary').click();
+      assert.equal(await p.locator('#statistics-history').getAttribute('open'), null);
+      await p.locator('#statistics-history summary').click();
+      const yesterday = button(nl ? "Gisteren" : "Yesterday");
+      await yesterday.click();
+      assert.equal(await yesterday.getAttribute('aria-pressed'), 'true');
+      const reset = button(nl ? "Terug naar 30 dagen" : "Reset to 30 days");
+      await reset.click();
+      assert.equal(await reset.isDisabled(), true);
       await p.locator("#statistics-days summary").click();
       const fit=async()=> {
         const problem=await p.evaluate(()=>({w:innerWidth,sw:document.documentElement.scrollWidth,bad:[...document.querySelectorAll("main *")].filter(n=>n.getBoundingClientRect().right>innerWidth+2&&!n.closest(".stat-table")).slice(0,5).map(x=>[x.tagName,x.className])}));

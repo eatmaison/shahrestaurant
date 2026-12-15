@@ -302,3 +302,15 @@
   .shell .panel[aria-labelledby="shah-togo-title"] .rows li > span:first-child:not(:has(img)) { display:none; }
   .shell .panel[aria-labelledby="shah-togo-title"] .rows li:has(img) { grid-template-columns:30px minmax(0,1fr) 44px; }
 }
+
+.syncControls { min-width:0; max-width:100%; display:grid; gap:5px; }
+.syncControls .refreshControls { flex-wrap:wrap; }
+.syncControls .refreshControls input { accent-color:var(--shah-gold); }
+.syncControls .syncTimestamp {
+  margin:0; color:var(--shah-muted); font:500 11px/1.3 var(--font-jost),sans-serif;
+  font-variant-numeric:tabular-nums; white-space:normal;
+}
+.syncTimestamp time { color:var(--shah-ink); }
+@media(max-width:660px) {
+  .shell .syncControls .button { min-height:44px; padding-inline:10px; }
+}

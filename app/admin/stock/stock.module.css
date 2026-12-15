@@ -108,3 +108,11 @@
 .sligroReview li { display:flex; flex-direction:column; gap:3px; }
 
 .reorder { font-size:.75rem; font-weight:700; text-decoration:underline; text-underline-offset:.2em; }
+
+.resultTools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; color:var(--shah-muted); font-size:14px; }
+.resultTools strong { color:var(--shah-ink); font-variant-numeric:tabular-nums; }
+.stock .filters .actions { flex-basis:100%; }
+@media(max-width:600px) {
+  .stock .filters .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .stock .filters .actions button { padding-inline:5px; }
+}

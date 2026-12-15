@@ -80,6 +80,8 @@ export default function AdminEmail() {
   const [withEmail, setWithEmail] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [directoryReady, setDirectoryReady] = useState(false);
+  const pageCheckbox = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [subject, setSubject] = useState("");
@@ -87,6 +89,7 @@ export default function AdminEmail() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [adding, setAdding] = useState(false);
   const [contact, setContact] = useState({ name: "", email: "", phone: "", note: "" });
+  const [historyFilter, setHistoryFilter] = useState(false);
   const [active, setActive] = useState<CampaignSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [testTo, setTestTo] = useState("");
@@ -98,9 +101,10 @@ export default function AdminEmail() {
     const params = new URLSearchParams({ q: query, page: String(page), subscribed: only ? "1" : "0", withEmail: withEmail ? "1" : "0" });
     fetchJSON<Directory & { error?: string }>("/api/admin/email?" + params, { signal: controller.signal, cache: "no-store" }).then(({ response, data }) => {
       if (controller.signal.aborted) return;
-      if (!response.ok) { setProblem(data.error === "migration_required" ? t.setup : t.failed); return; }
+      if (!response.ok) { setDirectoryReady(false); setProblem(data.error === "migration_required" ? t.setup : t.failed); return; }
       setData(data);
-    }).catch(() => { if (!controller.signal.aborted) setProblem(t.failed); })
+      setDirectoryReady(true);
+    }).catch(() => { if (!controller.signal.aborted) { setDirectoryReady(false); setProblem(t.failed); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [query, page, only, withEmail, refresh, t.failed, t.setup]);
@@ -114,6 +118,8 @@ export default function AdminEmail() {
   }
   const pageEmails = (data?.items ?? []).filter(canEmail).map(c => c.email as string);
   const pageAllSelected = pageEmails.length > 0 && pageEmails.every(email => selected.has(email));
+  const partialPage = !pageAllSelected && pageEmails.some(email => selected.has(email));
+  useEffect(() => { if (pageCheckbox.current) pageCheckbox.current.indeterminate = partialPage; }, [partialPage]);
   function togglePage() {
     setSelected(old => {
       const next = new Set(old);
@@ -175,27 +181,34 @@ export default function AdminEmail() {
     } catch { setProblem(t.failed); }
     finally { setBusy(false); run.current = false; reload(); }
   }
-  const choosing = !busy && !draft && !loading;
+  const choosing = !busy && !draft && !loading && directoryReady;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / 40));
   const stats = (c: CampaignSummary) => <span className={css.statusLine}>
     {t.pending}: {c.pending} · {t.sending}: {c.sending} · {t.accepted}: {c.accepted} · {t.notSent}: {c.notSent} · {t.uncertainty}: {c.uncertain}
   </span>;
+  const campaigns = (data?.campaigns ?? []).filter(c => !historyFilter || c.pending > 0 || c.sending > 0 || c.uncertain > 0);
   const button = admin.button;
   const filterChanged = () => { setPage(0); setSelected(new Set()); setLoading(true); };
+  const nl = lang === "nl";
+  const resetSearch = () => { setSearch(""); setQuery(""); filterChanged(); reload(); };
   return <div className={css.workspace}>
+    <nav className={css.shortcuts} aria-label={nl ? "E-mailonderdelen" : "Email sections"}>
+      <a href="#email-directory">{t.directory}</a><a href="#email-compose">{t.compose}</a><a href="#email-history">{t.history}</a>
+    </nav>
     <p role="status" className={css.statusLine}>{problem}</p>
     {data && !data.sendingEnabled && <p className={css.notice}>{t.noSender}</p>}
     <section className={css.panel} aria-labelledby="email-directory">
       <h2 id="email-directory">{t.directory}</h2>
-      <form className={css.actions} onSubmit={event => { event.preventDefault(); setPage(0); setQuery(search.trim()); reload(); }}>
-        <input className={css.search} value={search} onChange={event => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} maxLength={160} />
-        <button className={button} disabled={busy}>{t.searchButton}</button>
-        <label><input type="checkbox" checked={withEmail} disabled={busy} onChange={event => { setWithEmail(event.target.checked); filterChanged(); }} /> {t.withEmail}</label>
-        <label><input type="checkbox" checked={only} disabled={busy} onChange={event => { setOnly(event.target.checked); filterChanged(); }} /> {t.only}</label>
+      <form className={css.actions} onSubmit={event => { event.preventDefault(); if (query !== search.trim()) filterChanged(); setPage(0); setQuery(search.trim()); reload(); }}>
+        <input className={css.search} type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} maxLength={160} />
+        <button className={button} disabled={busy || !!draft}>{t.searchButton}</button>
+        {(search || query) && <button type="button" className={button} onClick={resetSearch} disabled={busy || !!draft}>{nl ? "Zoekopdracht wissen" : "Clear search"}</button>}
+        <label><input type="checkbox" checked={withEmail} disabled={busy || !!draft} onChange={event => { setWithEmail(event.target.checked); filterChanged(); }} /> {t.withEmail}</label>
+        <label><input type="checkbox" checked={only} disabled={busy || !!draft} onChange={event => { setOnly(event.target.checked); filterChanged(); }} /> {t.only}</label>
         <button type="button" className={button} onClick={reload} disabled={busy}>{t.reload}</button>
-        <button type="button" className={button} onClick={() => setAdding(value => !value)} disabled={busy}>{t.addTitle}</button>
+        <button type="button" className={button} aria-expanded={adding} aria-controls={adding ? "email-add-contact" : undefined} onClick={() => setAdding(value => !value)} disabled={busy}>{t.addTitle}</button>
       </form>
-      {adding && <form className={css.addForm} onSubmit={event => { event.preventDefault(); void addContact(); }}>
+      {adding && <form id="email-add-contact" className={css.addForm} onSubmit={event => { event.preventDefault(); void addContact(); }}>
         <p>{t.addHint}</p>
         <label>{t.name}<input maxLength={100} value={contact.name} onChange={event => setContact({ ...contact, name: event.target.value })} autoComplete="off" /></label>
         <label>{t.email}<input type="email" maxLength={254} value={contact.email} onChange={event => setContact({ ...contact, email: event.target.value })} autoComplete="off" /></label>
@@ -211,10 +224,10 @@ export default function AdminEmail() {
         <button className={button} type="button" disabled={!choosing || !data?.eligible.length} onClick={() => setSelected(new Set(data?.eligible ?? []))}>{t.selectAll} ({data?.eligible.length ?? 0})</button>
         <button className={button} type="button" disabled={!choosing || !selected.size} onClick={() => setSelected(new Set())}>{t.clear}</button>
       </div>
-      <div className={css.tableWrap} aria-busy={loading} tabIndex={0}>
+      <div className={css.tableWrap} role="region" aria-labelledby="email-directory" aria-busy={loading} tabIndex={0}>
         <table>
           <thead><tr>
-            <th scope="col"><input type="checkbox" aria-label={t.selectPage} title={t.selectPage} disabled={!choosing || !pageEmails.length} checked={pageAllSelected} onChange={togglePage} /></th>
+            <th scope="col"><input ref={pageCheckbox} type="checkbox" aria-label={t.selectPage} title={t.selectPage} disabled={!choosing || !pageEmails.length} checked={pageAllSelected} onChange={togglePage} /></th>
             <th scope="col">{t.name}</th><th scope="col">{t.email}</th><th scope="col">{t.phone}</th><th scope="col">{t.address}</th><th scope="col">{t.source}</th><th scope="col">{t.permission}</th>
           </tr></thead>
           <tbody>{data?.items.map(contact => <tr key={contact.key} className={contact.email && selected.has(contact.email) ? css.selectedRow : undefined}>
@@ -224,14 +237,15 @@ export default function AdminEmail() {
             <td>{contact.sources.map(source => t[source]).join(", ")}
               {contact.manualId && <button type="button" className={button} disabled={busy}
                 onClick={() => { if (window.confirm(t.removeConfirm)) void simpleAction({ action: "deleteContact", id: contact.manualId }); }}>{t.remove}</button>}</td>
-            <td>{contact.optedOut ? t.blocked : contact.permissionId ? t.allowed : contact.email ? t.existing : "—"}</td>
+            <td>{contact.optedOut ? <span className={css.permission} data-permission="blocked">{t.blocked}</span> : contact.permissionId ? <span className={css.permission} data-permission="allowed">{t.allowed}</span> : contact.email ? <span className={css.permission} data-permission="unknown">{t.existing}</span> : "—"}</td>
           </tr>)}</tbody>
         </table>
       </div>
-      {!loading && data?.items.length === 0 && <p>{t.empty}</p>}
+      {loading && <p role="status">{nl ? "Contacten laden..." : "Loading contacts..."}</p>}
+      {!loading && directoryReady && data?.items.length === 0 && <p>{t.empty}</p>}
       <div className={css.actions}>
         <button type="button" className={button} disabled={page === 0 || loading || busy} onClick={() => { setLoading(true); setPage(page - 1); }}>{t.previous}</button>
-        <span>{page + 1} / {pages}</span>
+        <span aria-live="polite">{nl ? "Pagina" : "Page"} {page + 1} / {pages}</span>
         <button type="button" className={button} disabled={page + 1 >= pages || loading || busy} onClick={() => { setLoading(true); setPage(page + 1); }}>{t.next}</button>
       </div>
     </section>
@@ -247,13 +261,13 @@ export default function AdminEmail() {
         </div>
       </div> : <form className={css.form} onSubmit={event => {
         event.preventDefault();
-        if (selected.size && subject.trim() && body.trim() && !run.current) setDraft({ action: "create", id: crypto.randomUUID(), subject: subject.trim(), body: body.trim(), recipients: [...selected] });
+        if (choosing && selected.size && subject.trim() && body.trim() && !run.current) setDraft({ action: "create", id: crypto.randomUUID(), subject: subject.trim(), body: body.trim(), recipients: [...selected] });
       }}>
         <div className={css.actions}>
           <button type="button" className={button} disabled={busy} onClick={() => { setSubject(CHRISTMAS_INVITATION.subject); setBody(CHRISTMAS_INVITATION.body); }}>{t.template}</button>
         </div>
-        <label>{t.subject}<input required maxLength={160} value={subject} disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
-        <label>{t.text}<textarea required maxLength={12000} rows={14} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>
+        <label><span className={css.fieldTitle}>{t.subject}<small aria-hidden="true">{subject.length} / 160</small></span><input required maxLength={160} value={subject} disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
+        <label><span className={css.fieldTitle}>{t.text}<small aria-hidden="true">{body.length} / 12000</small></span><textarea required maxLength={12000} rows={14} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>
         <small>{t.templateHint} ![Foto](https://…) = {lang === "nl" ? "foto over de volle breedte" : "full-width photo"}. # = {lang === "nl" ? "titel" : "title"}, ## = {lang === "nl" ? "tussenkop" : "subtitle"}. [kerst] {lang === "nl" ? "op de eerste regel = kerstontwerp" : "on the first line = Christmas design"}.</small>
         <div className={css.actions}>
           <label>{t.testTo} <input type="email" value={testTo} disabled={busy} placeholder="naam@example.com" onChange={event => setTestTo(event.target.value)} /></label>
@@ -261,18 +275,21 @@ export default function AdminEmail() {
             onClick={() => void simpleAction({ action: "test", email: testTo.trim(), subject: subject.trim(), body: body.trim() }, t.testSent)}>{t.testSend}</button>
         </div>
         {body.trim() && <details><summary>{t.testPreview}</summary><div className={css.preview} dangerouslySetInnerHTML={{ __html: campaignBranded(body) }} /></details>}
-        <div className={css.actions}><button className={button} disabled={busy || !selected.size || !subject.trim() || !body.trim()}>{t.review}</button>
+        <div className={css.actions}><button className={button} disabled={!choosing || !selected.size || !subject.trim() || !body.trim()}>{t.review}</button>
           <span>{selected.size ? `${selected.size} ${t.chosen}` : t.chooseFirst}</span></div>
       </form>}
     </section>
     <section className={css.panel} aria-labelledby="email-history">
       <h2 id="email-history">{t.history}</h2>
+      {!loading && directoryReady && !active && data?.campaigns.length === 0 && <p>{nl ? "Nog geen campagnes." : "No campaigns yet."}</p>}
       {active && <div className={css.actions} role="status"><strong>{active.subject}</strong>{stats(active)}
         {busy && <button type="button" className={button} onClick={() => { pause.current = true; }}>{t.pause}</button>}</div>}
-      {data?.campaigns.map(c => <div key={c.id} className={css.history}>
+      {!!data?.campaigns.length && <label className={css.historyFilter}><input type="checkbox" checked={historyFilter} onChange={event => setHistoryFilter(event.target.checked)} />{nl ? "Alleen openstaand of onbevestigd" : "Only pending or unconfirmed campaigns"}</label>}
+      {historyFilter && campaigns.length === 0 && <p>{nl ? "Geen openstaande of onbevestigde campagnes." : "No pending or unconfirmed campaigns."}</p>}
+      {campaigns.map(c => <div key={c.id} className={css.history}>
         <strong>{c.subject}</strong><time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString(lang === "nl" ? "nl-NL" : "en-GB", { timeZone: "Europe/Amsterdam" })}</time>{stats(c)}
         {c.uncertain > 0 && <small>{t.explaining}</small>}
-        {c.pending > 0 && <button type="button" className={button} disabled={busy || !!draft || !data.sendingEnabled} onClick={() => void sendCampaign(c)}>{t.resume}</button>}
+        {c.pending > 0 && <button type="button" className={button} disabled={busy || !!draft || !data?.sendingEnabled} onClick={() => void sendCampaign(c)}>{t.resume}</button>}
       </div>)}
     </section>
   </div>;

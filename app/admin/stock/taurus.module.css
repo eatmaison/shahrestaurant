@@ -41,3 +41,8 @@
 
 .pourField input { width:100%; min-height:2.2rem; }
 .pourField input[aria-invalid=true] { border-color:#a78248; }
+
+.reviewHeading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.reviewHeading h3,.preview h3 { font:650 16px/1.35 var(--font-jost),sans-serif; color:var(--shah-ink); }
+.fileName { overflow-wrap:anywhere; font-weight:650; }
+.preview .blocked { border:1px solid var(--shah-line); border-inline-start:3px solid var(--shah-danger,#b91c1c); padding:10px; }
