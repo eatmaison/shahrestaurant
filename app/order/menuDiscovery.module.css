@@ -3,64 +3,32 @@
   --frame: color-mix(in srgb, var(--shah-gold) 54%, transparent);
   --lift: color-mix(in srgb, var(--shah-brand-teal) 18%, transparent);
 }
-.toolbar, .feedback { width: 100%; max-width: 1400px; margin-inline: auto; padding-inline: 32px; }
-.feedback [data-catalog-feedback="ready"] { display: none; }
-.toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px; padding-bottom: 16px;
+.filters, .feedback { width:100%; max-width:1400px; margin-inline:auto; padding-inline:32px; }
+.feedback [data-catalog-feedback="ready"] { display:none; }
+.filters { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:10px; }
+.filters button {
+  min-height:44px; padding:6px 14px; border:1px solid var(--order-line); border-radius:6px;
+  background:var(--order-surface); color:var(--order-ink); font-size:14px; font-weight:500;
 }
-.filters, .sort, .reserve { display: flex; align-items: center; gap: 8px; }
-.filters { flex-wrap: wrap; }
-.filters button, .menu .reserve, .menu .sort select {
-  display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 6px 14px;
-  min-height: 44px; border: 1px solid var(--order-line); border-radius: 6px; background: var(--order-surface);
-  color: var(--order-ink); box-shadow:none;
-  font-size: 14px; font-weight: 500;
-}
-.filters button:is(:hover, :focus-visible), .menu .reserve:hover { border-color: var(--shah-gold); }
+.filters button:is(:hover,:focus-visible) { border-color:var(--shah-gold); }
 .filters button[aria-pressed="true"] {
-  color: #082f36; background:var(--shah-button);
-  border-color:var(--shah-button); color:var(--shah-button-ink);
+  background:var(--shah-button); border-color:var(--shah-button); color:var(--shah-button-ink);
 }
-.sort .compactSort { display:none; }
-.sort { color: var(--order-muted); font-size: 14px; }
-.menu .sort select { min-width: 0; max-width: 100%; cursor: pointer; }
-.menu .sort select option { background: var(--order-surface); color: var(--order-ink); }
-
-.menu .reserve { color:var(--shah-gold); border-color:transparent; background:transparent; padding:0 3px; }
+.menu .reserve {
+  display:flex; width:fit-content; align-items:center; gap:8px; min-height:44px;
+  margin-inline-start:auto; color:var(--shah-gold); font-size:14px; font-weight:500;
+}
+.menu .reserve:hover { text-decoration:underline; text-underline-offset:4px; }
 .menu .reserve svg { width:13px; }
-.toolbar { padding-bottom:0; gap:8px 18px; justify-content:flex-start; }
-.menu .sort { margin-inline-start:auto; }
 .deliveryGap { color:var(--shah-gold); }
 @media (max-width:1023px) {
-  .toolbar,.feedback { padding-inline:24px; }
-  .toolbar { gap:8px; padding-bottom:10px; }
-  .filters { flex-wrap:nowrap; overflow-x:auto; min-width:0; padding-block:2px; }
-  .filters button { flex:none; }
+  .filters,.feedback { padding-inline:24px; }
 }
 @media (max-width:639px) {
-  .toolbar,.feedback { padding-inline:16px; }
-  .toolbar { flex-wrap:nowrap; gap:6px; }
-  .filters { gap:6px; }
-  .filters button { font-size:14px; padding:4px 8px; }
-  .menu .sort { position:relative; flex:none; }
-  .sort > span:first-child { position:absolute; width:1px; overflow:hidden; clip-path:inset(50%); }
-  .sort .compactSort {
-    display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px;
-    color:var(--order-ink); padding:4px 8px; border:1px solid var(--order-line); border-radius:6px;
-  }
-  .compactSort svg { width:10px; transform:rotate(90deg); color:var(--shah-gold); }
-  .menu .sort select { position:absolute; inset:0; width:100%; height:100%; opacity:0; }
-  .sort:focus-within .compactSort { outline:2px solid var(--shah-gold); outline-offset:2px; }
-  /* The header already includes the reservation shortcut at these sizes. */
-  .menu .reserve { display:none; }
+  .filters,.feedback { padding-inline:16px; }
+  .filters button { padding:4px 8px; }
 }
-@media (max-width:355px) {
-  .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; }
-  .filters { grid-column:1/-1; }
-  .menu .sort { margin:0; }
-  .menu .sort .compactSort { width:100%; justify-content:space-between; }
-  .menu .reserve { display:flex; max-width:48vw; line-height:1.2; padding-inline:0; }
-  .menu .reserve svg:last-child { display:none; }
+@media (min-width:356px) and (max-width:639px) {
+  .menu .reserve { display:none; }
 }
 @media (forced-colors:active) { .filters button[aria-pressed="true"] { outline:2px solid Highlight; } }

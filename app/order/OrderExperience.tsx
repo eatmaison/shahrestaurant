@@ -63,7 +63,7 @@ import design from "./menuDiscovery.module.css";
 import ui from "./Checkout.module.css";
 import { CheckoutFields } from "./CheckoutFields";
 import { pickupMap, postcodeFeedback, validConfirmationEmail } from "./checkoutReview";
-import { dishCount, indexMenu, menuCopy, menuSearchPath, searchMenu, selectMenu, type MenuSort, type MenuView } from "./menuDiscovery";
+import { dishCount, indexMenu, menuCopy, menuSearchPath, searchMenu, selectMenu, type MenuView } from "./menuDiscovery";
 import { OrderSheet } from "./OrderSheet";
 import { useCinematicPageReady } from "../lib/useCinematicPageReady";
 import { catalogForDisplay, initialCatalogSelection } from "../lib/catalogDisplay";
@@ -171,7 +171,6 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   const [search, setSearch] = useState(() => menuSearchInput(query.q));
   const searchRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<MenuView>("category");
-  const [sort, setSort] = useState<MenuSort>("default");
   const copy = menuCopy[lang];
   const focusSearch = () => {
     searchRef.current?.focus({ preventScroll: true });
@@ -346,9 +345,9 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
   const { searching, matches, categoryCounts } = useMenuDiscovery(menuProducts, brands, activeBrand, deferredSearch);
   const acrossMenu = searching || view !== "category";
   const section = acrossMenu ? matches : menuProducts.filter(product => product.brand === activeBrand && categoryMatchesProduct(product, activeCategory));
-  const visible = selectMenu(section, view, sort, lang);
-  const filters = (["all", "popular", "new", "offer"] as const).filter(key => key === "all" ||
-    key === view || menuProducts.some(p => key === "popular" ? p.isPopular : key === "new" ? p.isNew : p.bogoEnabled));
+  const visible = selectMenu(section, view);
+  const filters = (["new", "offer"] as const).filter(key =>
+    key === view || menuProducts.some(p => key === "new" ? p.isNew : p.bogoEnabled));
   const heading = searching ? pick3(lang, "Zoekresultaten", "Search results", "Результаты поиска") :
     view !== "category" ? copy[view] : categoryLabel(activeSubcategory === "all" ? activeCategory : activeSubcategory, lang);
 
@@ -889,8 +888,7 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
                   <MdMenuBook aria-hidden />
                 </button>}
               </div>
-              {(p.isPopular || p.isNew || (p.bogoEnabled)) && <div data-dish-badges>
-                {p.isPopular && <span>{pick3(lang, "Populair", "Popular", "Популярное")}</span>}
+              {(p.isNew || p.bogoEnabled) && <div data-dish-badges>
                 {p.isNew && <span>{pick3(lang, "Nieuw", "New", "Новинка")}</span>}
                 {p.bogoEnabled && <span title={copy.promo}>{copy.offer}</span>}
               </div>}
@@ -1108,34 +1106,20 @@ export default function OrderExperience({ searchParams, initialCatalog = null, i
         <p className="sr-only" id="order-search-results" role="status" aria-live="polite" aria-atomic="true" aria-busy={deferredSearch !== search}>
           {acrossMenu ? pick3(lang, "Alle restaurants", "All restaurants", "Все рестораны") : activeBrandCfg?.name} · {heading} · {menuReady ? dishCount(visible.length, lang) : pick3(lang, "Menukaart laden", "Loading menu", "Загружаем меню")}
         </p>
+        <Link href="/reservations" className={design.reserve} aria-label={pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}>
+          <FaCalendarDays aria-hidden="true" />{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<FaArrowRight aria-hidden="true" />
+        </Link>
         </div>
       </div>
-      <div className={design.toolbar} role="group" aria-label={copy.browse}>
-        <div className={design.filters}>
+      {filters.length > 0 && (
+        <div className={design.filters} role="group" aria-label={copy.browse}>
           {filters.map(key => <button key={key} type="button" aria-pressed={view === key} onClick={() => {
             clearSearch();
             setView(view === key ? "category" : key);
             revealResults();
           }}>{copy[key]}</button>)}
-          {acrossMenu && <button type="button" onClick={resetSearch}><FaXmark aria-hidden="true" />{copy.clear}</button>}
         </div>
-        <label className={design.sort}>
-          <span>{copy.sort}</span>
-          <span className={design.compactSort} aria-hidden="true">
-            {sort === "low" ? pick3(lang,"Prijs ↑","Price ↑","Цена ↑") : sort === "high" ? pick3(lang,"Prijs ↓","Price ↓","Цена ↓") : sort === "name" ? "A–Z" : copy.sort}
-            <FaChevronRight />
-          </span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as MenuSort)}>
-            <option value="default">{searching ? copy.relevance : copy.default}</option>
-            <option value="low">{copy.low}</option>
-            <option value="high">{copy.high}</option>
-            <option value="name">{copy.name}</option>
-          </select>
-        </label>
-        <Link href="/reservations" className={design.reserve} aria-label={pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}>
-          <FaCalendarDays aria-hidden="true" />{pick3(lang, "Reserveer een tafel", "Book a table", "Забронировать столик")}<FaArrowRight aria-hidden="true" />
-        </Link>
-      </div>
+      )}
       <div className={design.feedback}><CatalogFeedback /></div>
       {sortedBrands.length > 1 && <div className={styles.mobileKitchens}>{kitchenTabs()}</div>}
       {categoryPicker && drawerBrand && <SideDrawer kind="categories" lang={lang} title={categoriesTitle} close={() => setCategoryPicker(null)}>

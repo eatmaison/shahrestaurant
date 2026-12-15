@@ -32,12 +32,14 @@ for (const [query, expected] of [
   ["brood", "bcd"], ["КАРРИ", "a"], ["хлеб", "bcd"], ["snacks", "c"], ["cafe naan", "d"], ["creme", "a"],
   ["no result", ""], [" ", "abcd"], ["?!", "abcd"], ["garlic broth", ""],
 ]) assert.equal(ids(searchMenu(index, query)), expected, query);
-for (const [view, sort, expected] of [
-  ["all", "default", "abcd"], ["all", "low", "dbca"], ["all", "high", "abcd"], ["all", "name", "bdca"],
-  ["new", "default", "b"], ["popular", "low", "a"], ["offer", "high", "d"],
-]) assert.equal(ids(selectMenu(products, view, sort, "en")), expected, view + "/" + sort);
+assert.equal(ids(selectMenu(products, "category")), "abcd");
+assert.equal(ids(selectMenu(products, "new")), "b");
+assert.equal(ids(selectMenu(products, "offer")), "d");
+assert.equal(selectMenu(products, "offer")[0], products[3]);
 assert.equal(ids(products), "abcd");
-assert.equal(selectMenu(products, "offer", "default", "nl")[0], products[3]);
+for (const labels of Object.values(menuCopy)) {
+  for (const removed of ["all", "popular", "sort"]) assert.ok(!(removed in labels));
+}
 assert.equal(dishCount(1, "nl"), "1 gerecht");
 assert.equal(dishCount(2, "nl"), "2 gerechten");
 assert.equal(dishCount(1, "en"), "1 dish");
@@ -48,4 +50,4 @@ const url = new URL("https://example.test/ru/menu?q=old&cart=1&dish=12&source=me
 assert.equal(menuSearchPath(url, "  Mango lassi  "), "/ru/menu?q=Mango+lassi&cart=1&dish=12&source=menu#foo");
 assert.equal(menuSearchPath(url, ""), "/ru/menu?cart=1&source=menu#foo");
 assert.equal(url.searchParams.get("q"), "old");
-console.log("PASS menu search ranking, multilingual discovery, promotion flags, sort, plural forms and URL preservation");
+console.log("PASS menu search ranking, multilingual discovery, catalogue order, promotion flags, plural forms and URL preservation");

@@ -2,29 +2,25 @@ import { categoryLabel } from "../lib/categoryLabels";
 import { normalizeMenuSearch } from "../lib/menuSearch";
 import type { BrandConfig, Lang, Product } from "../lib/types";
 
-export type MenuView = "category" | "all" | "popular" | "new" | "offer";
-export type MenuSort = "default" | "low" | "high" | "name";
+export type MenuView = "category" | "new" | "offer";
 
 export const menuCopy = {
   nl: {
-    all: "Alle gerechten", popular: "Populair", new: "Nieuw", offer: "1 + 1 gratis",
-    sort: "Sorteren", default: "Volgorde op de kaart", relevance: "Beste match", low: "Prijs laag naar hoog", high: "Prijs hoog naar laag", name: "Naam A–Z",
+    new: "Nieuw", offer: "1 + 1 gratis",
     clear: "Terug naar de categorie", find: "Zoeken", browse: "Ontdek de kaart", categories: "Categorieën",
     base: "Menukaartprijs", inCart: "In uw mandje", more: "Nog nodig voor bezorging",
     allergy: "Heeft u een allergie? Bel ons vóór het bestellen om ingrediënten en mogelijke kruisbesmetting te bespreken.",
     promo: "Voor elke bestelde portie krijgt u een tweede gratis.", included: "gratis",
   },
   en: {
-    all: "All dishes", popular: "Popular", new: "New", offer: "2 for 1",
-    sort: "Sort by", default: "Menu order", relevance: "Best match", low: "Price low to high", high: "Price high to low", name: "Name A–Z",
+    new: "New", offer: "2 for 1",
     clear: "Back to category", find: "Search", browse: "Explore the menu", categories: "Categories",
     base: "Menu price", inCart: "In your basket", more: "Still needed for delivery",
     allergy: "Have an allergy? Please call before ordering to discuss ingredients and possible cross-contact.",
     promo: "Get a second portion free for every portion ordered.", included: "free",
   },
   ru: {
-    all: "Все блюда", popular: "Популярное", new: "Новинки", offer: "Два по цене одного",
-    sort: "Сортировка", default: "Как в меню", relevance: "По совпадению", low: "Сначала дешевле", high: "Сначала дороже", name: "По названию",
+    new: "Новинки", offer: "Два по цене одного",
     clear: "Вернуться к разделу", find: "Поиск", browse: "Посмотреть меню", categories: "Разделы",
     base: "Цена в меню", inCart: "В корзине", more: "До минимума для доставки",
     allergy: "Есть аллергия? Перед заказом позвоните нам, чтобы уточнить состав и риск перекрёстного контакта.",
@@ -69,20 +65,10 @@ export function searchMenu(index: ReturnType<typeof indexMenu>, query: string) {
   return groups.flat();
 }
 
-export function selectMenu(products: Product[], view: MenuView, sort: MenuSort, lang: Lang) {
-  const rows = products.filter(product => {
-    if (view === "popular") return product.isPopular;
-    if (view === "new") return product.isNew;
-    if (view === "offer") return product.bogoEnabled;
-    return true;
-  });
-  if (sort === "name") {
-    const collator = new Intl.Collator(lang, { sensitivity: "base", numeric: true });
-    rows.sort((a, b) => collator.compare(a.name, b.name));
-  }
-  if (sort === "low") rows.sort((a, b) => a.price - b.price);
-  if (sort === "high") rows.sort((a, b) => b.price - a.price);
-  return rows;
+export function selectMenu(products: Product[], view: MenuView) {
+  if (view === "new") return products.filter(product => product.isNew);
+  if (view === "offer") return products.filter(product => product.bogoEnabled);
+  return products;
 }
 
 export function menuSearchPath(current: URL, query: string) {
