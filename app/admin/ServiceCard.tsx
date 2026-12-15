@@ -74,17 +74,24 @@ export function ServiceCard({ row, privateMode }: { row: Reservation; privateMod
     </header>
     <div className={styles.guest}>
       <strong>{row.guests} {row.guests === 1 ? (nl ? "gast" : "guest") : (nl ? "gasten" : "guests")}</strong>
-      {!privateMode && <span dir="auto">{row.guestName}</span>}
+      <CopyValue value={ref} label={(nl ? "Kopieer " : "Copy ") + ref} buttonText={nl ? "Kopieer RSV" : "Copy RSV"} />
     </div>
+    {!privateMode && <dl className={styles.guestDetails} aria-label={nl ? "Gastgegevens" : "Guest details"}>
+      {([
+        { key: "name", label: nl ? "Gastnaam" : "Guest name", value: row.guestName },
+        { key: "phone", label: nl ? "Telefoon" : "Phone", value: row.phone, href: row.phone ? "tel:" + row.phone : undefined },
+        { key: "email", label: nl ? "E-mail" : "Email", value: row.email, href: row.email ? "mailto:" + row.email : undefined },
+      ]).map(({ key, label, value, href }) => <div key={key} className={styles.guestField}>
+        <dt>{label}</dt>
+        <dd>
+          {value?.trim() ? <>{href ? <a dir="auto" href={href}>{value}</a> : <strong dir="auto">{value}</strong>}
+            <CopyValue value={value} label={(nl ? "Kopieer " : "Copy ") + label.toLowerCase()} buttonText={nl ? "Kopieer" : "Copy"} />
+          </> : <span>{nl ? "Niet opgegeven" : "Not provided"}</span>}
+        </dd>
+      </div>)}
+    </dl>}
     {option && <p className={styles.option}>{option}</p>}
     {row.note?.trim() && <p className={styles.note} dir="auto">{privateMode ? (nl ? "Notitie afgeschermd" : "Note hidden") : row.note}</p>}
-    <div className={styles.contact}>
-      {!privateMode && <>
-        {row.phone && <a href={"tel:" + row.phone}>{row.phone}</a>}
-        {row.email && <a href={"mailto:" + row.email}>{row.email}</a>}
-      </>}
-      <CopyValue value={ref} label={(nl ? "Kopieer " : "Copy ") + ref} />
-    </div>
     <p>{t.admin.bookedOn} · {Number.isFinite(row.createdAt) && row.createdAt <= 8640000000000000
       ? absoluteTime(row.createdAt, nl ? "nl" : "en") : "—"}</p>
     <div className={styles.actions} role="group" aria-label={(nl ? "Acties voor " : "Actions for ") + ref}>

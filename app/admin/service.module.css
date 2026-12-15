@@ -140,3 +140,21 @@
   .state { margin-left: 0; }
   .tools button,.actions button { padding-inline: 10px; }
 }
+
+/* The guest card keeps arrival/status, contact and operational actions distinct. */
+.desk .card { border-radius:14px; padding:clamp(12px,1.8vw,22px); }
+.desk .card header { padding-bottom:12px; }
+.desk .card header time { color:var(--shah-button-ink); background:var(--shah-button); border:1px solid var(--shah-button); }
+.desk .card .guest { justify-content:space-between; }
+.guestDetails { display:grid; gap:0; margin:0; padding:0 12px; min-width:0; background:var(--shah-page); border:1px solid var(--shah-line); border-radius:10px; }
+.guestField { display:grid; gap:3px; min-width:0; padding-block:8px; }
+.guestField + .guestField { border-top:1px solid var(--shah-line); }
+.guestDetails .guestField dt { font-size:12px; color:var(--shah-muted); }
+.guestDetails .guestField dd { margin:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px; min-width:0; }
+.guestDetails .guestField dd > :first-child { overflow-wrap:anywhere; }
+.guestDetails a { display:flex; align-items:center; min-height:44px; color:var(--shah-gold); text-decoration:underline; text-underline-offset:3px; }
+.desk .guestField dd > span:has(button), .desk .guest > span:has(button) { display:contents; }
+.desk .guestField button,.desk .guest button { min-height:44px; padding-inline:10px; font-size:12px; }
+.desk .guestField [role=status] { grid-column:1/-1; }
+.desk :is(.guestField,.guest) [role=status]:empty { position:absolute; }
+.desk .actions { padding-top:10px; border-top:1px solid var(--shah-line); }
