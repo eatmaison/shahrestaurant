@@ -398,7 +398,7 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
     if (adminView !== "events" && adminView !== "products" && adminView !== "stock" && adminView !== "email") {
       const withCustomers = adminView === "operations" || adminView === "customers";
       const [adminOrders, userRows, vipRows, adminReservationRows, paymentRows] = await Promise.all([
-        loadOrders(),
+        loadOrders(undefined, adminView === "operations"),
         sql.query(`SELECT * FROM users ORDER BY created_at ASC`),
         withCustomers ? sql.query(`SELECT * FROM vip_requests ORDER BY created_at DESC`) : Promise.resolve([]),
         withCustomers ? sql.query(`SELECT * FROM reservations ORDER BY date ASC, time ASC`) : Promise.resolve([]),
@@ -423,9 +423,11 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
         const [recentGuestRows, guestIdentityOrders] = await Promise.all([
           sql.query(`SELECT id, created_at, last_seen_at, last_seen_site, visit_count, active_seconds FROM visitor_sessions
             WHERE (last_seen_site = $1 AND last_seen_at > now() - interval '24 hours')
-              OR EXISTS (SELECT 1 FROM orders o WHERE o.user_id IS NULL AND o.visitor_session_id = visitor_sessions.id)
+              OR EXISTS (SELECT 1 FROM orders o WHERE o.user_id IS NULL AND o.paid IS TRUE
+                AND COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht' AND o.visitor_session_id = visitor_sessions.id)
             ORDER BY last_seen_at DESC, id ASC`, [SITE_ID]),
-          sql.query(`SELECT id, order_number, created_at, user_id, visitor_session_id, customer_name, customer_email, phone, address, postcode, fulfillment, paid FROM orders WHERE user_id IS NULL`),
+          sql.query(`SELECT id, order_number, created_at, user_id, visitor_session_id, customer_name, customer_email, phone, address, postcode, fulfillment, paid FROM orders o WHERE o.user_id IS NULL AND o.paid IS TRUE
+            AND COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht'`),
         ]);
         const guests = buildGuestVisitors(recentGuestRows as any[], guestIdentityOrders as any[], adminReservationRows as any[], nowMs);
         const guestHistory = buildGuestOrderHistory(guestIdentityOrders as any[], guests);
@@ -444,8 +446,8 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
   return { currentUser, products, brands, reviews, orders, users, vipRequests, vipPurchases, socialLinks, reservations, restaurantStatus, onlineVisitors, recentVisitors, ...(adminWorkspace ? { adminView, visitorTelemetryStatus } : {}) };
 }
 
-/** Load orders (optionally for a single user) with their line items. */
-async function loadOrders(userId?: string): Promise<Order[]> {
+/** Account receipts are paid only. Staff reporting includes invoice commitments; only operations includes pickup awaiting payment. */
+async function loadOrders(userId?: string, includePickup = false): Promise<Order[]> {
   const orderRows = userId
     ? ((await sql.query(
         `SELECT o.*, p.status AS payment_status, p.failure_reason AS payment_failure_reason, p.mollie_payment_id
@@ -457,7 +459,7 @@ async function loadOrders(userId?: string): Promise<Order[]> {
            ORDER BY created_at DESC
            LIMIT 1
          ) p ON true
-         WHERE o.user_id = $1
+         WHERE o.user_id = $1 AND o.paid IS TRUE
          ORDER BY o.created_at DESC`,
         [userId]
       )) as any[])
@@ -472,7 +474,11 @@ async function loadOrders(userId?: string): Promise<Order[]> {
            LIMIT 1
          ) p ON true
          WHERE COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht'
-         ORDER BY o.created_at DESC`
+           AND (o.paid IS TRUE OR o.account_type = 'company'
+             OR ($1::boolean AND to_jsonb(o)->>'payment_method' = 'pay_on_pickup'
+               AND COALESCE(p.status, '') NOT IN ('failed', 'expired', 'canceled')))
+         ORDER BY o.created_at DESC`,
+        [includePickup]
       )) as any[]);
   if (orderRows.length === 0) return [];
 

@@ -17,6 +17,7 @@ import dynamic from "next/dynamic";
 import { AdminOverview } from "./AdminOverview";
 import adminStyles from "./admin.module.css";
 const PhoneAgentPanel = dynamic(() => import("./PhoneAgentPanel"));
+import { isPaidOrder, paidPersonalOrders, pickupPaymentsDue } from "../lib/paidOrderVisibility";
 import type { Order, OrderStatus } from "../lib/types";
 import type { RestaurantOpenOverride } from "../lib/openingHours";
 import { amsterdamDateKey, makeRangeCheck, rangeFilterError, type RangeFilter } from "../lib/adminMetrics";
@@ -95,9 +96,9 @@ export default function AdminPage() {
 
   const customerOrdersForSelection = useMemo(() => {
     if (!selectedCustomer) return [];
-    return orders.filter((order) => selectedCustomer.userId
+    return orders.filter((order) => isPaidOrder(order) && (selectedCustomer.userId
       ? order.userId === selectedCustomer.userId
-      : !order.userId && normalizeCustomerAddress(order.address, order.postcode) === selectedCustomer.key.slice(8));
+      : !order.userId && normalizeCustomerAddress(order.address, order.postcode) === selectedCustomer.key.slice(8)));
   }, [orders, selectedCustomer]);
 
   const selectedCustomerVisitor = useMemo(
@@ -200,7 +201,8 @@ export default function AdminPage() {
     return null;
   };
 
-  const customerOrders = orders.filter((o) => o.accountType !== "company");
+  const customerOrders = paidPersonalOrders(orders);
+  const pickupDue = pickupPaymentsDue(orders).filter(order => ordersCheck(order.createdAt));
   const companyOrders = orders.filter((o) => o.accountType === "company");
 
   // Match an order against a search query (name/company or order number).
@@ -627,6 +629,14 @@ export default function AdminPage() {
             </>
           )}
         </div>
+
+        {pickupDue.length > 0 && <section className="mt-6 border-t border-slate-200 pt-5 dark:border-white/10" aria-labelledby="workspace-pickup-payments">
+          <h3 id="workspace-pickup-payments" className="text-sm font-bold uppercase tracking-wide">
+            {lang === "nl" ? "Nog te betalen bij afhalen" : "Pickup payments due"} ({pickupDue.length})
+          </h3>
+          <p className={adminStyles.muted}>{lang === "nl" ? "Alleen bevestigde afhaalbestellingen met betaling bij afhalen." : "Only placed orders explicitly choosing pay on pickup."}</p>
+          <div className="mt-3 max-h-[42rem] space-y-3 overflow-y-auto pr-1">{pickupDue.map(renderOrderCard)}</div>
+        </section>}
 
         {/* Company orders */}
         <div className="mt-6 border-t border-slate-200 pt-5 dark:border-white/10">

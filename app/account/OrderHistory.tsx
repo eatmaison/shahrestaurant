@@ -159,7 +159,6 @@ export function OrderHistory({ userId }: { userId: string }) {
             <option value="all">{pick3(lang, "Alle", "All", "Все")}</option>
             <option value="active">{pick3(lang, "Lopend", "In progress", "В работе")}</option>
             <option value="finished">{t.fulfillment.completed}</option>
-            <option value="payment">{pick3(lang, "Online niet betaald", "Online unpaid", "Онлайн не оплачено")}</option>
             <option value="unreviewed">{pick3(lang, "Nog geen review", "Awaiting review", "Без отзыва")}</option>
           </select>
         </label>

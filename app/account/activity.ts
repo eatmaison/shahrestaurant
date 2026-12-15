@@ -1,5 +1,6 @@
 import { SITE_ID, formatOrderNumber } from "../lib/data";
 import { pick3 } from "../lib/locale";
+import { isPaidOrder } from "../lib/paidOrderVisibility";
 import { isPersonalReservation } from "../lib/reservationOwnership";
 import type { Lang, Order, Reservation, Review, User } from "../lib/types";
 
@@ -33,7 +34,7 @@ export function guestVisits(rows: Reservation[], user: User, now: string) {
 }
 
 export function personalOrders(orders: Order[], userId: string) {
-  return orders.filter(order => order.userId === userId);
+  return orders.filter(order => order.userId === userId && isPaidOrder(order));
 }
 
 export function personalReviews(reviews: Review[], userId: string) {
@@ -42,7 +43,7 @@ export function personalReviews(reviews: Review[], userId: string) {
   return byOrder;
 }
 
-export type OrderFilter = "all" | "active" | "finished" | "payment" | "unreviewed";
+export type OrderFilter = "all" | "active" | "finished" | "unreviewed";
 export type OrderSort = "latest" | "oldest" | "largest";
 export type Method = "all" | Order["fulfillment"];
 
@@ -62,7 +63,6 @@ export function filterOrders(orders: Order[], reviews: Map<string, Review>, quer
     if (method !== "all" && order.fulfillment !== method) return false;
     if (filter === "active" && !isActiveOrder(order)) return false;
     if (filter === "finished" && order.status !== "delivered") return false;
-    if (filter === "payment" && (order.paid || order.paymentMethod === "pay_on_pickup" || order.accountType === "company")) return false;
     if (filter === "unreviewed" && (order.status !== "delivered" || reviews.has(order.id))) return false;
     if (!terms.length) return true;
     const haystack = normalize([formatOrderNumber(order.orderNumber), ...order.items.flatMap(i => [i.name, i.sideLabel])].join(" "));

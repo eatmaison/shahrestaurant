@@ -19,9 +19,11 @@ function load(file, imports = {}) {
 const locale = load("lib/locale.ts");
 const { translations } = load("lib/translations.ts");
 const data = { SITE_ID: "tandoor", formatOrderNumber: n => "ETG-" + n, ORDER_STATUS_FLOW: ["new", "preparing", "delivery", "delivered"] };
+const visibility = load("lib/paidOrderVisibility.ts");
 const activity = load("account/activity.ts", {
   "../lib/locale": locale,
   "../lib/data": data,
+  "../lib/paidOrderVisibility": visibility,
   "../lib/reservationOwnership": load("lib/reservationOwnership.ts"),
 });
 const { localDate, guestVisits, filterOrders, guestPayment, personalOrders, personalReviews } = activity;
@@ -76,13 +78,22 @@ test("order and review searches are restricted to the guest and public dish deta
 test("filters compose with stable totals and chronology without mutating input", () => {
   assert.deepEqual(search("", "delivery", "finished"), ["o2"]);
   assert.deepEqual(search("", "all", "active"), ["o5", "o4", "o1"]);
-  assert.deepEqual(search("", "all", "payment"), ["o3"]);
   assert.deepEqual(search("", "all", "unreviewed"), ["o2"]);
   assert.deepEqual(search("", "all", "unreviewed", "latest", [{ orderId: "o2", userId: "guest" }]), []);
   assert.deepEqual(search("", "pickup", "all", "largest"), ["o5", "o4", "o1", "o3"]);
   assert.deepEqual(search("", "all", "all", "oldest"), ids(orders));
   assert.deepEqual(ids(orders), ["o1", "o2", "o3", "o4", "o5"]);
 });
+test("paid lists use the server flag, include zero totals, and preserve explicit pickup exceptions", () => {
+  const fixtures = [...orders, { ...first, id: "free", total: 0 }, { ...first, id: "paid-company", accountType: "company" },
+    { ...first, id: "bogus", paid: false, total: 0, paymentStatus: "paid" },
+    { ...first, id: "authorized", paid: false, paymentStatus: "authorized" },
+    { ...orders[3], id: "expired-pickup", paymentStatus: "expired" }];
+  assert.deepEqual(ids(personalOrders(fixtures, user.id)), ["o1", "o2", "free", "paid-company"]);
+  assert.deepEqual(ids(visibility.paidPersonalOrders(fixtures)), ["o1", "o2", "free"]);
+  assert.deepEqual(ids(visibility.pickupPaymentsDue(fixtures)), ["o4"]);
+});
+
 test("online, deferred and invoice payment labels stay distinct", () => {
   assert.deepEqual(orders.map(order => guestPayment(order, "en")), ["Paid", "Paid", "Payment failed", "Pay on pickup", "By invoice"]);
   assert.equal(guestPayment({ ...orders[4], invoiceSent: true }, "en"), "Invoice sent");
@@ -118,9 +129,32 @@ for (const lang of ["nl", "en", "ru"]) {
     assert.ok(visits.includes(base + "#my-reservations") && visits.includes(base + "?guests=4"));
     assert.doesNotMatch(visits + history, /PRIVATE|RSV-1[56]|guests=9|ETG-777/);
     assert.ok(history.includes(locale.PUBLIC_PATHS.menu[lang]));
-    assert.ok(history.includes(guestPayment(orders[2], lang)));
+    assert.doesNotMatch(history, /ETG-60[345]|value="payment"/);
+    assert.match(history, /ETG-60[12]/);
     assert.ok(history.includes({ nl: "Klaar voor afhalen", en: "Ready for pickup", ru: "Можно забрать" }[lang]));
-    assert.equal(history.match(/aria-current="step"/g)?.length, 4);
+    assert.equal(history.match(/aria-current="step"/g)?.length, 2);
     assert.match(history, /Café/);
   });
 }
+
+test("bootstrap order queries retain company invoices for staff reports, but reserve pickup exceptions for operations", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "../app/lib/serverStore.ts"), "utf8");
+  const file = ts.createSourceFile("serverStore.ts", source, ts.ScriptTarget.Latest, true);
+  const statement = file.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "loadOrders");
+  assert.ok(statement);
+  const calls = [];
+  const sql = { query: async (query, params) => { calls.push({ query, params }); return []; } };
+  const compiled = ts.transpileModule(statement.getText(file), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const loadOrders = new Function("sql", compiled + "\nreturn loadOrders;")(sql);
+  assert.deepEqual(await loadOrders("account"), []);
+  assert.deepEqual(await loadOrders(), []);
+  assert.deepEqual(await loadOrders(undefined, true), []);
+  assert.deepEqual(calls.map(call => call.params), [["account"], [false], [true]]);
+  assert.match(calls[0].query, /WHERE o.user_id = \$1 AND o.paid IS TRUE/);
+  assert.match(calls[1].query, /o.paid IS TRUE OR o.account_type = 'company'/);
+  assert.match(calls[1].query, /OR \(\$1::boolean AND to_jsonb\(o\)->>'payment_method' = 'pay_on_pickup'/);
+  assert.match(calls[2].query, /pay_on_pickup/);
+  assert.match(source, /loadOrders\(undefined, adminView === "operations"\)/);
+  assert.match(source, /visitor_session_id = visitor_sessions.id/);
+  assert.match(source, /FROM orders o WHERE o.user_id IS NULL AND o.paid IS TRUE/);
+});
