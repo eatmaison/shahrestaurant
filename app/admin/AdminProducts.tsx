@@ -1,5 +1,6 @@
 "use client";
 import ShahToGoCatalog from "./ShahToGoCatalog";
+import AdminLoading from "./loading";
 import workspace from "../components/Workspace.module.css";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
@@ -313,9 +314,7 @@ export default function AdminProducts() {
 
   const exportProducts = () => downloadCsv("products.csv", [["Name", "Brand", "Category", "Subcategory", "Price"], ...products.map((p) => [p.name, brands.find((b) => b.id === p.brand)?.name ?? p.brand, p.category, p.subcategory ?? "", p.price.toFixed(2)])]);
 
-  if (!hydrated) {
-    return <div role="status" className={`${workspace.page} ${workspace.loading} mx-auto max-w-md px-4 py-20 text-center`}>{lang === "nl" ? "Dashboard laden…" : "Loading dashboard…"}<noscript><p>{lang === "nl" ? "JavaScript is vereist voor het beheer." : "JavaScript is required for admin tools."}</p></noscript></div>;
-  }
+  if (!hydrated) return <AdminLoading />;
 
   if (!currentUser || currentUser.role !== "admin") {
     return (
