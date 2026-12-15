@@ -1535,9 +1535,39 @@ async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status
     let orderNumber: number | undefined;
     if (rec.order_id) {
       const orderRows = (await sql.query(`SELECT * FROM orders WHERE id = $1`, [rec.order_id])) as any[];
-      if (orderRows[0]) {
+      let orderRow = orderRows[0];
+      if (rec.kind === "order" && orderRow?.paid !== true) {
+        if (!orderRow || typeof rec.mollie_payment_id !== "string" || !rec.mollie_payment_id) {
+          return { kind: "order", status: "pending" };
+        }
+        // An interrupted completion (or an admin write) can leave a locally
+        // paid payment attached to an unpaid order. The local flag is not proof.
+        const provider = await getMolliePayment(rec.mollie_payment_id);
+        if (provider.status !== "paid") return { kind: "order", status: provider.status };
+        const ids = [rec.id, rec.order_id, rec.mollie_payment_id];
+        const repaired = (await sql.query(
+          `WITH linked AS MATERIALIZED (
+             SELECT order_id FROM payments
+             WHERE id = $1 AND order_id = $2 AND mollie_payment_id = $3
+               AND kind = 'order' AND status = 'paid'
+             FOR UPDATE
+           )
+           UPDATE orders o SET paid = true FROM linked
+           WHERE o.id = linked.order_id AND o.paid IS NOT TRUE
+           RETURNING o.*`, ids,
+        )) as any[];
+        // If a concurrent callback won the update, only trust the order when
+        // the same payment is still linked and the order is now paid.
+        orderRow = repaired[0] ?? ((await sql.query(
+          `SELECT o.* FROM orders o JOIN payments p ON p.order_id = o.id
+           WHERE p.id = $1 AND o.id = $2 AND p.mollie_payment_id = $3
+             AND p.kind = 'order' AND p.status = 'paid' AND o.paid IS TRUE`, ids,
+        )) as any[])[0];
+        if (orderRow?.paid !== true) return { kind: "order", status: "pending" };
+      }
+      if (orderRow) {
         const itemRows = (await sql.query(`SELECT * FROM order_items WHERE order_id = $1`, [rec.order_id])) as any[];
-        const order = rowToOrder(orderRows[0], itemRows.map(rowToOrderItem));
+        const order = rowToOrder(orderRow, itemRows.map(rowToOrderItem));
         await applyOrderCustomerEffects(order);
         orderNumber = order.orderNumber;
       }
@@ -1569,6 +1599,7 @@ async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status
   if (rec.order_id) {
     await sql.query(`UPDATE orders SET paid = true WHERE id = $1`, [rec.order_id]);
     const orderRows = (await sql.query(`SELECT * FROM orders WHERE id = $1`, [rec.order_id])) as any[];
+    if (orderRows[0]?.paid !== true) return { kind: "order", status: "pending" };
     const itemRows = (await sql.query(`SELECT * FROM order_items WHERE order_id = $1`, [rec.order_id])) as any[];
     const order = rowToOrder(orderRows[0], itemRows.map(rowToOrderItem));
     await applyOrderCustomerEffects(order);
