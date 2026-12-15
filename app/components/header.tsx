@@ -3,7 +3,7 @@ import { ShahArrow } from "./ShahArrow";
 
 import Link from "./LocaleLink";
 import { getLocalizedRoute, getPublicRoute, HREFLANG, localePath, pick3, PUBLIC_PATHS } from "../lib/locale";
-import { SideDrawer, useDrawerInputMode } from "./SideDrawer";
+import { DrawerPreferences, SideDrawer, useDrawerInputMode } from "./SideDrawer";
 import { BrandLogo } from "./BrandLogo";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
@@ -78,15 +78,17 @@ function LanguageToggle({ inline = false }: { inline?: boolean }) {
       window.removeEventListener("popstate", sync);
     };
   }, [inline, pathname]);
+  const choices = inline ? [LANGUAGES[1], LANGUAGES[2], LANGUAGES[0]] : LANGUAGES;
   const languages = <ul role="list" aria-label={label}>
-    {LANGUAGES.map(language => {
+    {choices.map(language => {
       const current = language.code === lang;
       const { href, fallback } = languageDestination(pathname, language.code, suffix);
-      const text = <><span aria-hidden="true">{language.code.toUpperCase()}</span>{language.name}
+      const text = inline ? language.code.toUpperCase() : <><span aria-hidden="true">{language.code.toUpperCase()}</span>{language.name}
         {fallback && language.code === "ru" && <small>Главная</small>}</>;
       return <li key={language.code}>
         {getLocalizedRoute(pathname)
           ? <a data-language-link href={href} hrefLang={HREFLANG[language.code]} lang={language.code}
+            aria-label={inline ? language.name + (fallback ? " · Главная" : "") : undefined}
             aria-current={current ? "true" : undefined} onClick={event => {
               if (!plainClick(event)) return;
               const panel = event.currentTarget.closest("details");
@@ -95,7 +97,8 @@ function LanguageToggle({ inline = false }: { inline?: boolean }) {
               event.preventDefault();
               if (!current) setLang(language.code);
             }}>{text}</a>
-          : <button type="button" lang={language.code} aria-pressed={current} onClick={event => {
+          : <button type="button" lang={language.code} aria-pressed={current}
+            aria-label={inline ? language.name : undefined} onClick={event => {
               const panel = event.currentTarget.closest("details");
               if (panel) dismiss(panel, true);
               setLang(language.code);
@@ -103,7 +106,7 @@ function LanguageToggle({ inline = false }: { inline?: boolean }) {
       </li>;
     })}
   </ul>;
-  if (inline) return <div className={styles.inlineLanguages}>{languages}</div>;
+  if (inline) return languages;
   return <details className={styles.languageMenu} data-language-toggle-menu onKeyDown={disclosureKeys}
     onToggle={event => { if (event.currentTarget.open) syncLocation(); }}>
     <summary data-language-toggle lang={lang} aria-label={lang.toUpperCase() + " · " + label}
@@ -350,16 +353,10 @@ export function Header() {
               {destination({ href: "/#visit", label: visitLabel })}
               {utilityLinks}
             </div>
-            <div className={styles.drawerPreferences}>
-              <LanguageToggle inline />
-              <button type="button" className={styles.drawerTheme} onClick={toggleTheme}
-                aria-label={theme === "light" ? t.common.darkMode : t.common.lightMode}
-                aria-pressed={theme === "light"} suppressHydrationWarning>
-                {theme === "light" ? <FaMoon aria-hidden="true" /> : <FaSun aria-hidden="true" />}
-                {theme === "light" ? t.common.darkMode : t.common.lightMode}
-              </button>
-            </div>
           </nav>
+          <DrawerPreferences lang={lang} gold={theme === "light"} toggleTheme={toggleTheme}>
+            <LanguageToggle inline />
+          </DrawerPreferences>
         </div>
         </SideDrawer>
       )}

@@ -11,8 +11,8 @@
 .brand .brandArtwork { width: 100%; }
 .brand .brandMark, .mobileWordmark { display: none; }
 .header .menuToggle { display: none; }
-.header .menuToggle[data-open-navigation]:focus { outline: none; }
-:global(html:not([data-shah-drawer-pointer])) .header .menuToggle[data-open-navigation]:focus-visible {
+:global(html) .header[data-site-header] button.menuToggle[data-open-navigation]:focus { outline: none; }
+:global(html:not([data-shah-drawer-pointer])) .header[data-site-header] button.menuToggle[data-open-navigation]:focus-visible {
   outline: 1px solid currentColor; outline-offset: -5px; border-radius: 7px;
 }
 .brandCaption { text-align: right; color: var(--shah-ink); font-size: 8px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; }
@@ -69,7 +69,7 @@
 .languageMenu li :is(a,button) { width: 100%; gap: 10px; }
 .languageMenu li :is(a,button) > span { font-size: .75rem; min-width: 22px; color: var(--shah-gold); }
 .languageMenu :is([aria-current],[aria-pressed="true"]) { box-shadow: inset 3px 0 var(--shah-brand-gold); }
-.languageMenu small, .languageNote, .inlineLanguages small { color: var(--shah-muted); font-size: .8rem; }
+.languageMenu small, .languageNote { color: var(--shah-muted); font-size: .8rem; }
 .languageNote { padding-inline: 12px; }
 .mobilePanel { padding-block: 4px max(16px, env(safe-area-inset-bottom)); }
 .mobilePanel :is(a,button) { overflow-wrap:anywhere; }
@@ -86,8 +86,8 @@
 .quickLinks a:not(:first-child) { color: var(--shah-ink); }
 .quickLinks a:not(:first-child) svg { color: var(--shah-gold); }
 .header .quickLinks a:not(:first-child):hover { background: transparent; color: var(--shah-gold); }
-.header .quickLinks a:focus { outline: none; }
-:global(html:not([data-shah-drawer-pointer])) .header .quickLinks a:focus-visible {
+:global(html) .header[data-site-header] .mobilePanel nav .quickLinks a:focus { outline: none; }
+:global(html:not([data-shah-drawer-pointer])) .header[data-site-header] .mobilePanel nav .quickLinks a:focus-visible {
   outline: 1px solid currentColor; outline-offset: -4px;
 }
 .schedule { text-align: center; text-wrap: balance; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-block: 6px; padding: 6px; font-size: .92rem; color: var(--shah-muted); border-bottom: 1px solid var(--shah-line); }
@@ -95,11 +95,6 @@
 .mobileLinks, .mobileEvents { display: grid; row-gap: 3px; }
 .mobileLinks :is(a, button) { font-size: 1rem; justify-content: space-between; }
 .mobileEvents { margin-left: 14px; padding-left: 10px; border-left: 1px solid var(--shah-line); }
-.inlineLanguages ul { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin-top: 6px; border-top: 1px solid var(--shah-line); padding-top: 10px; }
-.inlineLanguages li { display: flex; flex: 1 1 auto; }
-.inlineLanguages :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; font-size: .94rem; border-radius: 6px; min-height: 48px; padding: 6px 4px; overflow-wrap: normal; }
-.inlineLanguages li span { display: none; }
-.inlineLanguages :is([aria-current],[aria-pressed="true"]) { font-weight: 650; background: var(--shah-soft); text-decoration: underline; text-underline-offset: .25em; }
 @media (min-width: 1280px) {
   .desktopNav { display: flex; }
   .mobilePanel { display: none; }
@@ -118,13 +113,6 @@
   }
   .headerActions { margin-inline-start: auto; }
 }
-.drawerPreferences { display: grid; gap: 12px; }
-.drawerTheme {
-  display: flex; align-items: center; justify-content: center; gap: 9px;
-  min-height: 44px; padding: 8px 12px; color: var(--shah-ink);
-  background: var(--shah-soft); border: 1px solid var(--shah-line); border-radius: 6px;
-}
-.drawerTheme svg { color: var(--shah-gold); }
 @media (max-width: 767px) {
   .header[data-site-header] { background: var(--shah-page); border-bottom-color: color-mix(in srgb, var(--shah-gold) 28%, transparent); }
   .bar { gap: 6px; min-height: 62px; padding: 6px 11px; }
@@ -143,6 +131,5 @@
 }
 @media (max-width: 355px) {
   .headerActions .reserve { display: none; }
-  .inlineLanguages :is(a,button) { font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { .header, .header *, .header *::after { animation: none !important; transition: none !important; } }

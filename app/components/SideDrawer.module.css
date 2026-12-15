@@ -16,11 +16,33 @@
 .drawer[data-drawer="navigation"] .top button[data-close-drawer] {
   background: transparent; border-color: transparent; box-shadow: none; -webkit-tap-highlight-color: transparent;
 }
-.drawer[data-drawer="navigation"] .top button[data-close-drawer]:focus { outline: none; }
+:global(html) .drawer[data-drawer="navigation"] .top button[data-close-drawer]:focus { outline: none; }
 :global(html:not([data-shah-drawer-pointer])) .drawer[data-drawer="navigation"] .top button[data-close-drawer]:focus-visible {
   outline: 1px solid currentColor; outline-offset: -5px;
 }
 @media (prefers-reduced-motion:no-preference) {
   .drawer[open] { animation: arrive .22s cubic-bezier(.22,.61,.36,1); }
   @keyframes arrive { from { transform: translateX(-100%); } to { transform: none; } }
+}
+
+.drawer .preferences {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--shah-line);
+}
+.drawer .preferences ul { display: flex; align-items: center; gap: 7px; margin: 0; padding: 0; }
+.drawer .preferences li { display: flex; }
+.drawer .preferences :is(a,button) {
+  display: inline-grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px;
+  min-inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--shah-line); background: var(--shah-soft); color: var(--shah-ink);
+  font: 650 12px/1 var(--font-jost), sans-serif; letter-spacing: .07em;
+  text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.drawer .preferences :is(a[aria-current="true"],li button[aria-pressed="true"]) {
+  border-color: #e0af59; background: #e0af59; color: #0d4952;
+}
+.drawer .preferences .themeControl { margin-inline-start: auto; color: var(--shah-gold); font-size: 17px; }
+:global(html) .drawer[data-drawer="navigation"] .preferences[data-drawer-preferences] :is(a,button):focus { outline: none; }
+:global(html:not([data-shah-drawer-pointer])) .drawer[data-drawer="navigation"] .preferences[data-drawer-preferences] :is(a,button):focus-visible {
+  outline: 1px solid currentColor; outline-offset: -5px;
 }

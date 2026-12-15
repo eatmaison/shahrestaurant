@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { FaXmark } from "./icons/fa6";
+import { FaMoon, FaSun, FaXmark } from "./icons/fa6";
 import type { SiteLocale } from "../lib/locale";
 import styles from "./SideDrawer.module.css";
 
@@ -62,4 +62,22 @@ export function SideDrawer({ kind, title, lang, close, children }: DrawerProps) 
       <div className={styles.body} data-drawer-scroll>{children}</div>
     </div>
   </dialog>;
+}
+
+type PreferencesProps = {
+  children: ReactNode;
+  lang: SiteLocale;
+  gold: boolean;
+  toggleTheme: () => void;
+};
+
+export function DrawerPreferences({ children, lang, gold, toggleTheme }: PreferencesProps) {
+  const themeLabel = lang === "ru" ? "Сменить тему" : lang === "nl" ? "Wissel kleurthema" : "Change colour theme";
+  return <div className={styles.preferences} data-drawer-preferences>
+    {children}
+    <button className={styles.themeControl} type="button" onClick={toggleTheme} data-drawer-theme
+      aria-label={themeLabel} aria-pressed={gold}>
+      {gold ? <FaMoon aria-hidden="true" /> : <FaSun aria-hidden="true" />}
+    </button>
+  </div>;
 }
