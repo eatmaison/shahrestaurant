@@ -1127,3 +1127,8 @@
   user-select: text;
 }
 .home.home .manualAddress:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Closing scene: the Christmas panorama stays visible behind the text. Black theme uses a black veil. */
+.home.home .closingShade { background: linear-gradient(90deg, #062b32d1, #062b3273 50%, #062b32d1), linear-gradient(#062b3226, #062b328c); }
+:global(:root[data-shah-theme="gold"]) .home.home .closing { background: #0b0e0f; }
+:global(:root[data-shah-theme="gold"]) .home.home .closingShade { background: linear-gradient(90deg, #0b0e0fd9, #0b0e0f66 50%, #0b0e0fd9), linear-gradient(#0b0e0f26, #0b0e0f8c); }

@@ -25,7 +25,7 @@ import { useHomeTilt, useRichMedia } from "./components/HomeDepth";
 import { useHomeChoreography } from "./components/HomeChoreography";
 import { usePinnedGallery } from "./components/usePinnedGallery";
 import { homepageInterior } from "./lib/interiorPhotography";
-import { FESTIVE_COPY, HOME_PHOTOS } from "./lib/festive";
+import { FESTIVE_COPY, HOME_PHOTOS, PHOTO_ALT, photoJpeg, photoSources } from "./lib/festive";
 import { FestivePhoto } from "./components/FestivePhoto";
 import styles from "./home.module.css";
 
@@ -91,7 +91,7 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
   }, [reviews]);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(pick3(lang, "nl-NL", "en-GB", "ru-RU"), { month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), [lang]);
   const sections = [{ id: "menu", label: copy.menu }, { id: "atmosphere", label: copy.atmosphere }, { id: "story", label: copy.story }, { id: "table", label: pick3(lang, "Uw tafel", "Your table", "Ваш столик") }, { id: "visit", label: copy.visit }, { id: "faq", label: copy.faq }];
-  const { gallery, entrance, story, dining, occasions, takeaway } = homepageInterior;
+  const { gallery, story, dining, occasions, takeaway } = homepageInterior;
   const photos = gallery.map(photo => ({ src: photo.src, ...photo[lang] }));
   const currentPhoto = photoIndex === null ? null : photos[photoIndex];
 
@@ -288,7 +288,12 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
 
       <DrinkPartners site="shah" />
 
-      <section className={styles.closing} data-scene="closing" aria-labelledby="closing-title"><RestaurantPhoto data-parallax src={entrance.src} alt="" fill sizes="100vw" className={styles.closingImage} /><div className={styles.closingShade} /><div className={styles.closingContent} data-reveal="visible"><BrandLogo variant="mark" tone="adaptive" className={styles.closingMark} alt="" /><p className={styles.heroEyebrow}>Shah Restaurant</p><h2 id="closing-title">{copy.closing}</h2><p>{copy.closingText}</p><div className={styles.actions}><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link><a href="tel:+31203412995" className={styles.heroSecondary}><FaPhone aria-hidden="true" />{copy.call}</a></div></div></section>
+      <section className={styles.closing} data-scene="closing" aria-labelledby="closing-title"><picture style={{ display: "contents" }}>
+        <source type="image/avif" sizes="100vw" srcSet={photoSources("panorama", "avif")} />
+        <source type="image/webp" sizes="100vw" srcSet={photoSources("panorama", "webp")} />
+        <img data-parallax src={photoJpeg("panorama")} srcSet={photoSources("panorama", "jpg")} sizes="100vw" alt={PHOTO_ALT.panorama[lang]} width={2172} height={724}
+          loading="lazy" decoding="async" className={styles.closingImage} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+      </picture><div className={styles.closingShade} /><div className={styles.closingContent} data-reveal="visible"><BrandLogo variant="mark" tone="adaptive" className={styles.closingMark} alt="" /><p className={styles.heroEyebrow}>Shah Restaurant</p><h2 id="closing-title">{copy.closing}</h2><p>{copy.closingText}</p><div className={styles.actions}><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link><a href="tel:+31203412995" className={styles.heroSecondary}><FaPhone aria-hidden="true" />{copy.call}</a></div></div></section>
 
       <div className={styles.mobileActions} data-mobile-actions><Link href="/order"><FaUtensils aria-hidden="true" />{copy.order}</Link><Link href="/reservations"><FaCalendarCheck aria-hidden="true" />{copy.reserve}</Link></div>
 
