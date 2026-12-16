@@ -7,7 +7,7 @@
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) and (animation-range: cover 0px cover 50vh) {
     [data-cinematic-home][data-motion="on"] :is([data-scene]:not([data-scene="opening"], [data-scene="gallery"], [data-scene="table"]), [data-shah-passage]),
-    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:not(:has(section, form, input, select, textarea, dialog, [role="dialog"])),
+    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:not(:has(section, form, input, select, textarea, dialog, [role="dialog"]), :is(form, .premium-panel) *),
     .events-pages section:not(:has(section, form, input, select, textarea, dialog, [role="dialog"])) {
       --cine-x: -13vw;
       --cine-turn: 9deg;
@@ -21,7 +21,7 @@
     /* Alternate the side each chapter comes from. */
     [data-cinematic-home][data-motion="on"] [data-scene][data-scene]:is([data-scene="menu"], [data-scene="evening"], [data-scene="visit"]),
     [data-cinematic-home][data-motion="on"] [data-shah-passage][data-shah-passage][data-shah-passage],
-    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:nth-of-type(even):not(:has(section, form, input, select, textarea, dialog, [role="dialog"])),
+    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:nth-of-type(even):not(:has(section, form, input, select, textarea, dialog, [role="dialog"]), :is(form, .premium-panel) *),
     .events-pages section:nth-of-type(even):not(:has(section, form, input, select, textarea, dialog, [role="dialog"])) {
       --cine-x: 13vw;
       --cine-turn: -9deg;

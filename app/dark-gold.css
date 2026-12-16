@@ -81,3 +81,10 @@
 
 
 :root.dark[data-shah-theme="gold"] [data-site-footer]::before { background-image:url("/brand/shah-mark-teal-v1.svg"); opacity:.18; }
+
+/* Black theme: the reservation opening and the location panel sit on the black ground. */
+:root.dark[data-shah-theme="gold"] body[data-cinematic-page="reservations"] main :is(.reservation-hero-strip, .reservation-location) {
+  --shah-brand-teal: #0b0e0f; background: #0b0e0f;
+}
+:root.dark[data-shah-theme="gold"] body[data-cinematic-page="reservations"] main .reservation-location { --shah-brand-teal: #101415; background: #101415; }
+:root.dark[data-shah-theme="gold"] body[data-cinematic-page="reservations"] main .reservation-hero-strip p { color: #c9c4b8; }
