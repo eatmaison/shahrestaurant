@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { localizedPath, pick3, PUBLIC_PATHS, type SiteLocale } from "../lib/locale";
 import { amsterdamDateTime } from "../lib/restaurantClock";
+import { FACADE_PHOTO, facadeJpeg } from "../lib/festive";
 import { ChristmasGallery, ThaliExample } from "./ChristmasGallery";
 import { CopyText, DinnerPlanner } from "./DinnerPlanner";
 import styles from "./dinner.module.css";
@@ -52,6 +53,14 @@ export function ChristmasDinner({ lang }: { lang: SiteLocale }) {
             <h2>{copy.guests}</h2>
             <p>{copy.room}</p>
             <p>{copy.decorated}</p>
+            <figure className={styles.facade}>
+              <picture>
+                <source type="image/avif" sizes="(max-width: 899px) 91vw, 45vw" srcSet={[480, 828, 1200, 1774].map(w => `${FACADE_PHOTO.dir}${w}.avif ${w}w`).join(", ")} />
+                <source type="image/webp" sizes="(max-width: 899px) 91vw, 45vw" srcSet={[480, 828, 1200, 1774].map(w => `${FACADE_PHOTO.dir}${w}.webp ${w}w`).join(", ")} />
+                <img src={facadeJpeg()} srcSet={[480, 828, 1200].map(w => `${facadeJpeg(w)} ${w}w`).join(", ")} sizes="(max-width: 899px) 91vw, 45vw"
+                  alt={FACADE_PHOTO.alt[lang]} width={FACADE_PHOTO.width} height={FACADE_PHOTO.height} loading="lazy" decoding="async" />
+              </picture>
+            </figure>
             <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.home, lang) + "#table"} prefetch={false}>
               {pick3(lang, "Bekijk een voorbeeldtafel in 3D", "Explore a sample table in 3D", "Посмотреть пример столика в 3D")} <ShahArrow direction="right" />
             </Link>

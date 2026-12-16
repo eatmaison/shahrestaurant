@@ -26,6 +26,8 @@
 .lead { font-size: clamp(1.125rem, 1.5vw, 1.28rem); max-width: 46ch; }
 .room { min-width: 0; }
 .room h2 { margin-top: clamp(1.5rem, 3vw, 2.75rem); }
+.room .facade { margin-top: 1.1rem; }
+.room .facade img { display: block; width: 100%; height: auto; border-radius: 5px; }
 .room p { margin-top: .55rem; max-width: 55ch; font-size: 1.05rem; color: var(--shah-muted); }
 .planner { margin-top: 1.4rem; }
 .estimate {

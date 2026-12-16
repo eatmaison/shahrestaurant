@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { availableLocales, EVENT_PATHS, HREFLANG, PUBLIC_PATHS } from "./lib/locale";
 import { SITE_URL } from "./lib/seo";
-import { DINNER_PHOTOS, HOME_PHOTOS, isFestiveSeason, photoJpeg } from "./lib/festive";
+import { DINNER_PHOTOS, facadeJpeg, HOME_PHOTOS, isFestiveSeason, photoJpeg } from "./lib/festive";
 import { upcomingChristmasDates } from "./lib/christmas";
 import { amsterdamDateTime } from "./lib/restaurantClock";
 import { homepageInterior, interiorPhotography } from "./lib/interiorPhotography";
@@ -38,7 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       ...(festive ? [photoJpeg("festive-entrance")] : []),
       ...(upcomingChristmasDates(now).length ? [photoJpeg("thali")] : []),
     ],
-    christmas: DINNER_PHOTOS.map(id => photoJpeg(id)),
+    christmas: [facadeJpeg(), ...DINNER_PHOTOS.map(id => photoJpeg(id))],
     eventsGallery: [
       ...interiorPhotography.map(photo => photo.src),
       ...publicPhotos(...["0402", "0210", "0211", "0216", "0321", "0090", "0336", "0343", "0412"]
@@ -54,7 +54,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     };
     return locales.map(locale => ({
       url: `${SITE_URL}${paths[locale]!}`,
-      lastModified: key === "home" ? "2026-12-16" : key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
+      lastModified: key === "home" || key === "christmas" ? "2026-12-16" : key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
       ...(photos.length ? { images: photos } : {}),
       changeFrequency: key === "privacy" || key === "terms" ? "yearly" as const : key.startsWith("events") ? "monthly" as const : "weekly" as const,
       priority: key === "home" ? 1 : key === "menu" || key === "reservations" || key === "christmas" ? 0.9 : key === "events" ? 0.8 : key.startsWith("events") ? 0.7 : 0.3,

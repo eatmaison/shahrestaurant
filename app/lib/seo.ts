@@ -1,5 +1,5 @@
 import { CHRISTMAS_PRICE_CENTS, upcomingChristmasDates } from "./christmas";
-import { DINNER_PHOTOS, PHOTO_ALT, photoJpeg } from "./festive";
+import { DINNER_PHOTOS, facadeJpeg, PHOTO_ALT, photoJpeg } from "./festive";
 import { amsterdamDateTime } from "./restaurantClock";
 import type { Metadata } from "next";
 import { homepageInterior } from "./interiorPhotography";
@@ -122,7 +122,7 @@ export function toGoLocations(locale: SiteLocale) {
 function christmasEvents(locale: SiteLocale, restaurant: { "@id": string }) {
   const page = `${SITE_URL}${localizedPath(PUBLIC_PATHS.christmas, locale)}`;
   const booking = `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`;
-  const images = DINNER_PHOTOS.map(id => `${SITE_URL}${photoJpeg(id)}`);
+  const images = [facadeJpeg(), ...DINNER_PHOTOS.map(id => photoJpeg(id))].map(src => `${SITE_URL}${src}`);
   const name = { nl: "Kerstdiner bij Shah: Thali Christmas Experience", en: "Christmas dinner at Shah: Thali Christmas Experience", ru: "Рождественский ужин в Shah: Thali Christmas Experience" }[locale];
   const description = {
     nl: "Indiaas kerstdiner in Amsterdam-Noord: een thali met bijna 20 gerechten in ons binnen en buiten versierde restaurant.",

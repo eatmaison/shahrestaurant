@@ -73,6 +73,17 @@ export const PHOTO_ALT = {
 } as const;
 
 export type FestivePhotoId = keyof typeof PHOTO_ALT;
+
+/** Night photo of the decorated facade (2:1, whole frame). Shown on the Christmas page outside the 3:1 gallery. */
+export const FACADE_PHOTO = {
+  dir: "/brand/christmas-2026-v2/facade-", width: 1774, height: 887,
+  alt: {
+    nl: "De gevel van Shah Restaurant in Amsterdam-Noord ’s avonds, met kerstverlichting langs de hele pui en het bord Indian Restaurant",
+    en: "Shah Restaurant’s facade in Amsterdam-Noord at night, with Christmas lights along the whole storefront and the Indian Restaurant sign",
+    ru: "Фасад Shah Restaurant в Амстердам-Норд вечером, с рождественскими гирляндами вдоль витрин и вывеской Indian Restaurant",
+  },
+} as const;
+export const facadeJpeg = (width = 1200) => `${FACADE_PHOTO.dir}${width}.jpg`;
 export const HOME_PHOTOS = ["panorama", "window-sofa", "dining-lights"] as const satisfies readonly FestivePhotoId[];
 export const DINNER_PHOTOS = ["blue-sofas", "window-tables", "green-sofa", "fireplace", "sofas-bar", "bar-entrance"] as const satisfies readonly FestivePhotoId[];
 const PHOTO_DIR = "/brand/christmas-2026-v2/";
