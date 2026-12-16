@@ -217,7 +217,11 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
       <section id="story" tabIndex={-1} data-section data-scene="story" className={styles.storySection} aria-labelledby="story-title">
         <div className={styles.storyInner}>
           <div className={styles.storyContent} data-reveal="visible" data-reveal-kind="left"><p className={styles.eyebrow}>03 / {copy.story}</p><h2 id="story-title">{t.home.storyTitle}</h2><p>{t.home.storyText}</p><blockquote>{t.home.storyQuote}</blockquote><Link href="/events/about" className={styles.textLink}>{copy.storyLink}<FaArrowRight aria-hidden="true" /></Link></div>
-          <figure className={styles.storyPhoto} data-reveal="visible" data-reveal-kind="right"><div data-tilt><RestaurantPhoto data-parallax src={story.src} alt={story[lang].alt} fill sizes="(min-width: 900px) 45vw, 100vw" /></div><figcaption><span>{story[lang].title}</span><FaFireBurner aria-hidden="true" /></figcaption></figure>
+          <figure className={styles.storyPhoto} data-reveal="visible" data-reveal-kind="right"><div data-tilt><picture style={{ display: "contents" }}>
+            {(["avif", "webp"] as const).map(type => <source key={type} type={"image/" + type} sizes="(min-width: 900px) 45vw, 100vw" srcSet={[480, 720, 924].map(w => `${story.dir}${w}.${type} ${w}w`).join(", ")} />)}
+            <img data-parallax src={story.dir + "924.jpg"} srcSet={[480, 720, 924].map(w => `${story.dir}${w}.jpg ${w}w`).join(", ")} sizes="(min-width: 900px) 45vw, 100vw"
+              alt={story[lang].alt} width={924} height={1400} loading="lazy" decoding="async" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          </picture></div><figcaption><span>{story[lang].title}</span><FaFireBurner aria-hidden="true" /></figcaption></figure>
         </div>
       </section>
 

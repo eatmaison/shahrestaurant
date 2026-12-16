@@ -5,7 +5,9 @@
   position: absolute;
   inset: 0;
   color: #7fd3dc;
-  background: radial-gradient(ellipse at 50% 62%, #0d49528c, transparent 72%), #03191d;
+  /* Room on both sides, so the drawings stay inside the thin frame on every screen. */
+  padding-inline: 6%;
+  background: radial-gradient(ellipse at 50% 62%, var(--glow, #0d49528c), transparent 72%), var(--frame, #03191d);
 }
 .cities::before {
   content: "";
@@ -17,14 +19,14 @@
   mask-image: linear-gradient(transparent, black 20%, transparent 80%);
 }
 .cities svg { width: 100%; height: auto; }
-.cities :global(.paper) { fill: #062b32; }
+.cities :global(.paper) { fill: var(--night); }
 .cities span {
   position: relative;
   aspect-ratio: 1;
   background: #fbf7ef url("/brand/shah-mark-teal-v1.svg") center / 70% auto no-repeat;
   border-radius: 50%;
   border: 1px solid #7fd3dcb3;
-  box-shadow: 0 0 0 5px #03191d, 0 0 0 6px #7fd3dc66;
+  box-shadow: 0 0 0 5px var(--frame, #03191d), 0 0 0 6px #7fd3dc66;
 }
 .cities span::before {
   content: "";
@@ -35,6 +37,5 @@
 }
 @media (max-width: 860px) {
   .cities { grid-template-columns: minmax(0,1fr) 9% minmax(0,1fr); }
-  .cities svg { transform: scale(1.1); }
-  .cities span { box-shadow: 0 0 0 3px #03191d, 0 0 0 4px #7fd3dc55; }
+  .cities span { box-shadow: 0 0 0 3px var(--frame, #03191d), 0 0 0 4px #7fd3dc55; }
 }

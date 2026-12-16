@@ -25,7 +25,7 @@
   position: relative;
   overflow: clip;
   aspect-ratio: 3 / 1;
-  background: #03191d;
+  background: var(--frame, #03191d);
   border: 1px solid #7fd3dc59;
   box-shadow: 0 20px 50px #00000059;
   border-radius: 3px;
@@ -108,8 +108,8 @@
   }
 }
 @keyframes passage-pan {
-  from { transform: translate3d(2.5%,0,0) scale(1.06); }
-  to { transform: translate3d(-2.5%,0,0) scale(1.06); }
+  from { transform: translate3d(1.5%,0,0); }
+  to { transform: translate3d(-1.5%,0,0); }
 }
 @media (max-width: 860px) {
   .layout { width: min(90%, 650px); }
@@ -125,3 +125,5 @@
   .actions a { justify-content: space-between; width: 100%; }
 }
 :global(:root.dark) .passage { --night: var(--shah-page); }
+/* Black theme: the same teal lines on black instead of dark teal. */
+:global(:root.dark[data-shah-theme="gold"]) .passage { --night: #0b0e0f; --frame: #050707; --glow: #0d495259; }

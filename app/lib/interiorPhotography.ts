@@ -174,7 +174,14 @@ export const homepageInterior = {
   gallery: interiorPhotography.slice(0, 3),
   entrance: interiorPhotography[3],
   occasions: interiorPhotography[4],
-  story: interiorPhotography[5],
+  // Owner's photo of the entrance in December (2:3, shown in a 4:5 frame).
+  story: {
+    dir: "/brand/christmas-2026-v2/story-entrance-",
+    src: "/brand/christmas-2026-v2/story-entrance-924.jpg",
+    nl: { title: "De entree van Shah", alt: "De glazen entree van Shah Restaurant met gouden deuren, rode koorden en een versierde kerstboom op de voorgrond." },
+    en: { title: "The entrance to Shah", alt: "The glazed entrance to Shah Restaurant with golden doors, red ropes and a decorated Christmas tree in the foreground." },
+    ru: { title: "Вход в Shah", alt: "Стеклянный вход в ресторан Shah с золотыми дверями, красными канатами и нарядной ёлкой на переднем плане." },
+  },
   dining: interiorPhotography[7],
   takeaway: interiorPhotography[8],
 };
