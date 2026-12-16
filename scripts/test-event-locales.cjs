@@ -89,6 +89,7 @@ const guestNavigation = load("app/components/guestNavigation.ts", {
   "../lib/locale": locale, "../lib/christmas": christmas, "../lib/restaurantClock": clock,
 });
 const header = load("app/components/header.tsx", {
+  "./SideDrawer": load("app/components/SideDrawer.tsx"),
   "./guestNavigation": guestNavigation,
   "./LocaleLink": { default: Link }, "../lib/locale": locale, "./BrandLogo": { BrandLogo: () => null },
   "next/navigation": navigation, "../lib/clientStorage": { writeSessionValue: () => true }, "../providers": providers,

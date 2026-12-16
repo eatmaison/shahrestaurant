@@ -3,41 +3,41 @@ import workspace from "../components/Workspace.module.css";
 import { ServiceDesk } from "./ServiceDesk";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 
-import { OrderTotals } from "../components/OrderTotals";
+import { OrderDetails } from "./OrderDetails";
 
-
-import Image from "next/image";
+import { formatEuro } from "../lib/money";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { FaBagShopping, FaBoxOpen, FaBuilding, FaChevronDown, FaClock, FaCrown, FaEnvelope, FaFileInvoice, FaLocationDot, FaLock, FaMagnifyingGlass, FaMoneyBillWave, FaNoteSticky, FaPhone, FaReceipt, FaCircleCheck, FaCircleExclamation, FaShareNodes, FaSpinner, FaStore, FaTrash, FaTruck, FaUser, FaUtensils, FaXmark } from "react-icons/fa6";
+import { FaChevronDown, FaClock, FaCrown, FaLock, FaCircleCheck, FaCircleExclamation, FaShareNodes, FaSpinner, FaUser, FaXmark } from "react-icons/fa6";
 import { useLang, useStore } from "../providers";
-import { formatOrderNumber, ORDER_STATUS_FLOW } from "../lib/data";
+import { formatOrderNumber } from "../lib/data";
 import { SOCIAL_PLATFORMS } from "../components/socialIcons";
 import dynamic from "next/dynamic";
+import { BusinessOverview } from "./BusinessOverview";
 import { AdminOverview } from "./AdminOverview";
 import adminStyles from "./admin.module.css";
 const PhoneAgentPanel = dynamic(() => import("./PhoneAgentPanel"));
-import { isPaidOrder, paidPersonalOrders, pickupPaymentsDue } from "../lib/paidOrderVisibility";
-import type { Order, OrderStatus } from "../lib/types";
+import { isPaidOrder } from "../lib/paidOrderVisibility";
+import type { Order } from "../lib/types";
 import type { RestaurantOpenOverride } from "../lib/openingHours";
-import { amsterdamDateKey, makeRangeCheck, rangeFilterError, type RangeFilter } from "../lib/adminMetrics";
+import { OrderDesk } from "./OrderDesk";
+import { paymentConflict } from "./shift";
 
-const statusIcons: Record<OrderStatus, typeof FaClock> = {
-  new: FaClock,
-  preparing: FaBoxOpen,
-  delivery: FaTruck,
-  delivered: FaCircleCheck,
+// A shared delivery address or empty pickup address never identifies a guest.
+const guestHistoryKey = (order: Order) => {
+  const name = order.customerName.trim().toLowerCase();
+  const phone = order.phone?.replace(/\D/g,"");
+  const postcode = order.postcode?.replace(/\s/g,"").toLowerCase();
+  const address = order.address?.trim().toLowerCase();
+  return name && phone && postcode && address && order.fulfillment === "delivery"
+    ? JSON.stringify([name,phone,postcode,address]) : "receipt:" + order.id;
 };
-
-const normalizeCustomerAddress = (address: string, postcode: string): string =>
-  `${address} ${postcode}`.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
 
 const ADMIN_INITIAL_NOW = Date.now();
 
 export default function AdminPage() {
   const { t, lang } = useLang();
-  const { currentUser, orders, users, brands, updateOrderStatus, setOrderPaid, setInvoiceSent, deleteOrder, vipRequests, vipPurchases, approveVipRequest, rejectVipRequest, socialLinks, updateSocialLink, restaurantStatus, updateRestaurantOpenOverride, recentVisitors, hydrated } = useStore();
+  const { currentUser, dataUpdatedAt, orders, users, vipRequests, vipPurchases, approveVipRequest, rejectVipRequest, socialLinks, updateSocialLink, restaurantStatus, updateRestaurantOpenOverride, recentVisitors, hydrated } = useStore();
   const [now, setNow] = useState(ADMIN_INITIAL_NOW);
   useEffect(() => { if (window.location.hash === "#workspace-products") window.location.replace("/admin/products"); }, []);
   const [restaurantStatusSaving, setRestaurantStatusSaving] = useState<RestaurantOpenOverride | null>(null);
@@ -47,20 +47,7 @@ export default function AdminPage() {
     return () => window.clearInterval(intervalId);
   }, []);
 
-
-  // Order search filters (by customer/company name or order number).
-  const [customerSearch, setCustomerSearch] = useState("");
-  const [companySearch, setCompanySearch] = useState("");
-  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(() => new Set());
-  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
-  const [customerOrdersLimit, setCustomerOrdersLimit] = useState(20);
-  const [companyOrdersLimit, setCompanyOrdersLimit] = useState(20);
   const [selectedCustomer, setSelectedCustomer] = useState<{ key: string; name: string; address: string; userId?: string } | null>(null);
-
-
-  const [ordersRange, setOrdersRange] = useState<RangeFilter>({ preset: "all" });
-  const ordersCheck = useMemo(() => makeRangeCheck(ordersRange, now), [ordersRange, now]);
-
 
   const changeRestaurantStatus = async (override: RestaurantOpenOverride) => {
     setRestaurantStatusSaving(override);
@@ -96,9 +83,9 @@ export default function AdminPage() {
 
   const customerOrdersForSelection = useMemo(() => {
     if (!selectedCustomer) return [];
-    return orders.filter((order) => isPaidOrder(order) && (selectedCustomer.userId
+    return orders.filter((order) => isPaidOrder(order) && !paymentConflict(order) && (selectedCustomer.userId
       ? order.userId === selectedCustomer.userId
-      : !order.userId && normalizeCustomerAddress(order.address, order.postcode) === selectedCustomer.key.slice(8)));
+      : !order.userId && guestHistoryKey(order) === selectedCustomer.key));
   }, [orders, selectedCustomer]);
 
   const selectedCustomerVisitor = useMemo(
@@ -125,413 +112,20 @@ export default function AdminPage() {
     );
   }
 
-
-  /** Shared, inclusive calendar-day range for statistics and order management. */
-  const renderRangeFilter = (value: RangeFilter, onChange: (f: RangeFilter) => void) => {
-    const error = rangeFilterError(value);
-    const errorText = error === "incomplete" ? t.admin.filterIncompleteRange : error === "invalid" ? t.admin.filterInvalidRange : "";
-    const today = amsterdamDateKey(now);
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        {([
-          ["all", t.admin.filterAll], ["today", t.admin.filterToday],
-          ["7d", t.admin.filterWeek], ["30d", t.admin.filterMonth],
-        ] as const).map(([preset, label]) => (
-          <button key={preset} onClick={() => onChange({ preset })}
-            className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${value.preset === preset
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/25"
-              : "bg-slate-100 text-slate-600 hover:bg-emerald-500/10 hover:text-emerald-700 dark:bg-white/10 dark:text-slate-300"}`}>
-            {label}
-          </button>
-        ))}
-        {([ ["startDate", t.admin.filterStartDate], ["endDate", t.admin.filterEndDate] ] as const).map(([field, label]) => (
-          <label key={field} className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            {label}
-            <input type="date" value={value.preset === "date" ? value[field] ?? "" : ""} max={today}
-              min={field === "endDate" && value.preset === "date" ? value.startDate : undefined}
-              onChange={(event) => onChange({
-                ...(value.preset === "date" ? value : {}), preset: "date", [field]: event.target.value,
-              })}
-              aria-label={label} aria-invalid={Boolean(error)} title={label}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold outline-none transition focus:border-emerald-500 dark:bg-white/10 dark:text-white ${value.preset === "date"
-                ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:text-slate-300"}`} />
-          </label>
-        ))}
-        <span className="text-xs text-slate-500 dark:text-slate-400">{t.admin.filterTimeZone}</span>
-        {errorText && <p role="status" className="w-full text-xs font-semibold text-amber-700 dark:text-amber-300">{errorText}</p>}
-      </div>
-    );
-  };
-
-  const statusLabel = (s: OrderStatus): string =>
-    s === "new"
-      ? t.fulfillment.statusNew
-      : s === "preparing"
-        ? t.fulfillment.statusPreparing
-        : s === "delivery"
-          ? t.fulfillment.statusDelivery
-          : t.fulfillment.statusDelivered;
-
-  const paymentLabel = (o: Order): string => {
-    if (o.paid) return t.fulfillment.paid;
-    if (o.paymentMethod === "pay_on_pickup") return lang === "nl" ? "Betalen bij afhalen" : "Pay on pickup";
-    if (o.accountType === "company") return t.fulfillment.invoiced;
-    if (o.paymentStatus === "failed") return t.fulfillment.paymentFailed;
-    if (o.paymentStatus === "canceled") return t.fulfillment.paymentCanceled;
-    if (o.paymentStatus === "expired") return t.fulfillment.paymentExpired;
-    if (o.paymentStatus === "pending" || o.paymentStatus === "authorized") return t.fulfillment.paymentPending;
-    return t.fulfillment.paymentOpen;
-  };
-
-  const paymentClass = (o: Order): string => {
-    if (o.paid) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
-    if (o.accountType === "company") return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
-    if (o.paymentStatus === "failed" || o.paymentStatus === "canceled" || o.paymentStatus === "expired") {
-      return "bg-red-500/10 text-red-700 dark:text-red-300";
-    }
-    return "bg-amber-400/15 text-amber-700 dark:text-amber-300";
-  };
-
-  // The button that advances an order to its next status, or null when delivered.
-  const nextAction = (s: OrderStatus): { next: OrderStatus; label: string } | null => {
-    if (s === "new") return { next: "preparing", label: t.fulfillment.startPreparing };
-    if (s === "preparing") return { next: "delivery", label: t.fulfillment.sendToCourier };
-    if (s === "delivery") return { next: "delivered", label: t.fulfillment.markDelivered };
-    return null;
-  };
-
-  const customerOrders = paidPersonalOrders(orders);
-  const pickupDue = pickupPaymentsDue(orders).filter(order => ordersCheck(order.createdAt));
-  const companyOrders = orders.filter((o) => o.accountType === "company");
-
-  // Match an order against a search query (name/company or order number).
-  const matchesOrder = (o: Order, query: string): boolean => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      o.customerName.toLowerCase().includes(q) ||
-      formatOrderNumber(o.orderNumber).toLowerCase().includes(q) ||
-      String(o.orderNumber).includes(q)
-    );
-  };
-
-  const filteredCustomerOrders = customerOrders.filter((o) => ordersCheck(o.createdAt) && matchesOrder(o, customerSearch));
-  const filteredCompanyOrders = companyOrders.filter((o) => ordersCheck(o.createdAt) && matchesOrder(o, companySearch));
-
   const openCustomerProfile = (order: Order) => {
     const user = order.userId ? users.find((item) => item.id === order.userId) : undefined;
-    const key = order.userId ? `user:${order.userId}` : `address:${normalizeCustomerAddress(order.address, order.postcode)}`;
+    const key = order.userId ? `user:${order.userId}` : guestHistoryKey(order);
     setSelectedCustomer({ key, name: user?.name ?? order.customerName, address: `${order.address}, ${order.postcode}`.replace(/^, |, $/g, ""), userId: order.userId });
   };
 
-  const toggleOrderExpanded = (orderId: string) => {
-    setExpandedOrders((prev) => {
-      const next = new Set(prev);
-      if (next.has(orderId)) next.delete(orderId);
-      else next.add(orderId);
-      return next;
-    });
-  };
-
-  const copyOrderNumber = async (o: Order) => {
-    try {
-      await navigator.clipboard.writeText(formatOrderNumber(o.orderNumber));
-      setCopiedOrderId(o.id);
-      window.setTimeout(() => setCopiedOrderId((cur) => (cur === o.id ? null : cur)), 1500);
-    } catch {
-      /* clipboard unavailable - ignore */
-    }
-  };
-
-  const confirmDeleteOrder = (o: Order) => {
-    if (window.confirm(t.admin.deleteOrderConfirm)) deleteOrder(o.id);
-  };
-
-  const renderOrderCard = (o: Order) => {
-    const action = nextAction(o.status);
-    if (action && o.paymentMethod === "pay_on_pickup" && o.status === "preparing") action.label = lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup";
-    if (action && o.paymentMethod === "pay_on_pickup" && o.status === "delivery") action.label = lang === "nl" ? "Afgehaald" : "Collected";
-    const currentStep = ORDER_STATUS_FLOW.indexOf(o.status);
-    const account = o.userId ? users.find((u) => u.id === o.userId) : undefined;
-    const isCompany = o.accountType === "company";
-    const isExpanded = expandedOrders.has(o.id);
-    const canDeleteExpiredOrder = !o.paid && (o.paymentStatus === "expired" || o.paymentStatus === "canceled" || o.paymentStatus === "failed");
-    return (
-      <div
-        key={o.id}
-        className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/5"
-      >
-        {/* Top row: customer + payment */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 truncate text-sm font-black text-slate-900 dark:text-white">
-              {isCompany && <FaBuilding className="shrink-0 text-sky-500" />}
-              <button type="button" onClick={() => openCustomerProfile(o)} className="truncate text-left hover:text-emerald-600 hover:underline dark:hover:text-emerald-400">{o.customerName}</button>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${o.userId ? "bg-sky-500/10 text-sky-700 dark:text-sky-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}>
-                {o.userId ? t.admin.registeredCustomer : t.admin.guestCustomer}
-              </span>
-              <span className="shrink-0 rounded-full bg-slate-900/90 px-2 py-0.5 text-[11px] font-bold text-white dark:bg-white/15">
-                {formatOrderNumber(o.orderNumber)}
-              </span>
-              <button
-                type="button"
-                onClick={() => copyOrderNumber(o)}
-                title={t.admin.copyOrderNumber}
-                className="shrink-0 text-slate-400 transition hover:text-emerald-600 dark:hover:text-emerald-400"
-              >
-                {copiedOrderId === o.id ? <FaCircleCheck className="text-emerald-500" /> : <FaReceipt />}
-              </button>
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {new Date(o.createdAt).toLocaleString(lang === "nl" ? "nl-NL" : "en-GB")} ·{" "}
-              {o.items.reduce((s, i) => s + i.qty, 0)} {t.common.items}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="text-sm font-black text-slate-900 dark:text-white">€{o.total.toFixed(2)}</span>
-            {o.paid ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                <FaCircleCheck /> {t.fulfillment.paid}
-              </span>
-            ) : (
-              <div className="flex flex-wrap justify-end gap-2">
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${paymentClass(o)}`}>
-                  <FaMoneyBillWave /> {paymentLabel(o)}
-                </span>
-                <button
-                  onClick={() => setOrderPaid(o.id, true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-slate-700 dark:bg-white/15 dark:hover:bg-white/25"
-                  title={t.fulfillment.markPaid}
-                >
-                  {t.fulfillment.markPaid}
-                </button>
-                {canDeleteExpiredOrder && (
-                  <button
-                    onClick={() => confirmDeleteOrder(o)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-red-500"
-                    title={t.fulfillment.deleteExpiredOrder}
-                  >
-                    <FaTrash /> {t.fulfillment.deleteExpiredOrder}
-                  </button>
-                )}
-              </div>
-            )}
-            <button
-              onClick={() => toggleOrderExpanded(o.id)}
-              aria-expanded={isExpanded}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300 dark:hover:border-emerald-400 dark:hover:text-emerald-300"
-            >
-              {isExpanded ? t.fulfillment.hideOrderDetails : t.fulfillment.showOrderDetails}
-              <FaChevronDown className={`transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-            </button>
-          </div>
-        </div>
-        <div className={isExpanded ? "" : "hidden"}>
-        {(!o.paid && (o.paymentFailureReason || o.molliePaymentId)) && (
-          <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            {o.paymentFailureReason && <span>{t.fulfillment.paymentReason}: {o.paymentFailureReason}</span>}
-            {o.molliePaymentId && <span>{t.fulfillment.molliePaymentId}: {o.molliePaymentId}</span>}
-          </div>
-        )}
-
-        {/* Contact & delivery details */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${
-              o.fulfillment === "pickup"
-                ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
-                : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-            }`}
-          >
-            {o.fulfillment === "pickup" ? <FaBagShopping /> : <FaTruck />}
-            {o.fulfillment === "pickup" ? t.order.methodPickup : t.order.methodDelivery}
-          </span>
-        </div>
-
-        {/* Contact & delivery details */}
-        <div className="mt-3 grid gap-1.5 rounded-xl bg-white p-3 text-xs dark:bg-white/5 sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-            <FaLocationDot className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-            {o.address ? (
-              <a
-                href={`https://maps.google.com/?q=${encodeURIComponent(`${o.address} ${o.postcode}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-slate-900 underline decoration-dotted hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400"
-              >
-                {o.address}
-              </a>
-            ) : (
-              <span className="font-semibold text-slate-900 dark:text-white">-</span>
-            )}
-            , {o.postcode || "-"}
-          </p>
-          <p className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-            <FaPhone className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-            {o.phone ? <a href={`tel:${o.phone}`} className="hover:text-emerald-600 dark:hover:text-emerald-400">{o.phone}</a> : "-"}
-          </p>
-          {account?.email && (
-            <p className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-              <FaEnvelope className="shrink-0 text-emerald-600 dark:text-emerald-400" /> {account.email}
-            </p>
-          )}
-        </div>
-
-        {/* Company details */}
-        {isCompany && (
-          <div className="mt-2 rounded-xl border border-sky-300/40 bg-sky-500/5 p-3 dark:border-sky-400/30">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
-              <FaBuilding /> {t.fulfillment.companyDetails}
-            </p>
-            <div className="mt-1.5 grid gap-1 text-xs text-slate-600 dark:text-slate-300 sm:grid-cols-2">
-              <span>{t.company.btw}: <span className="font-semibold text-slate-900 dark:text-white">{account?.btw || "-"}</span></span>
-              <span>{t.company.kvk}: <span className="font-semibold text-slate-900 dark:text-white">{account?.kvk || "-"}</span></span>
-            </div>
-            <button
-              onClick={() => setInvoiceSent(o.id, !o.invoiceSent)}
-              className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                o.invoiceSent
-                  ? "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
-                  : "bg-amber-400/15 text-amber-700 hover:bg-amber-400/30 dark:text-amber-300"
-              }`}
-            >
-              <FaFileInvoice /> {o.invoiceSent ? t.fulfillment.invoiceSent : t.fulfillment.markInvoiceSent}
-            </button>
-          </div>
-        )}
-
-        {/* Items to prepare - grouped by restaurant/brand */}
-        <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/5">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            <FaUtensils /> {t.admin.itemsToPrepare}
-          </p>
-          <div className="mt-2 space-y-3">
-            {[...new Set(o.items.map((it) => it.brand))].map((bid) => {
-              const cfg = brands.find((b) => b.id === bid);
-              const brandItems = o.items.filter((it) => it.brand === bid);
-              if (brandItems.length === 0) return null;
-              return (
-                <div key={bid}>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-slate-800 dark:text-slate-200">
-                    <span className="relative grid h-5 w-5 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-slate-200 dark:ring-white/10">
-                      {cfg?.logo ? (
-                        <Image src={cfg.logo} alt={cfg.name} fill sizes="20px" className="object-contain p-0.5" />
-                      ) : (
-                        <FaStore className="text-[10px] text-slate-400" />
-                      )}
-                    </span>
-                    {cfg?.name ?? bid}
-                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-white/10 dark:text-slate-400">
-                      {brandItems.reduce((s, i) => s + i.qty, 0)}
-                    </span>
-                  </p>
-                  <ul className="space-y-1">
-                    {brandItems.map((it) => (
-                      <li
-                        key={`${it.productId}:${it.sideChoice ?? ""}`}
-                        className="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs dark:bg-white/5"
-                      >
-                        <span className="grid h-5 min-w-5 place-items-center rounded-md bg-emerald-600 px-1 text-[11px] font-black text-white">
-                          {it.qty}×
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-slate-900 dark:text-white">{it.name}</span>
-                          {it.sideChoice && (
-                            <span className="mt-0.5 block text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                              Side: {it.sideLabel ?? it.sideChoice}
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-slate-400">{it.category}</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300">€{(it.price * it.qty).toFixed(2)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <OrderTotals order={o} />
-
-        {/* Customer note */}
-        {o.note && (
-          <div className="mt-2 flex gap-2 rounded-xl border border-amber-300/50 bg-amber-400/10 p-3 text-xs dark:border-amber-400/30">
-            <FaNoteSticky className="mt-0.5 shrink-0 text-amber-500" />
-            <div>
-              <p className="font-bold text-amber-700 dark:text-amber-300">{t.fulfillment.customerNote}</p>
-              <p className="mt-0.5 leading-5 text-slate-700 dark:text-slate-200">{o.note}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Status stepper */}
-        <div className="mt-4 flex items-center">
-          {ORDER_STATUS_FLOW.map((s, i) => {
-            const StepIcon = statusIcons[s];
-            const reached = i <= currentStep;
-            return (
-              <div key={s} className="flex flex-1 items-center last:flex-none">
-                <div className="flex flex-col items-center">
-                  <span
-                    className={`grid h-8 w-8 place-items-center rounded-full text-xs transition ${
-                      reached
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-200 text-slate-400 dark:bg-white/10 dark:text-slate-500"
-                    }`}
-                  >
-                    <StepIcon />
-                  </span>
-                  <span
-                    className={`mt-1 hidden text-[10px] font-semibold sm:block ${
-                      reached ? "text-emerald-700 dark:text-emerald-300" : "text-slate-400"
-                    }`}
-                  >
-                    {o.paymentMethod === "pay_on_pickup" && s === "delivery" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : o.paymentMethod === "pay_on_pickup" && s === "delivered" ? (lang === "nl" ? "Afgehaald" : "Collected") : statusLabel(s)}
-                  </span>
-                </div>
-                {i < ORDER_STATUS_FLOW.length - 1 && (
-                  <div
-                    className={`mx-1 h-0.5 flex-1 rounded-full transition ${
-                      i < currentStep ? "bg-emerald-600" : "bg-slate-200 dark:bg-white/10"
-                    }`}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Action */}
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200/70 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
-            {o.paymentMethod === "pay_on_pickup" && o.status === "delivery" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : o.paymentMethod === "pay_on_pickup" && o.status === "delivered" ? (lang === "nl" ? "Afgehaald" : "Collected") : statusLabel(o.status)}
-          </span>
-          {action ? (
-            <button
-              onClick={() => updateOrderStatus(o.id, action.next)}
-              className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
-            >
-              {action.label}
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-              <FaCircleCheck /> {t.fulfillment.completed}
-            </span>
-          )}
-        </div>
-        </div>
-      </div>
-    );
-  };
+  const renderOrderCard = (order: Order) => <OrderDetails order={order} onProfile={openCustomerProfile} />;
 
   return (
     <div data-workspace="admin" className="admin-operations">
-      <nav className={adminStyles.sectionLinks} aria-label={lang === "nl" ? "Dagelijkse onderdelen" : "Daily operation sections"}>{[ ["workspace-orders", t.fulfillment.orderManagement], ["workspace-reservations", t.admin.reservationsTitle], ["workspace-vip", t.admin.vipRequests], ["workspace-social", t.admin.socialTitle], ["workspace-phone", lang === "nl" ? "Telefoon" : "Phone"] ].map(([id,label]) => <a key={id} href={"#"+id} onClick={() => { if(id === "workspace-social")setSocialOpen(true); const node=document.getElementById(id); const details=node?.closest("details"); if(details)details.open=true; requestAnimationFrame(()=>node?.focus({preventScroll:true})); }}>{label}</a>)}</nav>
+      <nav className={adminStyles.sectionLinks} aria-label={lang === "nl" ? "Dagelijkse onderdelen" : "Daily operation sections"}>{[ ["workspace-orders", t.fulfillment.orderManagement], ["business-title", lang === "nl" ? "Kassa & voorraad" : "Till & stock"], ["overview-title", lang === "nl" ? "Planning" : "Planner"], ["service-mode", lang === "nl" ? "Open of gesloten" : "Opening status"], ["workspace-reservations", t.admin.reservationsTitle], ["workspace-vip", t.admin.vipRequests], ["workspace-social", t.admin.socialTitle], ["workspace-phone", lang === "nl" ? "Telefoon" : "Phone"] ].map(([id,label]) => <a key={id} href={"#"+id} onClick={() => { if(id === "workspace-social")setSocialOpen(true); const node=document.getElementById(id); const details=node?.closest("details"); if(details)details.open=true; requestAnimationFrame(()=>node?.focus({preventScroll:true})); }}>{label}</a>)}</nav>
 
-      <section className="mb-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+      <OrderDesk desk="restaurant" location="Amsterdam-Noord" now={Math.max(now,dataUpdatedAt)} renderDetails={renderOrderCard} />
+      <section id="service-mode" tabIndex={-1} className="mb-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400">{t.admin.restaurantStatusTitle}</p>
@@ -571,120 +165,9 @@ export default function AdminPage() {
       </section>
 
 
-
+      <BusinessOverview />
       <AdminOverview />
-<div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <FaReceipt />
-          </span>
-          <div>
-            <h2 id="workspace-orders" tabIndex={-1} className="text-lg font-black text-slate-900 dark:text-white">{t.fulfillment.orderManagement}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t.fulfillment.orderManagementSub}</p>
-          </div>
-        </div>
-
-        <div className="mt-4">{renderRangeFilter(ordersRange, setOrdersRange)}</div>
-
-        {/* Customer orders */}
-        <div className="mt-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            <FaUser className="text-emerald-600 dark:text-emerald-400" /> {t.fulfillment.customerOrders}
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {filteredCustomerOrders.length}
-            </span>
-          </h3>
-          {customerOrders.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.fulfillment.noCustomerOrders}</p>
-          ) : (
-            <>
-              <div className="relative mt-3">
-                <FaMagnifyingGlass className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400" />
-                <input
-                  type="search"
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  placeholder={t.fulfillment.searchCustomers}
-                  aria-label={t.fulfillment.searchCustomers}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                />
-                {customerSearch && <button type="button" onClick={() => setCustomerSearch("")} aria-label="Clear customer search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-emerald-600"><FaXmark /></button>}
-              </div>
-              {filteredCustomerOrders.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.fulfillment.noMatches}</p>
-              ) : (
-                <>
-                  <div className="mt-3 max-h-[42rem] space-y-3 overflow-y-auto pr-1">{filteredCustomerOrders.slice(0, customerOrdersLimit).map(renderOrderCard)}</div>
-                  {filteredCustomerOrders.length > customerOrdersLimit && (
-                    <button
-                      type="button"
-                      onClick={() => setCustomerOrdersLimit((n) => n + 20)}
-                      className="mt-3 w-full rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300"
-                    >
-                      {t.admin.showMore}
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
-
-        {pickupDue.length > 0 && <section className="mt-6 border-t border-slate-200 pt-5 dark:border-white/10" aria-labelledby="workspace-pickup-payments">
-          <h3 id="workspace-pickup-payments" className="text-sm font-bold uppercase tracking-wide">
-            {lang === "nl" ? "Nog te betalen bij afhalen" : "Pickup payments due"} ({pickupDue.length})
-          </h3>
-          <p className={adminStyles.muted}>{lang === "nl" ? "Alleen bevestigde afhaalbestellingen met betaling bij afhalen." : "Only placed orders explicitly choosing pay on pickup."}</p>
-          <div className="mt-3 max-h-[42rem] space-y-3 overflow-y-auto pr-1">{pickupDue.map(renderOrderCard)}</div>
-        </section>}
-
-        {/* Company orders */}
-        <div className="mt-6 border-t border-slate-200 pt-5 dark:border-white/10">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-sky-600 dark:text-sky-400">
-            <FaBuilding /> {t.fulfillment.companyOrders}
-            <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
-              {filteredCompanyOrders.length}
-            </span>
-          </h3>
-          {companyOrders.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.fulfillment.noCompanyOrders}</p>
-          ) : (
-            <>
-              <div className="relative mt-3">
-                <FaMagnifyingGlass className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400" />
-                <input
-                  type="search"
-                  value={companySearch}
-                  onChange={(e) => setCompanySearch(e.target.value)}
-                  placeholder={t.fulfillment.searchCompanies}
-                  aria-label={t.fulfillment.searchCompanies}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none transition focus:border-sky-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                />
-                {companySearch && <button type="button" onClick={() => setCompanySearch("")} aria-label="Clear company search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-600"><FaXmark /></button>}
-              </div>
-              {filteredCompanyOrders.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.fulfillment.noMatches}</p>
-              ) : (
-                <>
-                  <div className="mt-3 max-h-[42rem] space-y-3 overflow-y-auto pr-1">{filteredCompanyOrders.slice(0, companyOrdersLimit).map(renderOrderCard)}</div>
-                  {filteredCompanyOrders.length > companyOrdersLimit && (
-                    <button
-                      type="button"
-                      onClick={() => setCompanyOrdersLimit((n) => n + 20)}
-                      className="mt-3 w-full rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300"
-                    >
-                      {t.admin.showMore}
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-
       <ServiceDesk now={now} />
-
 
       {/* Social media links (collapsible) */}
       <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
@@ -840,11 +323,9 @@ export default function AdminPage() {
       )}
 
 
-
       <div id="workspace-phone" tabIndex={-1}><PhoneAgentPanel /></div>
 
       {/* Reservations management */}
-
 
       {/* VIP purchase and activation audit */}
       <div className="mt-6 rounded-3xl border border-violet-200 bg-violet-50/60 p-5 dark:border-violet-400/20 dark:bg-violet-500/5">
@@ -854,14 +335,13 @@ export default function AdminPage() {
 
       {/* Order management */}
 
-
       {selectedCustomer && (
         <WorkspaceDialog titleId="workspace-customer-title" onClose={() => setSelectedCustomer(null)}>
           <div className="relative flex max-h-[85vh] w-full max-w-2xl flex-col rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-[#0c1420] sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 id="workspace-customer-title" className="truncate text-xl font-black text-slate-900 dark:text-white">{selectedCustomer.name}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{selectedCustomer.userId ? t.admin.registeredCustomer : `${t.admin.guestCustomer} · ${t.admin.addressMatch}`}</p><p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{selectedCustomer.address || "-"}</p></div><button type="button" onClick={() => setSelectedCustomer(null)} aria-label={t.admin.closeCustomerHistory} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><FaXmark /></button></div>
             <p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">{customerOrdersForSelection.length} {t.admin.ordersLabel} · {t.admin.reservationsSummary.replace("{maison}", String(selectedCustomerVisitor?.maisonReservationCount ?? 0)).replace("{tandoor}", String(selectedCustomerVisitor?.tandoorReservationCount ?? 0)).replace("{arrived}", String((selectedCustomerVisitor?.maisonArrivedCount ?? 0) + (selectedCustomerVisitor?.tandoorArrivedCount ?? 0)))}</p>
             {!selectedCustomer.userId && customerOrdersForSelection[0] && <Link href={`/admin/customers?order=${encodeURIComponent(customerOrdersForSelection[0].id)}`} className="mt-3 inline-flex min-h-12 items-center font-semibold underline underline-offset-4" onClick={() => setSelectedCustomer(null)}>{lang === "nl" ? "Bezoekers- en bestelcontact bekijken" : "View visitor and order contact"}</Link>}
-            <ul tabIndex={0} aria-labelledby="workspace-customer-title" className="mt-4 space-y-2 overflow-y-auto pr-1">{customerOrdersForSelection.map((order) => <li key={order.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-black">{formatOrderNumber(order.orderNumber)}</span><span className="font-bold">€{order.total.toFixed(2)}</span><span className="text-xs text-slate-500">{new Date(order.createdAt).toLocaleString()}</span></div><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{order.items.map((item) => `${item.qty}x ${item.name}`).join(", ")}</p></li>)}</ul>
+            <ul tabIndex={0} aria-labelledby="workspace-customer-title" className="mt-4 space-y-2 overflow-y-auto pr-1">{customerOrdersForSelection.map((order) => <li key={order.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-black">{formatOrderNumber(order.orderNumber)}</span><span className="font-bold">{formatEuro(order.total,lang)}</span><span className="text-xs text-slate-500">{new Date(order.createdAt).toLocaleString(lang, {timeZone:"Europe/Amsterdam"})}</span></div><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{order.items.map((item) => `${item.qty}x ${item.name}`).join(", ")}</p></li>)}</ul>
             <button type="button" onClick={() => setSelectedCustomer(null)} className="mt-4 rounded-full bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500">{t.admin.closeCustomerHistory}</button>
           </div>
         </WorkspaceDialog>

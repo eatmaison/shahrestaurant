@@ -18,8 +18,8 @@ async function fixture(t) {
   t.after(() => db.close());
   await db.exec(`
     CREATE TABLE users (id uuid PRIMARY KEY, name text, email text, phone text, address text, postcode text, role text, last_seen_site text, created_at timestamptz DEFAULT now());
-    CREATE TABLE orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, customer_name text, customer_email text, phone text, address text, postcode text, fulfillment text, created_at timestamptz DEFAULT now());
-    CREATE TABLE order_items (order_id uuid,brand text);
+    CREATE TABLE orders (paid boolean DEFAULT true, shop_location text, id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, customer_name text, customer_email text, phone text, address text, postcode text, fulfillment text, created_at timestamptz DEFAULT now());
+    CREATE TABLE order_items (order_id uuid,brand text,product_id text DEFAULT 'curry');
     CREATE TABLE reservations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, guest_name text,email text,phone text,site text,created_at timestamptz DEFAULT now());
   `);
   const migration = loadSource("db/migrations/20261124_shah_admin_email.sql");
@@ -35,16 +35,20 @@ async function fixture(t) {
       INSERT INTO orders(customer_name,customer_email,phone,address,postcode,fulfillment) VALUES
       ('Avery Order','avery@example.test',NULL,'Teststraat 1','1000 AA','delivery'),
       ('Pickup guest','pickup@example.test',NULL,'Restaurant address','1000 AA','pickup'),
+      ('Hidden branch','no-branch@example.test',NULL,'Only there','1234 AB','pickup'),
+      ('Unpaid','not-paid@example.test',NULL,'No payment','1234 AB','pickup'),
       ('Sister order','otherorder@example.test',NULL,'Teststraat 2','2000 AA','delivery') RETURNING id,customer_name
-    ) INSERT INTO order_items SELECT id,CASE WHEN customer_name='Sister order' THEN 'themaison' ELSE 'tandoor' END FROM orders_added;
+    ) INSERT INTO order_items(order_id, brand) SELECT id,CASE WHEN customer_name='Sister order' THEN 'themaison' ELSE 'tandoor' END FROM orders_added;
+    UPDATE orders SET shop_location='utrecht' WHERE customer_name='Hidden branch';
+    UPDATE orders SET paid=false WHERE customer_name='Unpaid';
   `);
   const cache = new Map(), sends = [];
   const sim = { status: 200 };
   const env = { NODE_ENV: "production", SESSION_SECRET: secret, APP_URL: origin };
   function load(file) {
     const path = resolve(root, file);
-    if (file.endsWith("/db.ts")) return { sql: { query: async (stmt, params) => (await db.query(stmt, params)).rows } };
-    if (file.endsWith("/data.ts")) return { SITE_ID: "tandoor" };
+    if (path === resolve(root,"app/lib/db.ts")) return { sql: { query: async (stmt, params) => (await db.query(stmt, params)).rows } };
+    if (path === resolve(root,"app/lib/data.ts")) return { SITE_ID: "tandoor" };
     if (cache.has(path)) return cache.get(path).exports;
     const mod = { exports: {} };
     cache.set(path, mod);
@@ -78,10 +82,11 @@ test("private directory deduplicates email, keeps blanks, and excludes unrelated
   assert.equal((await f.call("GET", null, { jwt: "" })).status,403);
   assert.equal((await f.call("GET", null, { jwt: await f.token(f.id) })).status,403);
   assert.equal((await f.call("POST", { action:"dispatch",id:randomUUID() }, {from:"https://example.test"})).status,403);
-  const {status, cache, data} = await f.call("GET");
+  const {status, cache, data} = await f.call("GET",null,{params:"?withEmail=0"});
   assert.equal(status,200); assert.match(cache,/no-store/);
-  assert.equal(data.total,4); assert.equal(data.sendingEnabled,false);
-  assert.deepEqual(data.eligible,[]);
+  assert.equal(data.total,4); assert(!data.items.some(v => v.email === "no-branch@example.test" || v.email === "not-paid@example.test")); assert.equal(data.sendingEnabled,false);
+  assert.deepEqual(data.eligible,["avery@example.test","guest@example.test","pickup@example.test"]);
+  assert.deepEqual((await f.call("GET",null,{params:"?subscribed=1"})).data.eligible,[]);
   const avery=data.items.find(v=>v.email==="avery@example.test");
   assert.equal(avery.name,"Avery Example"); assert.equal(avery.phone,"06111"); assert.equal(avery.address,"Teststraat 1 1000 AA");
   assert.deepEqual(avery.sources,["account","order","reservation"]);
@@ -91,18 +96,18 @@ test("private directory deduplicates email, keeps blanks, and excludes unrelated
   assert.equal((await f.call("GET", null,{params:"?subscribed=1"})).data.total,0);
 });
 
-test("send requires explicit permission and snapshot; each recipient is private and deduplicated", async t => {
+test("subscribed view lists only confirmed recipients and the campaign snapshot excludes outsiders", async t => {
   const f = await fixture(t);
   assert.equal((await f.consent("outside@example.test")).status,409);
   assert.equal((await f.call("POST",{action:"consent",email:"avery@example.test",confirmed:false,evidence:"Some evidence"})).status,400);
   assert.equal((await f.consent("AVERY@example.test")).status,200);
   assert.equal((await f.consent("guest@example.test")).status,200);
-  const {data}=await f.call("GET");
+  const {data}=await f.call("GET",null,{params:"?subscribed=1"});
   assert.equal(data.eligible.length,2);
   const create={ action:"create",id:randomUUID(),subject:"Fixture",body:"<img src=x onerror=alert(1)>",recipients:data.eligible };
   assert.equal((await f.call("POST",create)).status,503);
   f.enable();
-  assert.equal((await f.call("POST",{...create,recipients:[...data.eligible,randomUUID()]})).status,409);
+  assert.equal((await f.call("POST",{...create,recipients:[...data.eligible,"no-branch@example.test"]})).status,409);
   assert.equal((await f.call("POST",create)).data.campaign.pending,2);
   assert.equal((await f.call("POST",create)).data.campaign.pending,2);
   assert.equal((await f.call("POST",{...create,body:"different"})).status,409);
@@ -123,7 +128,7 @@ test("send requires explicit permission and snapshot; each recipient is private 
 
 test("unsubscribe and transport interruption are respected by pending dispatch", async t => {
   const f=await fixture(t); f.enable(); await f.consent("guest@example.test"); await f.consent("avery@example.test");
-  const {data}=await f.call("GET");
+  const {data}=await f.call("GET",null,{params:"?subscribed=1"});
   const create={action:"create",id:randomUUID(),subject:"Sample",body:"Example message",recipients:data.eligible};
   assert.equal((await f.call("POST",create)).status,200);
   const [{unsubscribe_token:token}]=(await f.db.query("SELECT unsubscribe_token FROM shah_email_permissions WHERE email='guest@example.test'")).rows;

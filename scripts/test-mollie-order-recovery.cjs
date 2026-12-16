@@ -20,6 +20,11 @@ const file = ts.createSourceFile("serverStore.ts", fs.readFileSync(path.join(app
 const names = ["fulfillPayment", "fulfillPaymentByRecord", "fulfillPaymentByMollieId", "applyOrderCustomerEffects", "sendPaidOrderConfirmation"];
 const source = file.statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   .map(node => node.getText(file).replace(/^export /, "")).join("\n");
+function sourceModule(name) {
+  const values = {};
+  new Function("exports", compile(fs.readFileSync(path.join(app, "lib", name + ".ts"), "utf8")))(values);
+  return values;
+}
 const recordId = "e9cfefff-3332-49e1-a468-07f16c9cd8af";
 const mollieId = "tr_fixture";
 function fixture({ provider = "paid", local = "paid", linked = true, interrupted = false, changeLink = false, race = false } = {}) {
@@ -34,13 +39,17 @@ function fixture({ provider = "paid", local = "paid", linked = true, interrupted
   const sql = { query: async (q, args) => {
     if (q.startsWith("SELECT * FROM payments")) return [{ ...record }];
     if (q.startsWith("SELECT order_id FROM payments")) return [{ order_id: record.order_id }];
+    if (q.startsWith("SELECT o.id FROM orders")) {
+      assert.match(q,/shop_location.*IS NULL/);
+      return linked && args[0] === order.id ? [{ id: order.id }] : [];
+    }
     if (q.startsWith("SELECT * FROM orders")) return linked && args[0] === order.id ? [{ ...order, paid: state.paid }] : [];
     if (q.startsWith("SELECT * FROM order_items")) return [];
     if (q.startsWith("UPDATE payments SET status = 'paid'")) {
       if (record.status === "paid") return [];
       record.status = "paid"; return [{ ...record }];
     }
-    if (q.startsWith("UPDATE orders SET paid = true")) {
+    if (q.startsWith("UPDATE orders o SET paid = true")) {
       if (interrupted) { interrupted = false; throw Error("synthetic delivery interruption"); }
       state.paid = true; return [];
     }
@@ -69,6 +78,7 @@ function fixture({ provider = "paid", local = "paid", linked = true, interrupted
     throw Error("Unexpected SQL: " + q);
   } };
   const dependencies = {
+    ...sourceModule("amsterdamOrders.server"), ...sourceModule("orderOrigin"),
     sql, ensureReady: async () => {},
     getMolliePayment: async id => { assert.equal(id, mollieId); state.providerLookups++; if (race) { if (state.providerLookups === 2) releaseProvider(); await providerBarrier; } if (changeLink) record.order_id = "different-order"; return { status: provider }; },
     rowToOrder: (row, items) => ({ ...row, items }), rowToOrderItem: item => item,

@@ -54,7 +54,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     };
     return locales.map(locale => ({
       url: `${SITE_URL}${paths[locale]!}`,
-      lastModified: key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
+      lastModified: key === "home" ? "2026-12-16" : key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
       ...(photos.length ? { images: photos } : {}),
       changeFrequency: key === "privacy" || key === "terms" ? "yearly" as const : key.startsWith("events") ? "monthly" as const : "weekly" as const,
       priority: key === "home" ? 1 : key === "menu" || key === "reservations" || key === "christmas" ? 0.9 : key === "events" ? 0.8 : key.startsWith("events") ? 0.7 : 0.3,

@@ -23,7 +23,7 @@ function load(filename) {
   const mod = {exports:{}};
   new Function("require", "module", "exports", output)(id => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
-    if (["react", "react/jsx-runtime"].includes(id)) return require(id);
+    if (["react", "react/jsx-runtime", "react-icons/fi"].includes(id)) return require(id);
     if (id.endsWith(".module.css")) return {default:new Proxy({}, {get: (_, key) => String(key)})};
     assert.ok(id.startsWith("."), id);
     const base = path.resolve(path.dirname(filename), id);

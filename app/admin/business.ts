@@ -1,3 +1,4 @@
+import { inAmsterdam } from "../lib/orderOrigin";
 import type { Order, Reservation } from "../lib/types";
 import { amsterdamDateKey, shiftCalendarDate } from "../lib/adminMetrics";
 import { cents } from "./statistics";
@@ -18,7 +19,7 @@ export function kitchenReport(orders:readonly Order[]) {
   const sources = { tandoor:blankKitchen(), eattogo:blankKitchen() };
   let paid = 0, count = 0, mixed = 0, other = 0;
   for (const order of orders) {
-    if (!order.paid || order.shopLocation === "utrecht") continue;
+    if (!order.paid || !inAmsterdam(order)) continue;
     paid += cents(order.total);
     count++;
     const used = new Set<Kitchen>();

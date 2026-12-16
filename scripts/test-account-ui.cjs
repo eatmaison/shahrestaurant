@@ -145,11 +145,12 @@ test("bootstrap order queries retain company invoices for staff reports, but res
   const calls = [];
   const sql = { query: async (query, params) => { calls.push({ query, params }); return []; } };
   const compiled = ts.transpileModule(statement.getText(file), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loadOrders = new Function("sql", compiled + "\nreturn loadOrders;")(sql);
+  const loadOrders = new Function("sql", "amsterdamOrderSQL", compiled + "\nreturn loadOrders;")(sql, load("lib/amsterdamOrders.server.ts").amsterdamOrderSQL);
   assert.deepEqual(await loadOrders("account"), []);
   assert.deepEqual(await loadOrders(), []);
   assert.deepEqual(await loadOrders(undefined, true), []);
   assert.deepEqual(calls.map(call => call.params), [["account"], [false], [true]]);
+  for (const call of calls) assert.match(call.query, /shop_location.*amsterdam/);
   assert.match(calls[0].query, /WHERE o.user_id = \$1 AND o.paid IS TRUE/);
   assert.match(calls[1].query, /o.paid IS TRUE OR o.account_type = 'company'/);
   assert.match(calls[1].query, /OR \(\$1::boolean AND to_jsonb\(o\)->>'payment_method' = 'pay_on_pickup'/);

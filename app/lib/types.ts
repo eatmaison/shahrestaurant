@@ -203,7 +203,8 @@ export type PaymentStatus = "not_required" | "open" | "pending" | "authorized" |
 export type OrderFulfillment = "delivery" | "pickup";
 
 export interface Order {
-  shopLocation?: "utrecht";
+  /** Undefined on the original Restaurant checkout. Only explicitly tagged To Go orders are attributed to Amsterdam. */
+  shopLocation?: "amsterdam" | "utrecht" | "unknown";
   id: string;
   /** Human-readable sequential order number shown to the customer and admin. */
   orderNumber: number;

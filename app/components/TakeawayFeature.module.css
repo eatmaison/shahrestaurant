@@ -1,0 +1,42 @@
+.cities {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 8% minmax(0,1fr);
+  align-items: center;
+  position: absolute;
+  inset: 0;
+  color: #eac178;
+  background:
+    radial-gradient(ellipse at 50% 60%, #155761, transparent 70%),
+    linear-gradient(155deg, #032328, #0c4249 58%, #032328);
+}
+.cities::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .42;
+  background: radial-gradient(circle, #f5d49480 .7px, transparent 1px) 50% 50% / 20px 20px;
+  mask-image: linear-gradient(transparent, black 20%, transparent 80%);
+}
+.cities svg { width: 100%; height: auto; }
+.cities :global(.paper) { fill: #0c4148; }
+.cities span {
+  position: relative;
+  aspect-ratio: 1;
+  background: #082c32 url("/brand/shah-mark-gold-v1.svg") center / 73% auto no-repeat;
+  border-radius: 50%;
+  border: 1px solid #eac178b3;
+  box-shadow: 0 0 0 5px #09363c, 0 0 0 6px #eac17866;
+}
+.cities span::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  border: 1px dashed #eac17873;
+  border-radius: inherit;
+}
+@media (max-width: 860px) {
+  .cities { grid-template-columns: minmax(0,1fr) 9% minmax(0,1fr); }
+  .cities svg { transform: scale(1.1); }
+  .cities span { box-shadow: 0 0 0 3px #09363c, 0 0 0 4px #eac17855; }
+}

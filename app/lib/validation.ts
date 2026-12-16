@@ -64,6 +64,7 @@ const orderSchedule = z.object({
 }).refine(value => value.type !== "once" || !!value.date, { path: ["date"], message: "Date is required" });
 
 export const placeOrderSchema = z.object({
+  shopLocation: z.never().optional(),
   idempotencyKey: z.string().uuid().optional(),
   customerName: z.string().trim().min(1).max(100),
   email: z.email().trim().max(254).optional(),
@@ -93,6 +94,7 @@ export const placeOrderSchema = z.object({
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
 
 export const updateOrderSchema = z.object({
+  shopLocation: z.never().optional(),
   id: z.string().uuid(),
   status: z.enum(["new", "preparing", "delivery", "delivered"]).optional(),
   paid: z.boolean().optional(),
@@ -102,6 +104,7 @@ export const updateOrderSchema = z.object({
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 
 export const deleteOrderSchema = z.object({
+  shopLocation: z.never().optional(),
   id: z.string().uuid(),
 });
 

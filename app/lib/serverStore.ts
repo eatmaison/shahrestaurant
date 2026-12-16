@@ -1,4 +1,7 @@
 import { after } from "next/server";
+import { prepareKitchenSnapshot } from "./orderPaymentReview";
+import { kitchenEligibleSQL, amsterdamOrderSQL, restaurantPaymentSQL, OrderUnavailable } from "./amsterdamOrders.server";
+import { restaurantReceipt } from "./orderOrigin";
 import type { AdminDataView } from "./adminView";
 import { loadVisitorObservations } from "./visitorObservationStore";
 import type { VisitorTelemetryStatus } from "./visitorSignals";
@@ -287,6 +290,7 @@ export async function logoutUser(): Promise<void> {
 /* ------------------------------------------------------------------ bootstrap (initial load) */
 
 export interface Bootstrap {
+  paymentReview?: number[];
   adminView?: AdminDataView;
   visitorTelemetryStatus?: VisitorTelemetryStatus;
   currentUser: User | null;
@@ -374,7 +378,10 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
     sql.query(`SELECT * FROM products ORDER BY sort_order ASC, created_at ASC, id ASC`),
     loadBrands(),
     loadRestaurantStatus(),
-    sql.query(`SELECT * FROM reviews ORDER BY created_at DESC`),
+    // Workspaces do not render public reviews. Avoid an order lookup on every poll.
+    !adminWorkspace ? sql.query(`SELECT r.* FROM reviews r WHERE r.order_id IS NULL OR EXISTS (
+      SELECT 1 FROM orders o WHERE o.id = r.order_id AND o.paid IS TRUE AND ${amsterdamOrderSQL}
+    ) ORDER BY r.created_at DESC`) : [],
     sql.query(`SELECT * FROM social_links`),
   ]);
   const products = productRows.map(rowToProduct);
@@ -386,6 +393,7 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
   }));
 
   let orders: Order[] = [];
+  let paymentReview: number[] | undefined;
   let users: User[] = [];
   let vipRequests: VipRequest[] = [];
   let vipPurchases: VipPurchase[] = [];
@@ -404,7 +412,15 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
         withCustomers ? sql.query(`SELECT * FROM reservations ORDER BY date ASC, time ASC`) : Promise.resolve([]),
         withCustomers ? sql.query(`SELECT id, user_id, amount, status, created_at, updated_at FROM payments WHERE kind = 'vip' ORDER BY created_at DESC`) : Promise.resolve([]),
       ]);
-      orders = adminOrders; users = userRows.map(rowToUser); vipRequests = vipRows.map(rowToVipRequest);
+      if (adminView === "operations") ({ orders, paymentReview } = prepareKitchenSnapshot(adminOrders));
+      else orders = adminOrders;
+      // users.order_count spans multiple sites and both stores. Count visible paid receipts only.
+      const paidByUser = new Map<string, number>();
+      for (const order of orders) {
+        if (order.paid && order.userId && !["failed","expired","canceled"].includes(order.paymentStatus ?? "")) paidByUser.set(order.userId, (paidByUser.get(order.userId) ?? 0) + 1);
+      }
+      users = userRows.map(rowToUser).map(user => ({ ...user, orderCount: paidByUser.get(user.id) ?? 0 }));
+      vipRequests = vipRows.map(rowToVipRequest);
       reservations = adminReservationRows.map(rowToReservation);
       vipPurchases = paymentRows.map(row => ({ id: row.id, userId: row.user_id, amount: Number(row.amount), status: row.status,
         createdAt: new Date(row.created_at).getTime(), updatedAt: new Date(row.updated_at ?? row.created_at).getTime() }));
@@ -424,10 +440,10 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
           sql.query(`SELECT id, created_at, last_seen_at, last_seen_site, visit_count, active_seconds FROM visitor_sessions
             WHERE (last_seen_site = $1 AND last_seen_at > now() - interval '24 hours')
               OR EXISTS (SELECT 1 FROM orders o WHERE o.user_id IS NULL AND o.paid IS TRUE
-                AND COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht' AND o.visitor_session_id = visitor_sessions.id)
+                AND ${amsterdamOrderSQL} AND o.visitor_session_id = visitor_sessions.id)
             ORDER BY last_seen_at DESC, id ASC`, [SITE_ID]),
           sql.query(`SELECT id, order_number, created_at, user_id, visitor_session_id, customer_name, customer_email, phone, address, postcode, fulfillment, paid FROM orders o WHERE o.user_id IS NULL AND o.paid IS TRUE
-            AND COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht'`),
+            AND ${amsterdamOrderSQL}`),
         ]);
         const guests = buildGuestVisitors(recentGuestRows as any[], guestIdentityOrders as any[], adminReservationRows as any[], nowMs);
         const guestHistory = buildGuestOrderHistory(guestIdentityOrders as any[], guests);
@@ -443,7 +459,8 @@ export async function bootstrap(adminView?: AdminDataView): Promise<Bootstrap> {
     reservations = ((await sql.query(`SELECT * FROM reservations WHERE ${PERSONAL_RESERVATION_SQL} ORDER BY date DESC, time DESC`, [currentUser.id, personalReservationEmail(currentUser)])) as any[]).map(rowToReservation);
   }
 
-  return { currentUser, products, brands, reviews, orders, users, vipRequests, vipPurchases, socialLinks, reservations, restaurantStatus, onlineVisitors, recentVisitors, ...(adminWorkspace ? { adminView, visitorTelemetryStatus } : {}) };
+  if (currentUser) currentUser.orderCount = orders.filter(order => order.userId === currentUser.id && order.paid).length;
+  return { currentUser, products, brands, reviews, orders, paymentReview, users, vipRequests, vipPurchases, socialLinks, reservations, restaurantStatus, onlineVisitors, recentVisitors, ...(adminWorkspace ? { adminView, visitorTelemetryStatus } : {}) };
 }
 
 /** Account receipts are paid only. Staff reporting includes invoice commitments; only operations includes pickup awaiting payment. */
@@ -459,7 +476,7 @@ async function loadOrders(userId?: string, includePickup = false): Promise<Order
            ORDER BY created_at DESC
            LIMIT 1
          ) p ON true
-         WHERE o.user_id = $1 AND o.paid IS TRUE
+         WHERE o.user_id = $1 AND o.paid IS TRUE AND ${amsterdamOrderSQL}
          ORDER BY o.created_at DESC`,
         [userId]
       )) as any[])
@@ -473,10 +490,11 @@ async function loadOrders(userId?: string, includePickup = false): Promise<Order
            ORDER BY created_at DESC
            LIMIT 1
          ) p ON true
-         WHERE COALESCE(to_jsonb(o)->>'shop_location', '') <> 'utrecht'
+         WHERE ${amsterdamOrderSQL}
            AND (o.paid IS TRUE OR o.account_type = 'company'
              OR ($1::boolean AND to_jsonb(o)->>'payment_method' = 'pay_on_pickup'
-               AND COALESCE(p.status, '') NOT IN ('failed', 'expired', 'canceled')))
+               AND COALESCE(p.status, '') NOT IN ('failed', 'canceled', 'expired'))
+             OR ($1::boolean AND p.status = 'paid'))
          ORDER BY o.created_at DESC`,
         [includePickup]
       )) as any[]);
@@ -520,7 +538,7 @@ export async function placeOrder(details: {
   const { lang: orderLang, ...fingerprintDetails } = details;
   const identity = checkoutIdentity(currentUser?.id ?? visitorSessionId!, fingerprintDetails);
   if (identity.requestKey) {
-    const previous = (await sql.query(`SELECT * FROM orders WHERE request_key=$1`, [identity.requestKey])) as any[];
+    const previous = (await sql.query(`SELECT o.* FROM orders o WHERE o.request_key=$1 AND ${restaurantPaymentSQL}`, [identity.requestKey])) as any[];
     if (previous[0]) {
       if (previous[0].request_fingerprint !== identity.requestFingerprint) return { ok: false, error: "checkoutChanged" };
       const items = (await sql.query(`SELECT * FROM order_items WHERE order_id=$1`, [previous[0].id])) as any[];
@@ -631,6 +649,8 @@ export async function placeOrder(details: {
     lang: orderLang,
   };
 
+  if (!restaurantReceipt(computed)) return { ok: false, error: "invalidInput" };
+
   // Company accounts pay by invoice; personal customers pay online via Mollie.
   // When Mollie isn't configured, fall back to the previous "instant paid" behaviour.
   if (isCompany || !mollieEnabled() || total <= 0) {
@@ -729,7 +749,7 @@ async function runPaymentAttemptOrderBackfill(): Promise<void> {
 
   for (const row of rows) {
     const computed = row.payload;
-    if (!computed?.items?.length) continue;
+    if (!computed || !restaurantReceipt(computed)) continue;
     const order = await insertOrder(computed, false, { applyCustomerEffects: false });
     await sql.query(`UPDATE payments SET order_id = $1, updated_at = now() WHERE id = $2 AND order_id IS NULL`, [order.id, row.id]);
   }
@@ -774,7 +794,7 @@ async function sendCompanyInvoice(order: Order, user: User, origin?: string): Pr
 async function sendPaidOrderConfirmation(orderId: string): Promise<void> {
   const rows = (await sql.query(
     `UPDATE orders o SET confirmation_email_claimed_at = now()
-     WHERE o.id = $1 AND o.paid = true
+     WHERE o.id = $1 AND o.paid = true AND ${amsterdamOrderSQL}
        AND o.confirmation_email_sent_at IS NULL
        AND (o.confirmation_email_claimed_at IS NULL OR o.confirmation_email_claimed_at < now() - interval '2 minutes')
        AND COALESCE(NULLIF(o.customer_email, ''), (SELECT u.email FROM users u WHERE u.id = o.user_id)) IS NOT NULL
@@ -807,14 +827,19 @@ async function sendPaidOrderConfirmation(orderId: string): Promise<void> {
 
 export async function updateOrderStatus(orderId: string, status: string): Promise<void> {
   await requireAdmin();
-  await sql.query(`UPDATE orders SET status = $1 WHERE id = $2`, [status, orderId]);
+  const rows = await sql.query(`UPDATE orders o SET status = $1
+    WHERE o.id = $2 AND ${amsterdamOrderSQL}
+      AND ((o.status = 'new' AND $1 = 'preparing') OR (o.status = 'preparing' AND $1 = 'delivery')
+        OR (o.status = 'delivery' AND $1 = 'delivered'))
+      AND ${kitchenEligibleSQL("o")} RETURNING o.id`, [status, orderId]);
+  if (!rows.length) throw new OrderUnavailable();
 }
 
 export async function deleteExpiredOrder(orderId: string): Promise<boolean> {
   await requireAdmin();
   const rows = (await sql.query(
     `DELETE FROM orders o
-     WHERE o.id = $1
+     WHERE o.id = $1 AND ${amsterdamOrderSQL}
        AND o.paid = false
        AND EXISTS (
          SELECT 1
@@ -831,7 +856,9 @@ export async function deleteExpiredOrder(orderId: string): Promise<boolean> {
 
 export async function setOrderPaid(orderId: string, paid: boolean): Promise<void> {
   await requireAdmin();
-  await sql.query(`UPDATE orders SET paid = $1 WHERE id = $2`, [paid, orderId]);
+  const rows = await sql.query(`UPDATE orders o SET paid = $1
+    WHERE o.id = $2 AND ${amsterdamOrderSQL} RETURNING o.id`, [paid, orderId]);
+  if (!rows.length) throw new OrderUnavailable();
   if (paid) {
     await sql.query(`UPDATE payments SET status = 'paid', updated_at = now() WHERE order_id = $1 AND kind = 'order' AND status <> 'paid'`, [orderId]);
     const orderRows = (await sql.query(`SELECT * FROM orders WHERE id = $1`, [orderId])) as any[];
@@ -847,7 +874,9 @@ export async function setOrderPaid(orderId: string, paid: boolean): Promise<void
 
 export async function setInvoiceSent(orderId: string, sent: boolean): Promise<void> {
   await requireAdmin();
-  await sql.query(`UPDATE orders SET invoice_sent = $1 WHERE id = $2`, [sent, orderId]);
+  const rows = await sql.query(`UPDATE orders o SET invoice_sent = $1
+    WHERE o.id = $2 AND ${amsterdamOrderSQL} RETURNING o.id`, [sent, orderId]);
+  if (!rows.length) throw new OrderUnavailable();
 }
 
 /* ------------------------------------------------------------------ products (admin) */
@@ -1281,7 +1310,7 @@ export async function removeBrandSubcategory(brandId: string, categoryName: stri
 export async function addReview(data: { orderId: string; rating: number; text: string }): Promise<{ ok: boolean }> {
   const currentUser = await getCurrentUser();
   if (!currentUser) return { ok: false };
-  const orderRows = (await sql.query(`SELECT id FROM orders WHERE id = $1 AND user_id = $2`, [data.orderId, currentUser.id])) as any[];
+  const orderRows = (await sql.query(`SELECT o.id FROM orders o WHERE o.id = $1 AND o.user_id = $2 AND o.paid IS TRUE AND ${amsterdamOrderSQL}`, [data.orderId, currentUser.id])) as any[];
   if (!orderRows[0]) return { ok: false };
   const existing = (await sql.query(`SELECT 1 FROM reviews WHERE order_id = $1`, [data.orderId])) as any[];
   if (existing.length > 0) return { ok: false };
@@ -1530,6 +1559,14 @@ export async function fulfillPaymentByMollieId(mollieId: string): Promise<void> 
 }
 
 async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status: string; orderNumber?: number }> {
+  // Check ownership before calling a payment provider, updating a payment or issuing a receipt.
+  if (rec.kind === "order") {
+    if (rec.payload && !restaurantReceipt(rec.payload)) return { kind: "order", status: "not_found" };
+    if (rec.order_id) {
+      const [owned] = await sql.query(`SELECT o.id FROM orders o WHERE o.id = $1 AND ${restaurantPaymentSQL}`, [rec.order_id]);
+      if (!owned) return { kind: "order", status: "pending" };
+    } else if (!rec.payload) return { kind: "order", status: "not_found" };
+  }
   // Already fulfilled - return the linked order number if any.
   if (rec.status === "paid") {
     let orderNumber: number | undefined;
@@ -1553,7 +1590,7 @@ async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status
              FOR UPDATE
            )
            UPDATE orders o SET paid = true FROM linked
-           WHERE o.id = linked.order_id AND o.paid IS NOT TRUE
+           WHERE o.id = linked.order_id AND o.paid IS NOT TRUE AND ${restaurantPaymentSQL}
            RETURNING o.*`, ids,
         )) as any[];
         // If a concurrent callback won the update, only trust the order when
@@ -1561,7 +1598,7 @@ async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status
         orderRow = repaired[0] ?? ((await sql.query(
           `SELECT o.* FROM orders o JOIN payments p ON p.order_id = o.id
            WHERE p.id = $1 AND o.id = $2 AND p.mollie_payment_id = $3
-             AND p.kind = 'order' AND p.status = 'paid' AND o.paid IS TRUE`, ids,
+             AND p.kind = 'order' AND p.status = 'paid' AND o.paid IS TRUE AND ${restaurantPaymentSQL}`, ids,
         )) as any[])[0];
         if (orderRow?.paid !== true) return { kind: "order", status: "pending" };
       }
@@ -1597,7 +1634,7 @@ async function fulfillPayment(rec: any): Promise<{ kind: "order" | "vip"; status
   }
 
   if (rec.order_id) {
-    await sql.query(`UPDATE orders SET paid = true WHERE id = $1`, [rec.order_id]);
+    await sql.query(`UPDATE orders o SET paid = true WHERE o.id = $1 AND ${restaurantPaymentSQL}`, [rec.order_id]);
     const orderRows = (await sql.query(`SELECT * FROM orders WHERE id = $1`, [rec.order_id])) as any[];
     if (orderRows[0]?.paid !== true) return { kind: "order", status: "pending" };
     const itemRows = (await sql.query(`SELECT * FROM order_items WHERE order_id = $1`, [rec.order_id])) as any[];

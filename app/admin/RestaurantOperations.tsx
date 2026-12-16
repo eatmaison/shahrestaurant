@@ -1,38 +1,19 @@
 "use client";
 
+import { inAmsterdam } from "../lib/orderOrigin";
 import { useState } from "react";
 import { kitchens, kitchenReport, type Kitchen } from "./business";
-import { prepareStatistics } from "./statistics";
-import { useLang, useStore } from "../providers";
-import { amsterdamDateKey, makeRangeCheck } from "../lib/adminMetrics";
+import { useLang } from "../providers";
 import { formatEuro } from "../lib/money";
 import type { Order } from "../lib/types";
 import styles from "./restaurantOperations.module.css";
-
-export function OperationsSummary() {
-  const { lang } = useLang(), nl = lang === "nl";
-  const { orders, dataUpdatedAt } = useStore();
-  const today = makeRangeCheck({preset:"today"}, dataUpdatedAt);
-  const {clean:unique} = prepareStatistics(orders.filter(order => order.shopLocation !== "utrecht"), dataUpdatedAt);
-  const paid = unique.filter(o => today(o.createdAt) && o.paid);
-  const pending = unique.filter(o => o.status !== "delivered" && (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup"));
-  const oldest = pending.reduce((first,o) => Number.isFinite(o.createdAt) ? Math.min(first,o.createdAt) : first,dataUpdatedAt);
-  return <section className={styles.metrics} data-shift-totals>
-    {[
-      [nl ? "Nieuw" : "New",pending.filter(o=>o.status==="new").length,nl ? "Wacht op de keuken" : "Awaiting kitchen"],
-      [nl ? "Lopend" : "Active",pending.length,pending.length ? (nl ? "Oudste " : "Oldest ") + Math.max(0, Math.floor((dataUpdatedAt-oldest)/60000)) + " min" : "—"],
-      [nl ? "Betaalde orders" : "Paid orders",paid.length,amsterdamDateKey(dataUpdatedAt)],
-      [nl ? "Weborders betaald" : "Paid web value",formatEuro(paid.reduce((sum,o)=>sum+Math.round(o.total*100),0)/100,lang),nl ? "Vandaag geplaatst" : "Placed today"],
-    ].map(([label,value,note]) => <div key={label}><p>{label}</p><strong>{value}</strong><small>{note}</small></div>)}
-  </section>;
-}
 
 const hour = new Intl.DateTimeFormat("en-GB", { hour:"2-digit", hourCycle:"h23", timeZone:"Europe/Amsterdam" });
 
 export function PaidOrders({orders,matches}: {orders:readonly Order[]; matches:(time:number)=>boolean}) {
   const { lang } = useLang(), nl = lang === "nl";
   const [kitchen,setKitchen] = useState<Kitchen>("tandoor");
-  const paid = orders.filter(order => order.shopLocation !== "utrecht" && order.paid && matches(order.createdAt));
+  const paid = orders.filter(order => inAmsterdam(order) && order.paid && matches(order.createdAt));
   const hours = Array<number>(24).fill(0);
   const report = kitchenReport(paid);
   const group = report.sources[kitchen];

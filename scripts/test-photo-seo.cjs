@@ -118,6 +118,14 @@ test("restaurant schema connects the website, photos, map, menu and booking targ
     const venue = restaurant(lang);
     const site = graph(lang).find(node => node["@type"] === "WebSite");
     assert.equal(site.about["@id"], venue["@id"]);
+    const brand = graph(lang).find(node => node["@type"] === "Brand");
+    assert.equal(brand["@id"], "https://shahrestaurant.nl/#brand");
+    assert.equal(venue.brand["@id"], brand["@id"]);
+    const home = seo.siteSchema(lang, "home")["@graph"].find(node => node["@type"] === "WebPage");
+    assert.equal(home.mainEntity["@id"], venue["@id"]);
+    assert.equal(home.mentions["@id"], "https://shahtogo.nl/#organization");
+    assert.deepEqual(home.relatedLink, ["amsterdam", "utrecht"].map(id =>
+      "https://shahtogo.nl" + PUBLIC_PATHS.home[lang] + "?location=" + id));
     assert.equal(venue.acceptsReservations, base + PUBLIC_PATHS.reservations[lang]);
     assert.equal(venue.potentialAction.target, venue.acceptsReservations);
     assert.equal(venue.hasMenu.url, base + PUBLIC_PATHS.menu[lang]);

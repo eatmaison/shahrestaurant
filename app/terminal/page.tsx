@@ -1,5 +1,7 @@
 "use client";
 
+import { kitchenOrders } from "../admin/shift";
+import { PaymentReview } from "../admin/PaymentReview";
 import Link from "next/link";
 import { amsterdamDateKey } from "../lib/adminMetrics";
 import ui from "../admin/restaurantOperations.module.css";
@@ -48,6 +50,7 @@ function line(left: string, right: string, width = 32): string {
 function buildReceipt(order: Order, lang: string): string {
   const d = new Date(order.createdAt);
   const when = d.toLocaleString(lang === "nl" ? "nl-NL" : "en-GB", {
+    timeZone: "Europe/Amsterdam",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -57,7 +60,7 @@ function buildReceipt(order: Order, lang: string): string {
   r += ESC + "@"; // init
   r += ESC + "a" + "\x01"; // center
   r += ESC + "!" + "\x38"; // double width+height, bold
-  r += "SHAH RESTAURANT\n";
+  r += receiptBrand(order).name + "\n";
   r += ESC + "!" + "\x00"; // normal
   r += "Klaprozenweg 36a, Amsterdam\n";
   r += "--------------------------------\n";
@@ -84,6 +87,7 @@ function buildReceipt(order: Order, lang: string): string {
   for (const it of order.items) {
     const side = it.sideLabel ? ` (Side: ${it.sideLabel})` : "";
     r += ESC + "!" + "\x08";
+    r += ascii(kitchenName(it.brand)) + "\n";
     r += line(`${it.qty}x ${it.name}${side}`, (it.price * it.qty).toFixed(2));
     r += ESC + "!" + "\x00";
   }
@@ -103,7 +107,7 @@ function buildReceipt(order: Order, lang: string): string {
   }
   r += "--------------------------------\n";
   r += ESC + "a" + "\x01";
-  r += "shahrestaurant.nl\n\n\n";
+  r += receiptBrand(order).site + "\n\n\n";
   r += GS + "V" + "\x42" + "\x00"; // partial cut
   return r;
 }
@@ -128,9 +132,13 @@ function printViaRawBT(payload: string): void {
 /* the print dialog and print silently.                                */
 /* ------------------------------------------------------------------ */
 
-const SHOP_NAME = "SHAH RESTAURANT";
+function receiptBrand(order: Order) {
+  return order.shopLocation === "amsterdam"
+    ? { name:"SHAH TO GO", site:"shahtogo.nl" }
+    : { name:"SHAH RESTAURANT", site:"shahrestaurant.nl" };
+}
+const kitchenName = (brand: string) => brand === "eattogo" ? "Shah To Go" : "Shah Restaurant";
 const SHOP_ADDRESS = "Klaprozenweg 36a, Amsterdam";
-const SHOP_SITE = "shahrestaurant.nl";
 
 /** Escape text for safe HTML interpolation. */
 function esc(s: string): string {
@@ -145,6 +153,7 @@ function esc(s: string): string {
 function buildReceiptHTML(order: Order, lang: string): string {
   const d = new Date(order.createdAt);
   const when = d.toLocaleString(lang === "nl" ? "nl-NL" : "en-GB", {
+    timeZone: "Europe/Amsterdam",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -153,7 +162,7 @@ function buildReceiptHTML(order: Order, lang: string): string {
   const items = order.items
     .map((it) => {
       const side = it.sideLabel ? `<div class="side">Side: ${esc(it.sideLabel)}</div>` : "";
-      return `<div class="row bold"><span>${it.qty}x ${esc(it.name)}${side}</span><span>${(it.price * it.qty).toFixed(2)}</span></div>`;
+      return `<div class="side">${esc(kitchenName(it.brand))}</div><div class="row bold"><span>${it.qty}x ${esc(it.name)}${side}</span><span>${(it.price * it.qty).toFixed(2)}</span></div>`;
     })
     .join("");
   const planned = order.schedule
@@ -182,7 +191,7 @@ body { padding: 3mm 4mm; font-family: 'Courier New', ui-monospace, monospace; fo
 .total { font-size: 16px; font-weight: 800; }
 .tag { font-weight: 700; }
 </style></head><body>
-<div class="center shop">${esc(SHOP_NAME)}</div>
+<div class="center shop">${esc(receiptBrand(order).name)}</div>
 <div class="center">${esc(SHOP_ADDRESS)}</div>
 <div class="hr"></div>
 <div class="center num">${esc(formatOrderNumber(order.orderNumber))}</div>
@@ -203,7 +212,7 @@ ${delivery}
 <div class="row"><span>Paid</span><span>${order.paid ? "YES" : order.paymentMethod === "pay_on_pickup" ? "NO (pay on pickup)" : "NO (invoice)"}</span></div>
 ${note}
 <div class="hr"></div>
-<div class="center">${esc(SHOP_SITE)}</div>
+<div class="center">${esc(receiptBrand(order).site)}</div>
 </body></html>`;
 }
 
@@ -255,8 +264,8 @@ function savedPrintPreference() {
 
 export default function TerminalPage() {
   const { t, lang } = useLang();
-  const { currentUser, orders: allOrders, updateOrderStatus, refresh, hydrated, catalogStatus, dataUpdatedAt } = useStore();
-  const orders = useMemo(() => allOrders.filter(order => order.shopLocation !== "utrecht"), [allOrders]);
+  const { currentUser, orders: allOrders, updateOrderStatus, refresh, hydrated, catalogStatus, dataUpdatedAt, staffWriteFailed } = useStore();
+  const { ready: orders, held } = useMemo(() => kitchenOrders(allOrders, "restaurant"), [allOrders]);
 
   const mounted = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   const initialPreference = useMemo(() => mounted && savedPrintPreference(), [mounted]);
@@ -357,7 +366,7 @@ export default function TerminalPage() {
   /* Detect newly arrived orders -> beep, flash, optionally print. */
   useEffect(() => {
     if (!isStaff) return;
-    const fresh = orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && !seenRef.current.has(o.id));
+    const fresh = orders.filter((o) => o.status !== "delivered" && !seenRef.current.has(o.id));
     if (fresh.length === 0) return;
     for (const o of fresh) seenRef.current.add(o.id);
     try {
@@ -385,12 +394,12 @@ export default function TerminalPage() {
   }, [autoPrint]);
 
   const active = useMemo(
-    () => orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && o.status !== "delivered").sort((a, b) => a.createdAt - b.createdAt),
+    () => orders.filter((o) => o.status !== "delivered").sort((a, b) => a.createdAt - b.createdAt),
     [orders]
   );
   const doneToday = useMemo(() => {
     const today = amsterdamDateKey(dataUpdatedAt);
-    return orders.filter((o) => (o.paid || o.accountType === "company" || o.paymentMethod === "pay_on_pickup") && o.status === "delivered" && Number.isFinite(o.createdAt) && o.createdAt <= dataUpdatedAt && amsterdamDateKey(o.createdAt) === today).length;
+    return orders.filter((o) => o.status === "delivered" && Number.isFinite(o.createdAt) && o.createdAt <= dataUpdatedAt && amsterdamDateKey(o.createdAt) === today).length;
   }, [orders, dataUpdatedAt]);
 
   const statusLabels: Record<OrderStatus, string> = {
@@ -431,6 +440,8 @@ export default function TerminalPage() {
         <div><p>Shah Restaurant · Amsterdam-Noord</p><h1>{t.terminal.title}</h1></div>
         <Link prefetch={false} href="/admin">← {t.nav.admin}</Link>
       </header>
+      {staffWriteFailed && <p role="alert">{lang === "nl" ? "Wijziging niet bevestigd. Controleer de huidige status." : "Change not confirmed. Check the current status."}</p>}
+      <PaymentReview orders={held} />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -458,6 +469,9 @@ export default function TerminalPage() {
           <FaPrint /> {t.terminal.autoPrint} {autoPrint ? "✓" : ""}
         </button>
       </div>
+      {autoPrint && <p className="mt-2 text-xs">
+        {lang === "nl" ? "Gebruik één automatische printer per vestiging. De Amsterdamse To Go-orders staan op beide schermen." : "Enable auto-print on one terminal per location. Amsterdam To Go orders appear on both screens."}
+      </p>}
 
       {/* Counters */}
           <div className="mt-5 grid grid-cols-2 gap-3">
@@ -500,7 +514,7 @@ export default function TerminalPage() {
                       </p>
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
                         <FaClock className="text-emerald-500" />
-                        {new Date(o.createdAt).toLocaleTimeString(lang === "nl" ? "nl-NL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(o.createdAt).toLocaleTimeString(lang === "nl" ? "nl-NL" : "en-GB", { timeZone:"Europe/Amsterdam", hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
 
@@ -515,13 +529,20 @@ export default function TerminalPage() {
                       <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5"><FaPhone className="text-emerald-500" /> {o.phone}</a>
                     </div>
 
-                    {o.paymentMethod === "pay_on_pickup" && <p className="mt-2 rounded-xl bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300">{lang === "nl" ? "Betalen bij afhalen" : "Pay on pickup"} · {o.schedule?.date} {o.schedule?.time}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                      <span>{o.shopLocation === "amsterdam" ? "Shah To Go" : "Shah Restaurant"} · {o.fulfillment === "pickup" ? t.order.methodPickup : t.order.methodDelivery}</span>
+                      {o.schedule && <strong className="rounded-lg bg-amber-400/15 px-3 py-2">
+                        {lang === "nl" ? "Gepland" : "Scheduled"} · {o.schedule.date ?? (lang === "nl" ? "Werkdagen" : "Weekdays")} · {o.schedule.time}
+                      </strong>}
+                    </div>
+                    {!o.paid && o.paymentMethod === "pay_on_pickup" && <p className="mt-2 rounded-xl bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300">{lang === "nl" ? "Betalen bij afhalen" : "Pay on pickup"} · {o.schedule?.date} {o.schedule?.time}</p>}
 
                     <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm dark:border-white/10">
                       <li className="font-black text-emerald-700 dark:text-emerald-300">Items: {o.items.reduce((sum, item) => sum + item.qty, 0)}</li>
                       {o.items.map((it, i) => (
                         <li key={i} className="flex justify-between gap-3">
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            <small className="block">{kitchenName(it.brand)}</small>
                             {it.qty}× {it.name}
                             {it.sideLabel && <span className="block text-xs text-emerald-700 dark:text-emerald-300">Side: {it.sideLabel}</span>}
                           </span>
@@ -558,12 +579,12 @@ export default function TerminalPage() {
                           onClick={() => updateOrderStatus(o.id, next)}
                           className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition active:bg-emerald-500"
                         >
-                          <FaCircleCheck /> {o.paymentMethod === "pay_on_pickup" && o.status === "preparing" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : o.paymentMethod === "pay_on_pickup" && o.status === "delivery" ? (lang === "nl" ? "Afgehaald" : "Collected") : nextAction[o.status]}
+                          <FaCircleCheck /> {o.fulfillment === "pickup" && o.status === "preparing" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : o.fulfillment === "pickup" && o.status === "delivery" ? (lang === "nl" ? "Afgehaald" : "Collected") : nextAction[o.status]}
                         </button>
                       )}
                     </div>
                     <p className="mt-2 text-center text-[0.65rem] font-semibold uppercase tracking-wider text-slate-400">
-                      {o.paymentMethod === "pay_on_pickup" && o.status === "delivery" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : statusLabels[o.status]}
+                      {o.fulfillment === "pickup" && o.status === "delivery" ? (lang === "nl" ? "Klaar voor afhalen" : "Ready for pickup") : statusLabels[o.status]}
                     </p>
                   </li>
                 );

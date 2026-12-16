@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { amsterdamOrderSQL } from "./amsterdamOrders.server";
 import { SITE_ID } from "./data";
 import { type CampaignSummary, type EmailContact, campaignAddContact, campaignDraft } from "./campaignContacts";
 import type { z } from "zod";
@@ -21,12 +22,11 @@ export function ensureExtraContacts() {
   return extraReady;
 }
 
-// This database contains sister-site data. Orders do not have an originating
-// site column: a Shah-owned item is the evidence we have for a Shah customer.
+// This shared address book never uses Utrecht or unconfirmed orders as contact sources.
 const contacts = `
 WITH shah_orders AS (
   SELECT o.id,o.user_id,o.customer_name,o.customer_email,o.phone,o.address,o.postcode,o.fulfillment,o.created_at
-  FROM orders o WHERE EXISTS (
+  FROM orders o WHERE o.paid IS TRUE AND ${amsterdamOrderSQL} AND EXISTS (
     SELECT 1 FROM order_items i WHERE i.order_id=o.id AND i.brand=$1
   )
 ), shah_reservations AS (

@@ -57,6 +57,7 @@ const guestNavigation = load('app/components/guestNavigation.ts', {
   react: hooks, '../lib/locale': locale, '../lib/christmas': christmas, '../lib/restaurantClock': clock,
 });
 const header = load('app/components/header.tsx', {
+  './SideDrawer': load('app/components/SideDrawer.tsx', { './SideDrawer.module.css': { default: styles } }),
   './guestNavigation': guestNavigation,
   react: hooks, './LocaleLink': { default: Link }, '../lib/locale': locale,
   './BrandLogo': { BrandLogo: () => null }, 'next/navigation': { usePathname: () => language === 'ru' ? '/ru' : locale.EVENT_PATHS.events[language], useRouter: () => ({ push: () => {} }) },

@@ -104,6 +104,7 @@ export function ordersOverview(orders: Order[], at: number) {
     const valid = validOrderAmount(row.total);
     if (!valid) badValue++;
     const rejected = ["cancelled", "canceled", "expired", "failed"].includes(row.paymentStatus ?? "");
+    if (!row.paid && row.paymentStatus === "paid") { conflicts++; continue; }
     if (rejected && row.paid) conflicts++;
     if (rejected) {
       if (!row.paid && row.accountType === "personal" && row.paymentMethod !== "pay_on_pickup" && row.createdAt >= start) failed++;

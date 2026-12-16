@@ -12,9 +12,9 @@ export const SOCIAL_IMAGE = "/brand/shah-social-v1.png";
 
 const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; description: string; label: string }>> = {
   home: {
-    nl: { title: "Indiaas restaurant in Amsterdam-Noord | Shah Restaurant", description: "Van een tafel voor twee tot een familiediner in onze ruime zaal met 100 zitplaatsen. Ontdek de Indiase keuken van Shah in Amsterdam-Noord en reserveer online.", label: "Home" },
-    en: { title: "Indian restaurant in Amsterdam-Noord | Shah Restaurant", description: "Dinner for two or a family gathering? Explore the menu at Shah, a spacious Indian restaurant with 100 seats in Amsterdam-Noord, and book a table online.", label: "Home" },
-    ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Ужин вдвоём или всей семьёй в просторном зале на 100 мест. Посмотрите меню индийского ресторана Shah в Амстердам-Норд и забронируйте столик онлайн.", label: "Главная" },
+    nl: { title: "Indiaas restaurant in Amsterdam-Noord | Shah Restaurant", description: "Ontdek curry’s, biryani en gerechten uit de tandoor bij Shah Restaurant aan de Klaprozenweg 36a in Amsterdam-Noord. Bekijk de menukaart of reserveer een tafel.", label: "Home" },
+    en: { title: "Indian restaurant in Amsterdam-Noord | Shah Restaurant", description: "Explore curries, biryani and tandoor dishes at Shah Restaurant on Klaprozenweg 36a in Amsterdam-Noord. View the Indian menu or reserve a table online.", label: "Home" },
+    ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Карри, бирьяни и блюда из тандура в индийском ресторане Shah в Амстердам-Норд, Klaprozenweg 36a. Посмотрите меню или забронируйте столик онлайн.", label: "Главная" },
   },
   christmas: {
     nl: { title: "Kerstdiner in Amsterdam-Noord | Shah Restaurant", description: "Bekijk de kerstfoto’s van onze ruime eetzaal in Amsterdam-Noord en neem contact op voor een Indiaas diner met familie of vrienden.", label: "Kerstdiner" },
@@ -108,13 +108,24 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
 
 export function pageLabel(key: PublicPageKey, locale: SiteLocale): string { return pages[key][locale].label; }
 
-export function siteSchema(locale: SiteLocale) {
+/** Use the same explicit URLs in the visible links and the page graph.
+ * A saved shop on shahtogo.nl must never override this choice. */
+export function toGoLocations(locale: SiteLocale) {
+  const base = "https://shahtogo.nl" + localizedPath(PUBLIC_PATHS.home, locale);
+  return [
+    { label: "Amsterdam-Noord", href: base + "?location=amsterdam" },
+    { label: "Utrecht · The Wall", href: base + "?location=utrecht" },
+  ];
+}
+
+export function siteSchema(locale: SiteLocale, page?: PublicPageKey) {
   const homePath = localizedPath(PUBLIC_PATHS.home, locale);
   const menuPath = localizedPath(PUBLIC_PATHS.menu, locale);
   const home = `${SITE_URL}${homePath}`;
   const menu = `${SITE_URL}${menuPath}`;
   const booking = `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`;
   const restaurant = { "@id": `${SITE_URL}/#restaurant` };
+  const brand = { "@id": SITE_URL + "/#brand" };
   const photos = (["home", "menu", "reservations"] as const).map(key => {
     const image = previewImage(key, locale);
     const url = `${SITE_URL}${image.url}`;
@@ -128,7 +139,7 @@ export function siteSchema(locale: SiteLocale) {
     "@graph": [
       {
         "@type": "Restaurant", ...restaurant, name: "Shah Restaurant", alternateName: "The Tandoor Company",
-        url: `${SITE_URL}/`, image: photos,
+        url: `${SITE_URL}/`, image: photos, brand,
         maximumAttendeeCapacity: 100,
         potentialAction: {
           "@type": "ReserveAction",
@@ -148,7 +159,15 @@ export function siteSchema(locale: SiteLocale) {
           "@type": "OpeningHoursSpecification", dayOfWeek: ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], opens: "15:00", closes: "22:00",
         },
       },
-      { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "Shah Restaurant", url: `${SITE_URL}/`, logo: `${SITE_URL}/brand/shah-landscape-teal-v1.svg` },
+      { "@type": "Brand", ...brand, name: "Shah", url: SITE_URL + "/" },
+      ...(page === "home" ? [{
+        "@type": "WebPage", "@id": home + "#page", url: home, inLanguage: HREFLANG[locale],
+        name: pages.home[locale].title, description: pages.home[locale].description,
+        isPartOf: { "@id": home + "#website" }, about: restaurant, mainEntity: restaurant,
+        relatedLink: toGoLocations(locale).map(link => link.href),
+        mentions: { "@id": "https://shahtogo.nl/#organization" },
+      }] : []),
+      { "@type": "Organization", "@id": `${SITE_URL}/#organization`, brand, name: "Shah Restaurant", url: `${SITE_URL}/`, logo: `${SITE_URL}/brand/shah-landscape-teal-v1.svg` },
       { "@type": "WebSite", "@id": `${home}#website`, name: "Shah Restaurant", url: home, inLanguage: HREFLANG[locale], about: restaurant, publisher: { "@id": `${SITE_URL}/#organization` },
         potentialAction: {
           "@type": "SearchAction",

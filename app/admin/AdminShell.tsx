@@ -8,8 +8,6 @@ import { AdminRefreshControls } from "./AdminRefreshControls";
 import { AdminDraftProvider } from "./AdminDrafts";
 import workspace from "../components/Workspace.module.css";
 import { FaArrowsRotate, FaChartColumn, FaCalendarDays, FaBoxOpen, FaUsers, FaUtensils, FaEnvelope, FaLayerGroup } from "react-icons/fa6";
-import { OperationsSummary } from "./RestaurantOperations";
-import { BusinessOverview } from "./BusinessOverview";
 import AdminLoading from "./loading";
 import styles from "./admin.module.css";
 
@@ -20,7 +18,7 @@ function TabIcon({ icon: Icon, loading }: { icon: typeof FaUtensils; loading: bo
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { lang } = useLang(), nl = lang === "nl";
-  const { currentUser, hydrated, refresh, catalogStatus, dataUpdatedAt, adminView } = useStore();
+  const { currentUser, hydrated, refresh, catalogStatus, dataUpdatedAt, adminView, staffWriteFailed } = useStore();
   const path = usePathname(), view = adminDataView(path);
   const [auto, setAuto] = useState(true), [online, setOnline] = useState(true), [now, setNow] = useState(0);
   const pending = useRef<string | null>(null), failures = useRef(0), retryAfter = useRef(0), previousPath = useRef(path), heading = useRef<HTMLHeadingElement>(null), nav = useRef<HTMLElement>(null);
@@ -35,7 +33,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   ];
   const icons = [FaUtensils, FaLayerGroup, FaBoxOpen, FaEnvelope, FaUsers, FaChartColumn, FaCalendarDays];
   const active = tabs.find(tab => tab.href === path) || tabs[0];
-  const isDashboard = active.href === "/admin";
   useEffect(() => { const update = () => { setOnline(navigator.onLine); setNow(Date.now()); }; queueMicrotask(update); const timer = setInterval(update, 15_000); window.addEventListener("online", update); window.addEventListener("offline", update); return () => { clearInterval(timer); window.removeEventListener("online", update); window.removeEventListener("offline", update); }; }, []);
   useEffect(() => {
     if (!hydrated || currentUser?.role !== "admin") return;
@@ -89,11 +86,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         : catalogStatus === "error" && switching ? <p>{nl ? "Deze pagina kon niet worden geladen. Kies Verversen om opnieuw te proberen." : "Could not load this page. Select Refresh to try again."}</p>
         : catalogStatus === "error" ? <p>{nl ? "Verversen mislukt. Laatst geladen gegevens blijven zichtbaar; automatische pogingen worden vertraagd." : "Refresh failed. Last loaded data remains visible; automatic retries are slowed down."}</p>
         : null}
+      {staffWriteFailed && <p className={styles.error}>{nl ? "De wijziging is niet bevestigd. Controleer de huidige status vóór je het opnieuw probeert." : "Change not confirmed. Check the current status before retrying."}</p>}
       {stale && <p className={styles.gold}>{nl ? "Momentopname ouder dan 90 seconden. Controleer nieuwe acties met actuele gegevens." : "Snapshot older than 90 seconds. Check fresh data before taking action."}</p>}
     </div>
     <span role="status" className="sr-only">{refreshing && (nl ? "Gegevens verversen…" : "Refreshing data…")}</span>
     <a className={styles.workspaceSkip} href="#admin-page-content" onClick={() => document.getElementById("admin-page-content")?.focus()}>{nl ? "Naar de werkruimte" : "Skip to workspace content"} ↓</a>
-    {isDashboard && adminView === view && <><OperationsSummary /><BusinessOverview /></>}
     <div id="admin-page-content" tabIndex={-1} aria-busy={refreshing}>
       {switching ? (online && catalogStatus !== "error" && <AdminLoading />) : children}
     </div>

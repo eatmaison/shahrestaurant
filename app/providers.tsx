@@ -1,5 +1,6 @@
 "use client";
 
+import { inAmsterdam } from "./lib/orderOrigin";
 import type { Bootstrap } from "./lib/serverStore";
 import type { CategoryOrderInput } from "./lib/brandCategoryOrder";
 import { adminBootstrapView, type AdminDataView } from "./lib/adminView";
@@ -139,6 +140,7 @@ interface StoreCtx {
   setUserAccountType: (userId: string, expectedAccountType: AccountType, accountType: AccountType) => Promise<{ ok: boolean; error?: string }>;
 
   orders: Order[];
+  paymentReview?: number[];
   placeOrder: (details: {
     customerName: string;
     email: string;
@@ -222,6 +224,7 @@ interface StoreCtx {
   hydrated: boolean;
   catalogStatus: "loading" | "ready" | "error";
   dataUpdatedAt: number;
+  staffWriteFailed: boolean;
   adminView?: AdminDataView;
   visitorTelemetryStatus: VisitorTelemetryStatus;
 }
@@ -334,12 +337,14 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
   const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [paymentReview, setPaymentReview] = useState<number[]>();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [vipRequests, setVipRequests] = useState<VipRequest[]>([]);
   const [vipPurchases, setVipPurchases] = useState<VipPurchase[]>([]);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [onlineVisitors, setOnlineVisitors] = useState(0);
   const [recentVisitors, setRecentVisitors] = useState<RecentVisitor[]>([]);
+  const [staffWriteFailed, setStaffWriteFailed] = useState(false);
   const [dataUpdatedAt, setDataUpdatedAt] = useState(0);
   const [adminView, setAdminView] = useState<AdminDataView>();
   const [visitorTelemetryStatus, setVisitorTelemetryStatus] = useState<VisitorTelemetryStatus>("not-configured");
@@ -349,7 +354,8 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
   const invalidateAdminSnapshot = useCallback(() => {
     window.dispatchEvent(new Event("shah:admin-session-reset"));
     adminIdentity.current = undefined;
-    setCurrentUser(null); setOrders([]); setUsers([]); setVipRequests([]); setVipPurchases([]);
+    setStaffWriteFailed(false);
+    setCurrentUser(null); setOrders([]); setPaymentReview(undefined); setUsers([]); setVipRequests([]); setVipPurchases([]);
     setReservations([]); setRecentVisitors([]); setOnlineVisitors(0); setAdminView(undefined);
   }, []);
 
@@ -373,7 +379,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       setProducts(data.products ?? []);
       setBrands(data.brands ?? []);
       setCurrentUser(data.currentUser ?? null);
-      setOrders(data.orders ?? []);
+      setOrders((data.orders ?? []).filter(inAmsterdam));
       setUsers(data.users ?? []);
       setReviews(data.reviews ?? []);
       setVipRequests(data.vipRequests ?? []);
@@ -381,6 +387,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       setSocialLinks(data.socialLinks ?? []);
       setOnlineVisitors(data.onlineVisitors ?? 0);
       setRecentVisitors(data.recentVisitors ?? []);
+      setPaymentReview(view === "operations" && nextAdmin ? data.paymentReview : undefined);
       setDataUpdatedAt(Date.now());
       setAdminView(data.currentUser?.role === "admin" ? data.adminView ?? view : undefined);
       setVisitorTelemetryStatus(data.visitorTelemetryStatus ?? "not-configured");
@@ -406,7 +413,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
     // Public navigation must drop the administrative snapshot, even if a refresh fails.
     bootstrapController.current?.abort();
     queueMicrotask(() => {
-      setUsers([]); setOrders([]); setVipRequests([]); setVipPurchases([]);
+      setUsers([]); setOrders([]); setPaymentReview(undefined); setVipRequests([]); setVipPurchases([]);
       setReservations([]); setRecentVisitors([]); setOnlineVisitors(0); setAdminView(undefined);
       void refresh();
     });
@@ -822,25 +829,23 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
     [cart, menuUpgrades, currentUser?.id, refresh, setCart, lang]
   );
 
-  const updateOrderStatus = useCallback<StoreCtx["updateOrderStatus"]>(async (orderId, status) => {
-    await fetch("/api/orders", { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ id: orderId, status }) });
+  const changeStaffOrder = useCallback(async (id: string, patch?: Record<string, boolean | string>) => {
+    if (!orders.some(order => order.id === id && inAmsterdam(order))) {
+      setStaffWriteFailed(true);
+      return;
+    }
+    try {
+      const result = await fetchJSON<{ok: boolean}>("/api/orders", {
+        method: patch ? "PATCH" : "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ id, ...patch }),
+      });
+      setStaffWriteFailed(!result.response.ok || !result.data?.ok);
+    } catch { setStaffWriteFailed(true); }
     await refresh();
-  }, [refresh]);
-
-  const setOrderPaid = useCallback<StoreCtx["setOrderPaid"]>(async (orderId, paid) => {
-    await fetch("/api/orders", { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ id: orderId, paid }) });
-    await refresh();
-  }, [refresh]);
-
-  const setInvoiceSent = useCallback<StoreCtx["setInvoiceSent"]>(async (orderId, sent) => {
-    await fetch("/api/orders", { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ id: orderId, invoiceSent: sent }) });
-    await refresh();
-  }, [refresh]);
-
-  const deleteOrder = useCallback<StoreCtx["deleteOrder"]>(async (orderId) => {
-    await fetch("/api/orders", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ id: orderId }) });
-    await refresh();
-  }, [refresh]);
+  }, [orders, refresh]);
+  const updateOrderStatus = useCallback<StoreCtx["updateOrderStatus"]>((id, status) => changeStaffOrder(id, { status }), [changeStaffOrder]);
+  const setOrderPaid = useCallback<StoreCtx["setOrderPaid"]>((id, paid) => changeStaffOrder(id, { paid }), [changeStaffOrder]);
+  const setInvoiceSent = useCallback<StoreCtx["setInvoiceSent"]>((id, invoiceSent) => changeStaffOrder(id, { invoiceSent }), [changeStaffOrder]);
+  const deleteOrder = useCallback<StoreCtx["deleteOrder"]>(id => changeStaffOrder(id), [changeStaffOrder]);
 
   const updateSocialLink = useCallback<StoreCtx["updateSocialLink"]>(async (platform, url, enabled) => {
     const res = await fetch("/api/social", {
@@ -889,6 +894,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       setUserEmailVerified,
       setUserAccountType,
       orders,
+      paymentReview,
       placeOrder,
       updateOrderStatus,
       setOrderPaid,
@@ -918,6 +924,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       hydrated,
       catalogStatus,
       dataUpdatedAt,
+      staffWriteFailed,
       adminView,
       visitorTelemetryStatus,
     }),
@@ -945,6 +952,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       setUserEmailVerified,
       setUserAccountType,
       orders,
+      paymentReview,
       placeOrder,
       updateOrderStatus,
       setOrderPaid,
@@ -974,6 +982,7 @@ export function Providers({ children, initialLang = "nl", initialDictionaries }:
       hydrated,
       catalogStatus,
       dataUpdatedAt,
+      staffWriteFailed,
       adminView,
       visitorTelemetryStatus,
     ]

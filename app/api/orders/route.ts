@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteExpiredOrder, placeOrder, publicOrigin, setInvoiceSent, setOrderPaid, updateOrderStatus } from "../../lib/serverStore";
 import { deleteOrderSchema, placeOrderSchema, updateOrderSchema } from "../../lib/validation";
+import { OrderUnavailable } from "../../lib/amsterdamOrders.server";
 import { enforceRateLimit } from "../../lib/rateLimit";
 
 export async function POST(req: NextRequest) {
@@ -38,11 +39,15 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = parsed.data;
+    if ([body.status, body.paid, body.invoiceSent].filter(value => value !== undefined).length !== 1) {
+      return NextResponse.json({ ok: false, error: "invalidInput" }, { status: 400 });
+    }
     if (typeof body.status === "string") await updateOrderStatus(body.id, body.status);
     if (typeof body.paid === "boolean") await setOrderPaid(body.id, body.paid);
     if (typeof body.invoiceSent === "boolean") await setInvoiceSent(body.id, body.invoiceSent);
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof OrderUnavailable) return NextResponse.json({ ok: false, error: "notFound" }, { status: 404 });
     return NextResponse.json(
       { ok: false, error: "temporarilyUnavailable" },
       { status: 500 }

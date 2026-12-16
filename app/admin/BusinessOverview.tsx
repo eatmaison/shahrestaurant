@@ -96,7 +96,7 @@ export function BusinessOverview() {
       <a href="#web-sales">{nl?"Keukens":"Kitchens"}</a>
       <a href="#till-status">{nl?"Kassa":"Till"}</a>
       <a href="#stock-status">{nl?"Voorraad":"Stock"}</a>
-      <a href="#admin-page-content">{nl?"Bestellingen":"Orders"} ↓</a>
+      <a href="#workspace-orders">{nl?"Bestellingen":"Orders"} ↑</a>
     </div>
     <div className={css.grid}>
       <article className={css.web} id="web-sales">

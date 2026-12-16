@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "./db";
+import { restaurantReceipt } from "./orderOrigin";
 import { rowToOrder, rowToOrderItem } from "./mappers";
 import type { AccountType, Order, OrderFulfillment, OrderItem, OrderSchedule } from "./types";
 
@@ -33,6 +34,7 @@ export async function persistOrder(
   paid: boolean,
   options: { applyCustomerEffects?: boolean } = {},
 ): Promise<Order & { newlyCreated: boolean }> {
+  if (!restaurantReceipt(c)) throw new Error("checkoutChanged");
   const id = randomUUID();
   const applyEffects = options.applyCustomerEffects ?? true;
   // Shared by all sites. Serializing per customer also covers competing tabs
@@ -82,7 +84,8 @@ export async function persistOrder(
   const results = await sql.transaction(queries);
   const row = results[4][0];
   if (!row) throw new Error("Order could not be saved");
-  if (c.requestFingerprint && row.request_fingerprint !== c.requestFingerprint) throw new Error("checkoutChanged");
+  if (row.shop_location != null || (c.requestFingerprint && row.request_fingerprint !== c.requestFingerprint)) throw new Error("checkoutChanged");
   const items = row.id === id ? c.items : (await sql.query(`SELECT * FROM order_items WHERE order_id=$1`, [row.id])).map(rowToOrderItem);
+  if (row.id !== id && !restaurantReceipt({ items })) throw new Error("checkoutChanged");
   return { ...rowToOrder(row, items), newlyCreated: row.id === id };
 }

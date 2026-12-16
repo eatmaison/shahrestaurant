@@ -93,7 +93,7 @@ export function rowToOrder(r: any, items: OrderItem[]): Order {
   return {
     id: r.id,
     orderNumber: r.order_number,
-    shopLocation: r.shop_location === "utrecht" ? "utrecht" : undefined,
+    shopLocation: r.shop_location == null ? undefined : r.shop_location === "amsterdam" || r.shop_location === "utrecht" ? r.shop_location : "unknown",
     userId: r.user_id ?? undefined,
     visitorSessionId: r.visitor_session_id ?? undefined,
     customerName: r.customer_name,

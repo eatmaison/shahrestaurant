@@ -85,7 +85,7 @@ export default async function RootLayout({
           <link rel="preload" as="image" type="image/avif" href={heroPosters.mobile.avifSrc} imageSrcSet={heroPosters.mobile.avifSrcSet} imageSizes="100vw" media="(max-width: 767px)" fetchPriority="high" />
           <link rel="preload" as="image" type="image/avif" href={heroPosters.desktop.avifSrc} imageSrcSet={heroPosters.desktop.avifSrcSet} imageSizes="100vw" media="(min-width: 768px)" fetchPriority="high" />
         </>}
-        {route && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteSchema(initialLang)).replace(/</g, "\\u003c") }} />}
+        {route && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteSchema(initialLang, route.key)).replace(/</g, "\\u003c") }} />}
       </head>
       <body data-cinematic-page={route && route.key !== "home" ? route.key : undefined} data-festive={snow ? "christmas" : undefined} className="flex min-h-full flex-col">
         <Providers initialLang={initialLang} initialDictionaries={initialDictionaries}>

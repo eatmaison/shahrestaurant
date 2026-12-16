@@ -75,7 +75,7 @@ function DishPhoto({ product, large = false }: { product: Product; large?: boole
     : <FaUtensils aria-hidden="true" />}</span>;
 }
 
-export default function HomeExperience({ copy, festive, initialTime }: { copy: HomeCopy; festive: boolean; initialTime: string }) {
+export default function HomeExperience({ copy, festive, initialTime, takeawayFeature }: { copy: HomeCopy; festive: boolean; initialTime: string; takeawayFeature: React.ReactNode }) {
   const { t, lang } = useLang();
   const { products, reviews, hydrated } = useStore();
   const nowLocal = useRestaurantClock();
@@ -300,6 +300,8 @@ export default function HomeExperience({ copy, festive, initialTime }: { copy: H
           ))}
         </div>
       </section>
+
+      {takeawayFeature}
 
       <DrinkPartners site="shah" />
 

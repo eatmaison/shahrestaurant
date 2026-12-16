@@ -46,12 +46,14 @@ const filters = extra => ({ kind:"all", search:"", onlineOnly:false, sort:"recen
 test("real customer bootstrap SQL retains old order-linked sessions without adding old unrelated browsers", async () => {
   const { PGlite } = require("@electric-sql/pglite"), db = new PGlite();
   try {
-    await db.exec(`CREATE TABLE visitor_sessions(id text,created_at timestamptz,last_seen_at timestamptz,last_seen_site text,visit_count int,active_seconds int); CREATE TABLE orders(id text,user_id text,visitor_session_id text);
+    await db.exec(`CREATE TABLE visitor_sessions(id text,created_at timestamptz,last_seen_at timestamptz,last_seen_site text,visit_count int,active_seconds int); CREATE TABLE orders(id text,user_id text,visitor_session_id text,paid boolean DEFAULT true);
+      CREATE TABLE order_items(order_id text,brand text,product_id text);
+      INSERT INTO order_items VALUES ('a','tandoor','naan'),('b','tandoor','curry'),('c','tandoor','curry');
       INSERT INTO visitor_sessions VALUES ('recent',now(),now(),'tandoor',1,0),('old-customer',now()-interval '3 days',now()-interval '3 days','tandoor',1,0),('old-anonymous',now()-interval '3 days',now()-interval '3 days','tandoor',1,0),('other-site-customer',now()-interval '4 days',now()-interval '4 days','themaison',1,0),('registered-only',now()-interval '5 days',now()-interval '5 days','tandoor',1,0);
       INSERT INTO orders VALUES ('a',NULL,'old-customer'),('b',NULL,'other-site-customer'),('c','account','registered-only');`);
     const text=fs.readFileSync(path.join(root,"app/lib/serverStore.ts"),"utf8");
     const match=text.match(/sql\.query\(`(SELECT id, created_at, last_seen_at, last_seen_site, visit_count, active_seconds FROM visitor_sessions[\s\S]+?)`, \[SITE_ID\]\)/);
-    assert(match); const rows=(await db.query(match[1],["tandoor"])).rows;
+    assert(match); const rows=(await db.query(match[1].replace("${amsterdamOrderSQL}",load("app/lib/amsterdamOrders.server.ts").amsterdamOrderSQL),["tandoor"])).rows;
     assert.deepEqual(rows.map(row=>row.id).sort(),["old-customer","other-site-customer","recent"]);
   } finally { await db.close(); }
 });
@@ -188,7 +190,7 @@ function server(role) {
     if(text.includes("FROM restaurant_open_overrides"))return [{mode:"auto",local_date:"2026-11-11"}];
     if(text.includes("FROM visitor_sessions")&&text.includes("count(*)"))return [{n:206}];
     if(text.includes("FROM visitor_sessions")&&text.trim().startsWith("SELECT"))return Array.from({length:206},(_,i)=>session(`g-${i}`));
-    if(text.includes("FROM orders WHERE user_id IS NULL"))return [order("identity",{visitor_session_id:"g-0"})];
+    if(text.includes("FROM orders o WHERE o.user_id IS NULL"))return [order("identity",{visitor_session_id:"g-0"})];
     return [];
   };
   return {calls,api:modules({"./db":{ensureReady:async()=>{},sql:{query}},"./session":{getSessionUserId:async()=>current?.id??null,getOrCreateVisitorId:async()=>"server-session"}})("app/lib/serverStore.ts")};
@@ -204,7 +206,7 @@ test("anonymous and non-admin bootstrap never fetch or return guest identities o
   for(const role of [null,"user"]){
     const {calls,api}=server(role),result=await api.bootstrap();
     assert.deepEqual(plain(result.recentVisitors),[]); assert.deepEqual(plain(result.users),[]);
-    assert(!calls.some(call=>call.text.includes("FROM orders WHERE user_id IS NULL")));
+    assert(!calls.some(call=>call.text.includes("FROM orders o WHERE o.user_id IS NULL")));
     assert(!JSON.stringify(result).includes("anna@example.invalid"));
   }
 });
@@ -278,4 +280,4 @@ test("multiple delivery addresses in one session never union separate households
   assert.equal(result.matchingOrderCount,undefined);assert.equal(result.matchingPaidOrderCount,undefined);
 });
 
-test("scoped bootstrap only loads required private collections; requested scope never grants authorization",async()=>{for(const view of ["operations","stats","customers","events"]){const {calls,api}=server("admin"),result=await api.bootstrap(view);assert.equal(result.adminView,view);if(view==="events"){assert.deepEqual(plain(result.orders),[]);assert.deepEqual(plain(result.users),[]);assert.deepEqual(plain(result.reservations),[]);assert(!calls.some(c=>c.text.includes("SELECT * FROM users ORDER BY")));}if(view!=="customers")assert(!calls.some(c=>c.text.includes("FROM orders WHERE user_id IS NULL")));for(const role of [null,"user"]){const privateResult=await server(role).api.bootstrap(view);assert.deepEqual(plain(privateResult.users),[]);assert.deepEqual(plain(privateResult.recentVisitors),[]);assert.equal(privateResult.adminView,undefined);}}});
+test("scoped bootstrap only loads required private collections; requested scope never grants authorization",async()=>{for(const view of ["operations","stats","customers","events"]){const {calls,api}=server("admin"),result=await api.bootstrap(view);assert.equal(result.adminView,view);if(view==="events"){assert.deepEqual(plain(result.orders),[]);assert.deepEqual(plain(result.users),[]);assert.deepEqual(plain(result.reservations),[]);assert(!calls.some(c=>c.text.includes("SELECT * FROM users ORDER BY")));}if(view!=="customers")assert(!calls.some(c=>c.text.includes("FROM orders o WHERE o.user_id IS NULL")));for(const role of [null,"user"]){const privateResult=await server(role).api.bootstrap(view);assert.deepEqual(plain(privateResult.users),[]);assert.deepEqual(plain(privateResult.recentVisitors),[]);assert.equal(privateResult.adminView,undefined);}}});

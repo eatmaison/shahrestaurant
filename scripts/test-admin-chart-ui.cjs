@@ -13,9 +13,7 @@ function compile(source, bindings = {}, filename = 'fixture.tsx') {
   vm.runInThisContext(`(function(require,module,exports,${Object.keys(bindings).join(',')}){${code}\n})`, { filename })(require, mod, mod.exports, ...Object.values(bindings));
   return mod.exports;
 }
-const text = fs.readFileSync(path.join(root, 'app/admin/page.tsx'), 'utf8');
-const ast = ts.createSourceFile('admin.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const functions = ast.statements.filter(ts.isFunctionDeclaration);
+const { modules, plain } = require('./shah-test-runtime.cjs');
 const chartText=fs.readFileSync(path.join(root,'app/admin/DailySalesChart.tsx'),'utf8');
 const chartAst=ts.createSourceFile('chart.tsx',chartText,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const chartFunctions=chartAst.statements.filter(ts.isFunctionDeclaration);
@@ -29,12 +27,13 @@ assert.equal((html.match(/<circle/g) || []).length, 632);
 assert.match(html, /2025/); assert.match(html, /2026/); assert.match(html, /overflow-x-auto/);
 assert.match(renderToStaticMarkup(React.createElement(chart, {...props, data: []})), /No data/);
 assert.equal((renderToStaticMarkup(React.createElement(chart, {...props, data: [data[0]]})).match(/<circle/g) || []).length, 2);
-const page = functions.find(node => node.name?.text === 'AdminPage');
-const declaration = page.body.statements.filter(ts.isVariableStatement).flatMap(node => [...node.declarationList.declarations]).find(node => node.name.getText(ast) === 'renderRangeFilter');
-const translations = compile(fs.readFileSync(path.join(root, 'app/lib/translations.ts'), 'utf8')).translations;
+const { AdminDateRange } = modules({
+  react: { ...React, useId: () => 'range' },
+  './admin.module.css': { default: {} },
+})('app/admin/AdminDateRange.tsx');
 const now = Date.parse('2026-11-11T12:00:00Z');
 for (const lang of ['en','nl']) {
-  const render = compile('exports.render = ' + declaration.initializer.getText(ast), {t: translations[lang], now, amsterdamDateKey: () => '2026-11-11', rangeFilterError: filter => filter.preset !== 'date' ? null : !filter.startDate || !filter.endDate ? 'incomplete' : filter.startDate > filter.endDate ? 'invalid' : null}).render;
+  const render = (value, change) => AdminDateRange({value, now, lang, onChange: result => change(plain(result))});
   let updated;
   const tree = render({preset: 'date', startDate: '2026-01-01', endDate: '2026-09-01'}, value => {updated=value;});
   const elements = [];

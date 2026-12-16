@@ -10,7 +10,8 @@ type Common = { report: Statistics; lang: Language };
 const percent = (n: number, lang: Language) =>
   new Intl.NumberFormat(lang === "nl" ? "nl-NL" : "en-GB", { maximumFractionDigits: 1 }).format(n) + "%";
 
-export function StatisticsSummary({ report, lang, compare, onCompare }: Common & {
+export function StatisticsSummary({ report, lang, source, compare, onCompare }: Common & {
+  source: string;
   compare: Comparison; onCompare: (mode: Comparison) => void;
 }) {
   const nl = lang === "nl";
@@ -28,7 +29,7 @@ export function StatisticsSummary({ report, lang, compare, onCompare }: Common &
   return <section className={ui.panel} aria-labelledby="comparison-title">
     <div className={ui.top}>
       <div>
-        <p className={ui.eyebrow}>{nl ? "Alle merken" : "All brands"}</p>
+        <p className={ui.eyebrow}>Amsterdam-Noord · {source}</p>
         <h2 id="comparison-title">{nl ? "Besteloverzicht" : "Order overview"}</h2>
       </div>
       {previous && <div className={ui.controls}><label>{nl ? "Vergelijken met" : "Compare with"}
