@@ -100,3 +100,9 @@ main :is(button, a)[class*="px-"] { overflow-wrap: anywhere; }
   main *, main *::before, main *::after, [data-site-footer] *, [data-site-footer] *::after { animation: none !important; transition: none !important; }
   main .reveal, main .reveal-stagger > * { opacity: 1; transform: none; }
 }
+
+/* Teal theme: one deep ground for every chapter, the header and the footer,
+   matching the Shah To Go passage. Cards keep their slightly lighter surface. */
+:root.dark:not([data-shah-theme="gold"]) [data-cinematic-home],
+:root.dark:not([data-shah-theme="gold"]) [data-cinematic-home] :is([data-scene]:not([data-scene="opening"]), [data-chapters]),
+:root.dark:not([data-shah-theme="gold"]) :is([data-site-header], [data-site-footer], .events-pages #event-contact) { background-color: var(--shah-page); }
