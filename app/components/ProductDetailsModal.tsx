@@ -10,6 +10,7 @@ import design from "../order/menuDiscovery.module.css";
 import { useLang } from "../providers";
 import type { Product } from "../lib/types";
 import { FaX } from "./icons/fa6";
+import { russianRestaurantCopy } from "../lib/restaurantRussian";
 import { formatEuro } from "../lib/money";
 
 interface ProductDetailsModalProps {
@@ -29,9 +30,15 @@ export default function ProductDetailsModal({
   if (!product) return null;
 
   // Prefer the visitor's language, fall back to English, then to the card description.
+  const localized = lang === "ru" ? russianRestaurantCopy(product) : undefined;
+  const displayName = localized?.name ?? product.name;
   const cardDesc = (lang === "nl" && product.descriptionNl) || product.description || "";
   const detailedDesc =
-    product.detailedDescription?.[lang === "nl" ? "nl" : "en"] || product.detailedDescription?.en || cardDesc;
+    product.detailedDescription?.[lang === "nl" ? "nl" : "en"] || product.detailedDescription?.en ||
+    (lang === "ru" ? product.detailedDescription?.nl : undefined);
+  const detailLanguage = lang === "nl" && product.detailedDescription?.nl ? "nl" :
+    product.detailedDescription?.en ? "en" : product.detailedDescription?.nl === detailedDesc && detailedDesc ? "nl" :
+    lang === "nl" && product.descriptionNl ? "nl" : "en";
   const ingredients =
     (lang === "nl" && product.ingredientsNl?.length ? product.ingredientsNl : product.ingredients) || [];
   const allergens =
@@ -48,7 +55,7 @@ export default function ProductDetailsModal({
           <div>
             <p className="mb-1 text-sm">{brandName && <>{brandName} · </>}{categoryLabel(product.category, lang)}</p>
             <h2 id="product-details-title" className="text-3xl font-black text-slate-900 dark:text-white">
-              {product.name}
+              {displayName}
             </h2>
             <p className="mt-2 text-lg font-semibold text-emerald-600 dark:text-emerald-400">
               {copy.base} · {formatEuro(product.price, lang)}
@@ -65,18 +72,19 @@ export default function ProductDetailsModal({
 
         {product.image && (
           <div className={design.detailPhoto}>
-            <ProductImage src={product.image} alt={product.name} sizes="(max-width: 700px) 85vw, 610px" loading="eager" />
+            <ProductImage src={product.image} alt={displayName} sizes="(max-width: 700px) 85vw, 610px" loading="eager" />
           </div>
         )}
         {product.bogoEnabled && <p className="mb-4 font-semibold">{copy.promo}</p>}
 
         {/* Detailed Description */}
-        <div lang={lang === "nl" && (product.detailedDescription?.nl || (!product.detailedDescription?.en && product.descriptionNl)) ? "nl" : "en"} className="mb-6 prose prose-sm dark:prose-invert max-w-none">
+        {localized?.descriptionRu && <p lang="ru" data-ru-dish-description className="mb-4">{localized.descriptionRu}</p>}
+        {(detailedDesc || !localized?.descriptionRu) && <div lang={detailLanguage} className="mb-6 prose prose-sm dark:prose-invert max-w-none">
           <div
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(detailedDesc, { ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "blockquote", "h2", "h3", "a", "code", "pre"], ALLOWED_ATTR: ["href", "title"], ALLOW_DATA_ATTR: false }) }}
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(detailedDesc || cardDesc, { ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "blockquote", "h2", "h3", "a", "code", "pre"], ALLOWED_ATTR: ["href", "title"], ALLOW_DATA_ATTR: false }) }}
             className="text-base leading-relaxed text-slate-700 dark:text-slate-300 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_strong]:font-bold [&_em]:italic [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5 [&_li]:mb-1 [&_blockquote]:border-l-4 [&_blockquote]:border-emerald-500 [&_blockquote]:pl-4 [&_blockquote]:italic"
           />
-        </div>
+        </div>}
 
         {/* Ingredients */}
         {ingredients.length > 0 && (

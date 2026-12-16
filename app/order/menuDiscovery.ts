@@ -1,4 +1,5 @@
 import { categoryLabel } from "../lib/categoryLabels";
+import { russianRestaurantCopy } from "../lib/restaurantRussian";
 import { normalizeMenuSearch } from "../lib/menuSearch";
 import type { BrandConfig, Lang, Product } from "../lib/types";
 
@@ -36,17 +37,18 @@ export function dishCount(count: number, lang: Lang) {
   return count + " " + (lang === "nl" ? count === 1 ? "gerecht" : "gerechten" : count === 1 ? "dish" : "dishes");
 }
 
-// Menu descriptions are currently authored in Dutch and English. Include the
-// existing translated category labels so search works in all three languages.
-export function indexMenu(products: Product[], brands: BrandConfig[]) {
+// Keep the canonical product and source text; add RU aliases to the Russian menu index.
+export function indexMenu(products: Product[], brands: BrandConfig[], lang?: Lang) {
   const names = new Map(brands.map(brand => [brand.id, brand.name]));
   const labels = (key = "") => [key, categoryLabel(key, "nl"), categoryLabel(key, "ru")];
   return products.map(product => {
-    const name = normalizeMenuSearch(product.name);
+    const localized = lang === "ru" ? russianRestaurantCopy(product) : undefined;
+    const originalName = normalizeMenuSearch(product.name);
+    const name = normalizeMenuSearch(localized?.name ?? product.name);
     const section = normalizeMenuSearch([...labels(product.category), ...labels(product.subcategory), names.get(product.brand)].join(" "));
-    const details = normalizeMenuSearch([product.description, product.descriptionNl,
+    const details = normalizeMenuSearch([product.description, product.descriptionNl, localized?.descriptionRu,
       ...(product.ingredients ?? []), ...(product.ingredientsNl ?? []), ...(product.allergens ?? []), ...(product.allergensNl ?? [])].join(" "));
-    return { product, name, section, text: [name, section, details].join(" ") };
+    return { product, name, originalName, section, text: [name, originalName, section, details].join(" ") };
   });
 }
 
@@ -56,10 +58,10 @@ export function searchMenu(index: ReturnType<typeof indexMenu>, query: string) {
   if (!normalized) return index.map(item => item.product);
   const words = normalized.split(" ");
   const groups: Product[][] = [[], [], [], [], []];
-  for (const { product, name, section, text } of index) {
+  for (const { product, name, originalName, section, text } of index) {
     if (!words.every(word => text.includes(word))) continue;
-    const rank = name === normalized ? 0 : name.startsWith(normalized) ? 1 :
-      words.every(word => name.includes(word)) ? 2 : section.includes(normalized) ? 3 : 4;
+    const rank = (name === normalized || originalName === normalized) ? 0 : (name.startsWith(normalized) || originalName.startsWith(normalized)) ? 1 :
+      (words.every(word => name.includes(word)) || words.every(word => originalName.includes(word))) ? 2 : section.includes(normalized) ? 3 : 4;
     groups[rank].push(product);
   }
   return groups.flat();
