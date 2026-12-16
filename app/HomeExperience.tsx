@@ -1,7 +1,6 @@
 "use client";
 
 import { RestaurantPhoto } from "./components/RestaurantPhoto";
-import { categoryLabel } from "./lib/categoryLabels";
 import { pick3, PUBLIC_PATHS } from "./lib/locale";
 import { upcomingChristmasDates } from "./lib/christmas";
 import { ChristmasDates } from "./components/ChristmasDates";
@@ -11,21 +10,16 @@ import { HeroFilm } from "./components/HeroFilm";
 import { HeroPoster } from "./components/HeroPoster";
 import { DrinkPartners } from "./components/DrinkPartners";
 import dynamic from "next/dynamic";
-import { ProductImage } from "./components/ProductImage";
-import { CatalogFeedback } from "./components/CatalogFeedback";
 import { useMemo, useRef, useState } from "react";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaCalendarCheck, FaChevronDown, FaClock, FaEnvelope, FaExpand, FaFireBurner, FaLocationDot, FaPhone, FaStar, FaUtensils, FaUsers } from "./components/icons/fa6";
 import { useLang, useStore } from "./providers";
 import { SITE_ID } from "./lib/data";
-import type { Product } from "./lib/types";
 import type { homeContent } from "./lib/homeContent";
 type HomeCopy = (typeof homeContent)[keyof typeof homeContent];
 type HomeQuestion = { question: string; answer: string; href?: string; action?: string };
-import { MenuSchema } from "./components/MenuSchema";
 import { ArrivalInfo } from "./components/ArrivalInfo";
 import { useRestaurantClock } from "./lib/useRestaurantClock";
 const HomeDialog = dynamic(() => import("./components/HomeDialog").then(module => module.HomeDialog), { ssr: false });
-const RichDescription = dynamic(() => import("./components/RichDescription"), { ssr: false });
 import { DiningTable } from "./components/DiningTable";
 import { useHomeTilt, useRichMedia } from "./components/HomeDepth";
 import { useHomeChoreography } from "./components/HomeChoreography";
@@ -35,7 +29,6 @@ import { FESTIVE_COPY, HOME_PHOTOS } from "./lib/festive";
 import { FestivePhoto } from "./components/FestivePhoto";
 import styles from "./home.module.css";
 
-const SIGNATURE_IDS = ["tdc-butter-chicken", "tdc-tandoori-mixed-grill", "tdc-tandoori-lamb-chops", "tdc-biryani-lamb", "tdc-tandoori-chicken-tikka", "tdc-samosa-chaat"];
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a+1032+KL+Amsterdam";
 
 /** A pierced brass frame around Shah’s original vector mark. */
@@ -69,15 +62,9 @@ function WelcomeEmblem() {
   );
 }
 
-function DishPhoto({ product, large = false }: { product: Product; large?: boolean }) {
-  return <span className={large ? styles.productPhoto : styles.dishPhoto}>{product.image
-    ? <ProductImage src={product.image} alt={large ? product.name : ""} sizes={large ? "(min-width: 700px) 540px, 90vw" : "(max-width: 700px) 64px, 80px"} />
-    : <FaUtensils aria-hidden="true" />}</span>;
-}
-
-export default function HomeExperience({ copy, festive, initialTime, takeawayFeature }: { copy: HomeCopy; festive: boolean; initialTime: string; takeawayFeature: React.ReactNode }) {
+export default function HomeExperience({ copy, festive, initialTime, takeawayFeature, favourites }: { copy: HomeCopy; festive: boolean; initialTime: string; takeawayFeature: React.ReactNode; favourites: React.ReactNode }) {
   const { t, lang } = useLang();
-  const { products, reviews, hydrated } = useStore();
+  const { reviews } = useStore();
   const nowLocal = useRestaurantClock();
   const evenings = festive ? upcomingChristmasDates(nowLocal || initialTime) : [];
   const christmas = FESTIVE_COPY[lang];
@@ -90,28 +77,15 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
   const [copied, setCopied] = useState<"ok" | "select" | null>(null);
   const [activeSection, setActiveSection] = useState("menu");
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const featuredDishes = useMemo(() => {
-    const menu = products.filter(product => product.brand === "tandoor");
-    const byId = new Map(menu.map(product => [product.id, product]));
-    const curated = SIGNATURE_IDS.flatMap(id => {
-      const dish = byId.get(id);
-      return dish ? [dish] : [];
-    });
-    return [...curated, ...menu.filter(product => !SIGNATURE_IDS.includes(product.id))].slice(0, 4);
-  }, [products]);
   const { siteReviews, userReviews, avgRating } = useMemo(() => {
     const siteReviews = reviews.filter(review => review.site === SITE_ID && Number.isFinite(review.rating) && review.rating >= 1 && review.rating <= 5 && Number.isFinite(new Date(review.createdAt).getTime()));
     return { siteReviews, userReviews: siteReviews.filter(review => review.text?.trim()).sort((a, b) => b.createdAt - a.createdAt).slice(0, 3), avgRating: siteReviews.length ? siteReviews.reduce((sum, review) => sum + review.rating, 0) / siteReviews.length : 0 };
   }, [reviews]);
-  const currency = useMemo(() => new Intl.NumberFormat(pick3(lang, "nl-NL", "en-IE", "ru-RU"), { style: "currency", currency: "EUR" }), [lang]);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(pick3(lang, "nl-NL", "en-GB", "ru-RU"), { month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), [lang]);
   const sections = [{ id: "menu", label: copy.menu }, { id: "atmosphere", label: copy.atmosphere }, { id: "story", label: copy.story }, { id: "table", label: pick3(lang, "Uw tafel", "Your table", "Ваш столик") }, { id: "visit", label: copy.visit }, { id: "faq", label: copy.faq }];
   const { gallery, entrance, story, dining, occasions, takeaway } = homepageInterior;
   const photos = gallery.map(photo => ({ src: photo.src, ...photo[lang] }));
   const currentPhoto = photoIndex === null ? null : photos[photoIndex];
-  const ingredients = selectedProduct && ((lang === "nl" && selectedProduct.ingredientsNl?.length ? selectedProduct.ingredientsNl : selectedProduct.ingredients) || []);
-  const allergens = selectedProduct && ((lang === "nl" && selectedProduct.allergensNl?.length ? selectedProduct.allergensNl : selectedProduct.allergens) || []);
 
   useHomeTilt(rootRef, motion);
   useHomeChoreography(rootRef, heroScrollRef, motion, setActiveSection);
@@ -214,15 +188,7 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
         </div>
         <div className={styles.menuContent} data-reveal="visible" data-reveal-kind="rise">
           <p className={styles.eyebrow}>01 / {copy.kitchen}</p><h2 id="menu-title">{copy.menuTitle}</h2><p className={styles.sectionDescription}>{copy.menuText}</p>
-          <CatalogFeedback />
-          <div id="home-dishes" className={styles.menuResults} aria-busy={!hydrated}>
-            {!hydrated ? <div className={styles.menuSkeleton} role="status" aria-label={copy.menuLoading}>{[0, 1, 2, 3].map((index) => <span key={index} />)}</div> : featuredDishes.length ? <ul data-dish-list className={styles.dishes}>
-              {featuredDishes.map((product) => <li key={product.id}><button type="button" className={styles.dish} onClick={() => setSelectedProduct(product)} aria-label={`${copy.details}: ${product.name}`}>
-                <DishPhoto product={product} /><span className={styles.dishBody}><span className={styles.dishHeading}><span>{product.name}</span><span className={styles.price}>{currency.format(product.price)}</span></span>
-                <span className={styles.dishDescription}>{(lang === "nl" && product.descriptionNl) || product.description}</span>{(product.isPopular || product.isNew) && <span className={styles.dishTags}>{product.isPopular && <span><FaStar aria-hidden="true" />{copy.popular}</span>}{product.isNew && <span>{copy.newDish}</span>}</span>}</span><FaArrowRight className={styles.dishArrow} aria-hidden="true" />
-              </button></li>)}
-            </ul> : <p className={styles.emptyState}>{copy.menuEmpty} <a href="tel:+31203412995">+31 20 341 2995</a></p>}
-          </div>
+          {favourites}
           <p className={styles.allergyNote}>{copy.allergy}</p>
           <Link href="/order" className={styles.textLink}>{copy.fullMenu}<FaArrowRight aria-hidden="true" /></Link>
         </div>
@@ -311,8 +277,6 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
 
       {currentPhoto && <HomeDialog titleId="photo-title" closeLabel={copy.close} onClose={() => setPhotoIndex(null)} onKeyDown={(event) => { if (event.key === "Home" || event.key === "End") { event.preventDefault(); setPhotoIndex(event.key === "Home" ? 0 : photos.length - 1); } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); changePhoto(event.key === "ArrowRight" ? 1 : -1); } }}><div className={styles.lightboxPhoto} onTouchStart={(event) => { swipeStart.current = event.touches.length === 1 ? { horizontal: event.touches[0].clientX, vertical: event.touches[0].clientY } : null; }} onTouchCancel={() => { swipeStart.current = null; }} onTouchEnd={(event) => { const start = swipeStart.current; swipeStart.current = null; const end = event.changedTouches[0]; if (start && end && Math.abs(end.clientX - start.horizontal) > 60 && Math.abs(end.clientY - start.vertical) < 50) changePhoto(end.clientX < start.horizontal ? 1 : -1); }}><RestaurantPhoto key={currentPhoto.src} src={currentPhoto.src} alt={currentPhoto.alt} fill sizes="90vw" placeholderFit="contain" /></div><div className={styles.lightboxFooter}><button type="button" onClick={() => changePhoto(-1)} aria-label={copy.previous} title={copy.previous}><FaArrowLeft aria-hidden="true" /></button><div aria-live="polite"><h2 id="photo-title">{currentPhoto.title}</h2><p>{copy.photo} {(photoIndex ?? 0) + 1} / {photos.length}</p></div><button type="button" onClick={() => changePhoto(1)} aria-label={copy.next} title={copy.next}><FaArrowRight aria-hidden="true" /></button></div><nav className={styles.photoThumbnails} aria-label={copy.photoNavigation}>{photos.map((photo, index) => <button type="button" key={photo.src} aria-label={`${copy.viewPhoto}: ${photo.title}`} title={photo.title} aria-current={index === photoIndex ? "true" : undefined} onClick={() => setPhotoIndex(index)}><RestaurantPhoto src={photo.src} alt="" fill sizes="72px" /></button>)}</nav></HomeDialog>}
 
-      {selectedProduct && <HomeDialog titleId="dish-title" closeLabel={copy.close} onClose={() => setSelectedProduct(null)}><div className={styles.productDetails}>{selectedProduct.image && <DishPhoto key={selectedProduct.id} product={selectedProduct} large />}<p className={styles.eyebrow}>{categoryLabel(selectedProduct.category, lang)}</p><h2 id="dish-title">{selectedProduct.name}</h2><p className={styles.productPrice}>{currency.format(selectedProduct.price)}</p><RichDescription html={(lang === "nl" && selectedProduct.detailedDescription?.nl) || selectedProduct.detailedDescription?.en || (lang === "nl" && selectedProduct.descriptionNl) || selectedProduct.description || ""} />{!!ingredients?.length && <><h3>{copy.ingredients}</h3><ul className={styles.ingredientList}>{ingredients.map((ingredient, index) => <li key={`${ingredient}-${index}`}>{ingredient}</li>)}</ul></>}{!!allergens?.length && <><h3>{copy.allergens}</h3><p className={styles.allergenList}>{allergens.join(", ")}</p></>}<p className={styles.allergyNote}>{copy.allergy}</p><Link href={`/order?dish=${encodeURIComponent(selectedProduct.id)}`} className={styles.primaryButton}><FaUtensils aria-hidden="true" />{copy.order}<FaArrowRight aria-hidden="true" /></Link></div></HomeDialog>}
-      <MenuSchema products={featuredDishes} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c") }} />
     </div>
   );
