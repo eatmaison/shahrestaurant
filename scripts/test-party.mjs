@@ -75,11 +75,21 @@ try {
       refundMolliePayment: async () => { refunds++; return { id: 're_test', status: refundStatus }; },
     },
   });
+  // Seed through the real store, then move only the fixture relative to the
+  // same database clock and Amsterdam calendar that its public SQL uses.
+  admin = true;
+  const [original] = await store.listParties(true);
+  assert.equal(original.price_cents, 1699);
+  assert.equal(original.capacity, 100);
+  assert.equal(original.event_date, '2026-10-02');
+  const { rows: [rescheduled] } = await db.query(`UPDATE party_events
+    SET event_date=(now() AT TIME ZONE 'Europe/Amsterdam')::date + 14
+    WHERE id=$1 RETURNING event_date::text`, [original.id]);
+  admin = false;
   const [seeded] = await store.listParties();
-  assert.equal(seeded.price_cents, 1699);
-  assert.equal(seeded.capacity, 100);
-  assert.equal(seeded.event_date, '2026-10-02');
-  await db.query(`UPDATE party_events SET event_date='2099-10-02' WHERE id=$1`, [seeded.id]);
+  assert.equal(seeded.id, original.id);
+  assert.equal(seeded.event_date, rescheduled.event_date);
+  assert.equal(seeded.sales_open, true);
   await assert.rejects(store.listParties(true), /Administrator access required/);
   await assert.rejects(store.listPartyGuests(), /Administrator access required/);
   const checkout = { eventId: seeded.id, firstName: '<Guest>', lastName: 'Test', email: 'GUEST@example.com', phone: '+31 20 000 0000', quantity: 2, expectedPriceCents: 1699, accepted: true };
