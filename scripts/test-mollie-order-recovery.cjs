@@ -27,9 +27,9 @@ function sourceModule(name) {
 }
 const recordId = "e9cfefff-3332-49e1-a468-07f16c9cd8af";
 const mollieId = "tr_fixture";
-function fixture({ provider = "paid", local = "paid", linked = true, interrupted = false, changeLink = false, race = false } = {}) {
-  const record = { id: recordId, status: local, kind: "order", order_id: "order-fixture", mollie_payment_id: mollieId };
-  const order = { id: "order-fixture", orderNumber: 725, userId: "fixture-user", customer_email: "fixture@example.test", pointsUsed: 0, pointsEarned: 4 };
+function fixture({ provider = "paid", local = "paid", linked = true, interrupted = false, changeLink = false, race = false, ownership, orderId = "order-fixture" } = {}) {
+  const record = { id: recordId, status: local, kind: "order", order_id: orderId, mollie_payment_id: mollieId };
+  const order = { id: orderId, orderNumber: 725, userId: "fixture-user", customer_email: "fixture@example.test", pointsUsed: 0, pointsEarned: 4 };
   const state = { providerLookups: 0, effects: 0, mail: 0, paid: false, repaired: 0 };
   let effectsClaimed = false, mailClaimed = false, sent = false;
   let releaseProvider;
@@ -41,7 +41,7 @@ function fixture({ provider = "paid", local = "paid", linked = true, interrupted
     if (q.startsWith("SELECT order_id FROM payments")) return [{ order_id: record.order_id }];
     if (q.startsWith("SELECT o.id FROM orders")) {
       assert.match(q,/shop_location.*IS NULL/);
-      return linked && args[0] === order.id ? [{ id: order.id }] : [];
+      return ownership ? ownership(q, args) : linked && args[0] === order.id ? [{ id: order.id }] : [];
     }
     if (q.startsWith("SELECT * FROM orders")) return linked && args[0] === order.id ? [{ ...order, paid: state.paid }] : [];
     if (q.startsWith("SELECT * FROM order_items")) return [];
@@ -83,7 +83,7 @@ function fixture({ provider = "paid", local = "paid", linked = true, interrupted
     getMolliePayment: async id => { assert.equal(id, mollieId); state.providerLookups++; if (race) { if (state.providerLookups === 2) releaseProvider(); await providerBarrier; } if (changeLink) record.order_id = "different-order"; return { status: provider }; },
     rowToOrder: (row, items) => ({ ...row, items }), rowToOrderItem: item => item,
     paidOrderEmail: () => ({}), siteBase: () => "https://example.test", formatOrderNumber: String,
-    sendMail: async ({ idempotencyKey }) => { assert.equal(idempotencyKey, "paid-order-order-fixture"); state.mail++; },
+    sendMail: async ({ idempotencyKey }) => { assert.equal(idempotencyKey, ("paid-order-" + order.id)); state.mail++; },
   };
   const methods = new Function(...Object.keys(dependencies), compile(source) + "\nreturn { fulfillPaymentByRecord, fulfillPaymentByMollieId };")(...Object.values(dependencies));
   const { GET } = route("api/mollie/verify/route.ts", methods);
@@ -129,4 +129,41 @@ test("changed or missing links never mark an unrelated order paid or report succ
     assert.equal(f.state.mail, 0);
     assert.equal(f.state.effects, 0);
   }
+});
+test("historical paid return requires independently identifying Restaurant line markers", async () => {
+  const { PGlite } = require("@electric-sql/pglite");
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE TABLE orders(id text PRIMARY KEY);
+      CREATE TABLE order_items(order_id text, brand text, product_id text);
+      INSERT INTO orders VALUES ('legacy-amsterdam'),('ambiguous-empty'),('missing-product'),
+        ('mixed-unknown'),('utrecht-product'),('amsterdam-togo-product'),('utrecht-order'),('amsterdam-tagged');
+      INSERT INTO order_items VALUES
+        ('legacy-amsterdam','tandoor','curry-legacy'),('legacy-amsterdam','eattogo','naan-legacy'),
+        ('missing-product','tandoor','  '),('mixed-unknown','tandoor','curry-legacy'),
+        ('mixed-unknown',NULL,'unknown'),('utrecht-product','eattogo','menu-drink:utrecht:cola'),
+        ('amsterdam-togo-product','eattogo','ams:naan'),('utrecht-order','tandoor','curry-legacy'),
+        ('amsterdam-tagged','tandoor','curry-legacy');`);
+    const ownership = async (sql, args) => (await db.query(sql, args)).rows;
+    const check = async (id, accepted) => {
+      const f = fixture({ ownership, orderId: id });
+      assert.deepEqual(await f.verify(), accepted
+        ? { kind: "order", status: "paid", orderNumber: 725 }
+        : { kind: "order", status: "pending" }, id);
+      assert.equal(f.state.providerLookups, Number(accepted), id);
+      assert.equal(f.state.repaired, Number(accepted), id);
+      assert.equal(f.state.effects, Number(accepted), id);
+      assert.equal(f.state.mail, Number(accepted), id);
+    };
+    await check("legacy-amsterdam", true);
+    for (const id of ["ambiguous-empty","missing-product","mixed-unknown","utrecht-product","amsterdam-togo-product"]) {
+      await check(id, false);
+    }
+    await db.exec(`ALTER TABLE orders ADD COLUMN shop_location text;
+      UPDATE orders SET shop_location = 'utrecht' WHERE id = 'utrecht-order';
+      UPDATE orders SET shop_location = 'amsterdam' WHERE id = 'amsterdam-tagged';`);
+    await check("legacy-amsterdam", true);
+    await check("utrecht-order", false);
+    await check("amsterdam-tagged", false);
+  } finally { await db.close(); }
 });
