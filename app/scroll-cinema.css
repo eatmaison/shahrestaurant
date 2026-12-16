@@ -1,0 +1,55 @@
+/*
+ * Sideways scene travel. Every chapter arrives from the left or the right with a
+ * slight turn in depth while the page scrolls, and drifts on to the other side as
+ * it leaves. Progress is tied to the scroll position, so scrolling back plays it
+ * in reverse. Browsers without scroll timelines keep the still page.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: cover 0px cover 50vh) {
+    [data-cinematic-home][data-motion="on"] :is([data-scene]:not([data-scene="opening"], [data-scene="gallery"], [data-scene="table"]), [data-shah-passage]),
+    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:not(:has(section, form, input, select, textarea, dialog, [role="dialog"])),
+    .events-pages section:not(:has(section, form, input, select, textarea, dialog, [role="dialog"])) {
+      --cine-x: -13vw;
+      --cine-turn: 9deg;
+      animation: cine-arrive linear both, cine-leave linear both;
+      animation-timeline: view(), view();
+      animation-range: cover 0px cover 64vh, cover calc(100% - 34vh) cover 100%;
+      transform-origin: 50% 50%;
+      backface-visibility: hidden;
+    }
+
+    /* Alternate the side each chapter comes from. */
+    [data-cinematic-home][data-motion="on"] [data-scene][data-scene]:is([data-scene="menu"], [data-scene="evening"], [data-scene="visit"]),
+    [data-cinematic-home][data-motion="on"] [data-shah-passage][data-shah-passage][data-shah-passage],
+    body[data-cinematic-page]:not([data-cinematic-page="menu"]) main section:nth-of-type(even):not(:has(section, form, input, select, textarea, dialog, [role="dialog"])),
+    .events-pages section:nth-of-type(even):not(:has(section, form, input, select, textarea, dialog, [role="dialog"])) {
+      --cine-x: 13vw;
+      --cine-turn: -9deg;
+    }
+
+    /* Full-bleed photographs come forward out of depth instead of from a side. */
+    [data-cinematic-home][data-motion="on"] [data-scene][data-scene][data-scene="closing"] {
+      animation-name: cine-forward, cine-none;
+    }
+
+    @keyframes cine-arrive {
+      from { opacity: .3; transform: perspective(1500px) translate3d(var(--cine-x), 0, -120px) rotateY(var(--cine-turn)); }
+      to { opacity: 1; transform: perspective(1500px) translate3d(0, 0, 0) rotateY(0deg); }
+    }
+    @keyframes cine-leave {
+      from { translate: 0 0; scale: 1; }
+      to { translate: calc(var(--cine-x) * -.55) 0; scale: .965; }
+    }
+    @keyframes cine-forward {
+      from { opacity: .3; transform: perspective(1500px) translate3d(0, 0, -150px) rotateX(5deg); }
+      to { opacity: 1; transform: perspective(1500px) translate3d(0, 0, 0) rotateX(0deg); }
+    }
+    @keyframes cine-none { from, to { translate: 0 0; } }
+
+    @media (max-width: 760px) {
+      [data-cinematic-home][data-motion="on"] :is([data-scene], [data-shah-passage]),
+      body[data-cinematic-page] main section,
+      .events-pages section { animation-range: cover 0px cover 46vh, cover calc(100% - 26vh) cover 100%; }
+    }
+  }
+}

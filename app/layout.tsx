@@ -11,6 +11,7 @@ import "./dark-gold.css";
 import "./editorial.css";
 import "./notice.css";
 import "./festive.css";
+import "./scroll-cinema.css";
 import { CinematicSections } from "./components/CinematicSections";
 import { Providers } from "./providers";
 import { Header } from "./components/header";
