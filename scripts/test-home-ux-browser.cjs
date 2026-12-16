@@ -131,8 +131,9 @@ async function check(browser, [locale, home, booking], [width, height, party]) {
     const copy = page.locator("#visit [data-js-control] button");
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(Error("denied")) }, configurable: true }));
     await copy.click();
-    await page.waitForFunction(() => /Klaprozenweg/.test(getSelection().toString()), undefined, {timeout: 3000});
-    assert.match(await page.evaluate(() => getSelection().toString()), /Klaprozenweg/);
+    const manual = page.locator("#visit [data-js-control] input[readonly]");
+    await manual.waitFor({state:"visible"});
+    await manual.evaluate(input => { if (document.activeElement !== input || input.selectionStart !== 0 || input.selectionEnd !== input.value.length) throw Error("Address fallback is not selected"); });
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async str => { window.copied = str; } }, configurable: true }));
     await copy.click();
     assert.equal(await page.evaluate(() => window.copied), "Klaprozenweg 36a, 1032 KL Amsterdam");

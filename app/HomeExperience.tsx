@@ -10,7 +10,7 @@ import { HeroFilm } from "./components/HeroFilm";
 import { HeroPoster } from "./components/HeroPoster";
 import { DrinkPartners } from "./components/DrinkPartners";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaCalendarCheck, FaChevronDown, FaClock, FaEnvelope, FaExpand, FaFireBurner, FaLocationDot, FaPhone, FaStar, FaUtensils, FaUsers } from "./components/icons/fa6";
 import { useLang, useStore } from "./providers";
 import { SITE_ID } from "./lib/data";
@@ -29,6 +29,7 @@ import { FESTIVE_COPY, HOME_PHOTOS } from "./lib/festive";
 import { FestivePhoto } from "./components/FestivePhoto";
 import styles from "./home.module.css";
 
+const STREET_ADDRESS = "Klaprozenweg 36a, 1032 KL Amsterdam";
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Klaprozenweg+36a+1032+KL+Amsterdam";
 
 /** A pierced brass frame around Shah’s original vector mark. */
@@ -75,6 +76,13 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
   const swipeStart = useRef<{ horizontal: number; vertical: number } | null>(null);
   const motion = useRichMedia();
   const [copied, setCopied] = useState<"ok" | "select" | null>(null);
+  const manualAddress = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (copied === "select") {
+      manualAddress.current?.focus({ preventScroll: true });
+      manualAddress.current?.select();
+    }
+  }, [copied]);
   const [activeSection, setActiveSection] = useState("menu");
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const { siteReviews, userReviews, avgRating } = useMemo(() => {
@@ -234,17 +242,22 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
       <section id="visit" tabIndex={-1} data-section data-scene="visit" className={`${styles.section} ${styles.visit}`} aria-labelledby="visit-title">
         <div data-reveal="visible"><p className={styles.eyebrow}>05 / {copy.visit}</p><h2 id="visit-title">{copy.visitTitle}</h2><p className={styles.sectionDescription}>{copy.visitText}</p><address><FaLocationDot aria-hidden="true" /><span>Klaprozenweg 36a<br />1032 KL Amsterdam</span></address>
           <div className={styles.addressActions} data-js-control>
-            <button type="button" onClick={async event => {
-              const address = event.currentTarget.parentElement?.previousElementSibling;
-              try { await navigator.clipboard.writeText("Klaprozenweg 36a, 1032 KL Amsterdam"); setCopied("ok"); }
+            <button type="button" onClick={async () => {
+              try { await navigator.clipboard.writeText(STREET_ADDRESS); setCopied("ok"); }
               catch {
-                if (address) { const range = document.createRange(); range.selectNodeContents(address); const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); }
-                setCopied("select");
+                if (manualAddress.current) {
+                  manualAddress.current.focus({ preventScroll: true });
+                  manualAddress.current.select();
+                } else setCopied("select");
               }
             }}>
               {pick3(lang, "Adres kopiëren", "Copy address", "Скопировать адрес")}
             </button>
             <span role="status">{copied === "ok" ? pick3(lang, "Gekopieerd", "Copied", "Скопировано") : copied === "select" ? pick3(lang, "Kopieer het geselecteerde adres", "Copy the selected address", "Скопируйте выделенный адрес") : ""}</span>
+            {copied === "select" && <input ref={manualAddress} type="text" readOnly
+              className={styles.manualAddress} value={STREET_ADDRESS}
+              aria-label={pick3(lang, "Adres om te kopieren", "Address to copy", "Адрес для копирования")} />}
+
           </div>
           <a href={DIRECTIONS} target="_blank" rel="noopener noreferrer" className={styles.textLink}>{copy.directions}<FaArrowRight aria-hidden="true" /></a><a href={DIRECTIONS} target="_blank" rel="noopener noreferrer" className={styles.visitPhoto} data-tilt aria-label={copy.directions}><RestaurantPhoto data-parallax src="/brand/shah-bar-v1.webp" alt={copy.barAlt} style={{ objectPosition: "center 62%" }} fill sizes="(min-width: 701px) 40vw, 90vw" /></a></div>
         <div className={styles.visitDetails}><div className={styles.hoursHeading}><h3><FaClock aria-hidden="true" />{copy.hours}</h3>{diningOpen !== null && <span className={styles.openStatus} data-open={diningOpen}>{diningOpen ? (pick3(lang, "Open volgens openingstijden", "Open during scheduled hours", "Открыто по расписанию")) : (pick3(lang, "Gesloten volgens openingstijden", "Closed during scheduled hours", "Закрыто по расписанию"))}</span>}</div><dl className={styles.hours}><div><dt>{t.hours.tueSun}</dt><dd>15:00–22:00</dd></div><div><dt>{t.hours.monday}</dt><dd>{t.hours.closed}</dd></div></dl><ArrivalInfo /><h3>{copy.contact}</h3><a href="tel:+31203412995" className={styles.contactLink}><FaPhone aria-hidden="true" />+31 20 341 2995</a><a href="mailto:info@shahrestaurant.nl" className={styles.contactLink}><FaEnvelope aria-hidden="true" />info@shahrestaurant.nl</a><Link href="/reservations" className={styles.primaryButton}><FaCalendarCheck aria-hidden="true" />{copy.reserve}<FaArrowRight aria-hidden="true" /></Link></div>
