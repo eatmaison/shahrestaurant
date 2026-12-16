@@ -1,7 +1,10 @@
+/* Dark like the rest of the page. Lines and accents use a light tint of the logo teal (#0D4952),
+   because the logo colour itself has no contrast on a dark ground. */
 .passage {
-  --brass: #ebbd71;
-  --night: #062d34;
-  background: radial-gradient(ellipse at 24% 50%, #104b52, transparent 68%), var(--night);
+  --brass: #7fd3dc;
+  --night: #062b32;
+  background: var(--night);
+  border-block: 1px solid #7fd3dc24;
   color: #fcf5e8;
   font-family: var(--font-jost), sans-serif;
   position: relative;
@@ -22,8 +25,9 @@
   position: relative;
   overflow: clip;
   aspect-ratio: 3 / 1;
-  background: #08292f;
-  box-shadow: 0 20px 50px #031b2040;
+  background: #03191d;
+  border: 1px solid #7fd3dc59;
+  box-shadow: 0 20px 50px #00000059;
   border-radius: 3px;
 }
 .art { position: absolute; inset: 0; }
@@ -32,7 +36,7 @@
   pointer-events: none;
   position: absolute;
   inset: clamp(7px, 1vw, 14px);
-  border: 1px solid #f6ce885c;
+  border: 1px solid #7fd3dc40;
 }
 .mount::before, .mount::after {
   content: "";
@@ -81,7 +85,7 @@
   display: inline-flex;
   gap: 12px;
   align-items: center;
-  border-bottom: 1px solid #ebbd7180;
+  border-bottom: 1px solid #7fd3dc80;
   min-height: 46px;
   font-size: 16px;
   font-weight: 550;
@@ -90,50 +94,22 @@
   text-decoration: none;
   scroll-margin-block: 190px 112px;
 }
-.actions a:is(:focus-visible,:hover) { color: #ffdea4; border-color: currentColor; }
+.actions a:is(:focus-visible,:hover) { color: #c4eff3; border-color: currentColor; }
 .actions svg { font-size: 19px; flex: none; }
 @media (prefers-reduced-motion: no-preference) {
   .actions svg { transition: transform .3s ease; }
   .actions a:is(:focus-visible,:hover) svg { transform: translate(3px,-3px); }
 }
-/* A short, reversible camera move on roomy screens. No wheel capture, JS listener
-   or horizontal scrollbar. The normal document flow is also the fallback. */
-@supports (animation-timeline: view()) and (animation-range: contain) {
-  @media (min-width: 1024px) and (min-height: 740px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .passage { view-timeline-name: --shah-journey; view-timeline-inset: 0; min-height: 145svh; }
-    .stage {
-      position: sticky;
-      top: 0;
-      min-height: 100svh;
-      padding-block: max(140px, calc(var(--site-header-height, 76px) + 70px)) 42px;
-    }
-    .layout { width: min(82%, 1220px); }
-    :global(html:has([data-cookie-notice])) .stage { padding-block: 114px 144px; }
-    :global(html:has([data-cookie-notice])) .frame { max-height: min(36svh, 382px); }
-    .frame {
-      max-height: min(42svh, 410px);
-      width: 100%;
-      animation: passage-travel linear both;
-      animation-timeline: --shah-journey;
-      animation-range: contain 0% contain 100%;
-    }
-    .art {
-      animation: passage-pan linear both;
-      animation-timeline: --shah-journey;
-      animation-range: contain 0% contain 100%;
-    }
-    .caption { margin-top: clamp(30px, 4.5svh, 56px); }
+/* Only the drawing drifts inside its frame while the section passes. The frame itself stays
+   still, so nothing is pinned, tilted or cut off at the edge of the screen. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .art { animation: passage-pan linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
   }
 }
-@keyframes passage-travel {
-  0% { transform: perspective(1500px) translate3d(7%,0,0) rotateY(-4deg); }
-  50% { transform: perspective(1500px) translate3d(0,0,-172px) rotateY(0); }
-  100% { transform: perspective(1500px) translate3d(-7%,0,0) rotateY(4deg); }
-}
 @keyframes passage-pan {
-  0% { transform: translate3d(6%,0,0) scale(1.13); }
-  50% { transform: translate3d(0,0,0) scale(1); }
-  100% { transform: translate3d(-6%,0,0) scale(1.13); }
+  from { transform: translate3d(2.5%,0,0) scale(1.06); }
+  to { transform: translate3d(-2.5%,0,0) scale(1.06); }
 }
 @media (max-width: 860px) {
   .layout { width: min(90%, 650px); }
@@ -148,3 +124,4 @@
   .actions { flex-direction: column; align-items: start; }
   .actions a { justify-content: space-between; width: 100%; }
 }
+:global(:root.dark) .passage { --night: var(--shah-page); }
