@@ -208,3 +208,30 @@ test("only permanent public dish photos appear in menu data", () => {
   assert.equal(items[0].image, remote);
   assert.ok(items.slice(1).every(item => !Object.hasOwn(item, "image")));
 });
+
+test("Restaurant links keep the locale and distinguish the chooser from explicit shops", () => {
+  const { OtherBrands } = load("app/components/other-brands.tsx", {
+    "./related-sites": load("app/components/related-sites.ts"),
+  });
+  const { TakeawayFeature } = load("app/components/TakeawayFeature.tsx", {
+    "../lib/locale": locale, "../lib/seo": seo,
+    "./ShahPassage": { ShahPassage: ({ links }) => links.map(({ href, label }) => React.createElement("a", { key: href, href }, label)) },
+    "./Skyline": { Skyline: () => null }, "./TakeawayFeature.module.css": { default: {} },
+  });
+  const url = "https://shahtogo.nl";
+  const hrefs = html => Array.from(html.matchAll(/href="([^"]*)"/g), match => match[1]).filter(href => href.startsWith(url));
+  const pending = process.env.NEXT_PUBLIC_SHAH_TO_GO_PENDING;
+  delete process.env.NEXT_PUBLIC_SHAH_TO_GO_PENDING;
+  try {
+    for (const [language, prefix] of [["nl", "/"], ["en", "/en"], ["ru", "/ru"]]) {
+      const expected = url + prefix;
+      assert.deepEqual(hrefs(render(OtherBrands, { current: "restaurant", language })), [expected]);
+      assert.deepEqual(hrefs(render(TakeawayFeature, { lang: language })), [
+        expected + "?location=amsterdam", expected + "?location=utrecht",
+      ]);
+    }
+  } finally {
+    if (pending === undefined) delete process.env.NEXT_PUBLIC_SHAH_TO_GO_PENDING;
+    else process.env.NEXT_PUBLIC_SHAH_TO_GO_PENDING = pending;
+  }
+});

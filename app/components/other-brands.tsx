@@ -21,7 +21,7 @@ export function OtherBrands({ current, language, onExpand }: {
     <details onToggle={event => onExpand?.(event.currentTarget)}>
       <summary>{heading}</summary>
       <nav aria-label={heading}>
-        <a href={relatedSiteUrl(activeSite, nl ? "nl" : "en")}>
+        <a href={relatedSiteUrl(activeSite, language)}>
           <span>{relatedSites[activeSite].name}<small>{activeDescription}</small></span>
         </a>
         {formerNames.map(id => (
