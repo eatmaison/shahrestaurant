@@ -375,7 +375,7 @@ const stats = { publicRoutes: 0, slashRedirects: 0, caseRedirects: 0, eventMetad
   }
   assert.ok(sitemap.every(x => !x.url.includes("/parties")));
   const robots = load("app/robots.ts", { "./lib/seo": site }).default();
-  assert.ok(robots.rules.disallow.includes("/parties")); assert.ok(!robots.rules.disallow.includes("/events")); assert.ok(!robots.rules.disallow.includes("/en/events"));
+  assert.ok(!robots.rules.disallow.includes("/parties")); assert.ok(!robots.rules.disallow.includes("/events")); assert.ok(!robots.rules.disallow.includes("/en/events"));
   console.log(JSON.stringify({ ...stats, uniqueMetadataSets: titles.length, sitemapUrls: sitemap.length,
     sitemapAlternates: sitemap.reduce((sum, item) => sum + Object.keys(item.alternates.languages).length, 0),
     eventPairs: Object.keys(locale.EVENT_PATHS).length, privatePartyGuestChecksPass: true, coreOnlyRouteApiPreserved: true, networkCalls: 0, productionDatabaseCalls: 0, compiledHttpVerification: false }));

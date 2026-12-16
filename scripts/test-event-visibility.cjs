@@ -216,7 +216,7 @@ const denied = () => { throw new Error('NOT_FOUND'); };
     for (const route of [...localizedEvents, ...Object.values(locale.PUBLIC_PATHS.christmas)]) assert.ok(urls.includes(site.SITE_URL + route));
     assert.ok(urls.every(url => !url.includes('/parties')));
     const robots = load('app/robots.ts', { './lib/seo': site }).default();
-    assert.ok(!robots.rules.disallow.includes('/events')); assert.ok(!robots.rules.disallow.includes('/en/events')); assert.ok(robots.rules.disallow.includes('/parties'));
+    assert.ok(!robots.rules.disallow.includes('/events')); assert.ok(!robots.rules.disallow.includes('/en/events')); assert.ok(!robots.rules.disallow.includes('/parties'));
   });
   console.log(JSON.stringify({ passed, eventRoutes: localizedEvents.length, realJWTAndNextRequest: true, networkCalls: 0, productionDatabaseCalls: 0, browserVerification: false }));
 })().catch(error => { console.error(error); process.exitCode = 1; });

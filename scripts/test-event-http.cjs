@@ -63,7 +63,7 @@ const results = [];
   assert.deepEqual(new Set(sitemapUrls), new Set(publicRoutes.map(route => 'https://shahrestaurant.nl' + route)));
   assert.equal(sitemapUrls.length, 24); assert.equal((sitemap.match(/<xhtml:link\b/g) || []).length, 72);
   assert.ok(!sitemap.includes('/parties'));
-  const robots = await (await fetch(origin + '/robots.txt')).text(); assert.ok(!robots.includes('Disallow: /events')); assert.ok(!robots.includes('Disallow: /en/events')); assert.ok(robots.includes('Disallow: /parties'));
+  const robots = await (await fetch(origin + '/robots.txt')).text(); assert.ok(!robots.includes('Disallow: /events')); assert.ok(!robots.includes('Disallow: /en/events')); assert.ok(!robots.includes('Disallow: /parties'));
   for (const prefix of ['', '/en']) {
     const home = await (await fetch(origin + (prefix || '/'))).text();
     for (const route of ['/events', '/events/gallery', '/events/about', '/events/birthdays', '/events/celebrations', '/events/company-catering']) assert.ok(home.includes(`href="${prefix + route}"`));
