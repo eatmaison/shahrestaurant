@@ -133,3 +133,72 @@
   .headerActions .reserve { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .header, .header *, .header *::after { animation: none !important; transition: none !important; } }
+
+/* Refined navigation: quiet small capitals, a hairline that draws in under the
+   current page, and lighter controls. Colours stay with the active theme. */
+.header[data-site-header] { border-bottom-color: transparent; }
+.header[data-site-header]::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shah-brand-gold) 62%, transparent) 18%, color-mix(in srgb, var(--shah-brand-gold) 62%, transparent) 82%, transparent);
+}
+.desktopNav { gap: clamp(2px, .55vw, 10px); }
+.header .desktopNav > a, .header .desktopNav .dropdown > summary {
+  position: relative; padding: 7px clamp(8px, .85vw, 14px); border-radius: 0; background: transparent;
+  font-size: .76rem; font-weight: 500; letter-spacing: .17em; text-transform: uppercase; white-space: nowrap;
+  color: color-mix(in srgb, var(--shah-ink) 78%, transparent); transition: color .3s;
+}
+.header .desktopNav > a::after, .header .desktopNav .dropdown > summary::after {
+  content: ""; position: absolute; inset: auto clamp(8px, .85vw, 14px) 8px; height: 1px;
+  background: var(--shah-brand-gold); transform: scaleX(0); transform-origin: 50% 50%;
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1);
+}
+.header .desktopNav > a:is(:hover, :focus-visible, [aria-current="page"]),
+.header .desktopNav .dropdown > summary:is(:hover, :focus-visible, [data-active="true"]),
+.header .desktopNav .dropdown[open] > summary { background: transparent; box-shadow: none; color: var(--shah-ink); }
+.header .desktopNav > a[aria-current="page"], .header .desktopNav .dropdown > summary[data-active="true"] { color: var(--shah-brand-gold); }
+.header .desktopNav > a:is(:hover, :focus-visible, [aria-current="page"])::after,
+.header .desktopNav .dropdown > summary:is(:hover, :focus-visible, [data-active="true"])::after,
+.header .desktopNav .dropdown[open] > summary::after { transform: scaleX(1); }
+.header .desktopNav .dropdown > summary svg { width: .55rem; opacity: .7; }
+
+.header .languageMenu ul, .header .eventLinks {
+  top: calc(100% + 14px); gap: 0; padding: 8px 18px; border-radius: 4px;
+  border-color: color-mix(in srgb, var(--shah-brand-gold) 34%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--shah-brand-gold) 22%, transparent), 0 22px 50px #021a1e59;
+}
+.header .eventLinks a, .header .languageMenu li :is(a, button) {
+  padding: 6px 2px; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: .9rem; font-weight: 450; letter-spacing: .02em;
+  border-bottom: 1px solid color-mix(in srgb, var(--shah-ink) 9%, transparent);
+  transition: color .25s, padding-left .35s cubic-bezier(.16, 1, .3, 1);
+}
+.header .eventLinks a:last-child, .header .languageMenu li:last-child :is(a, button) { border-bottom: 0; }
+.header .eventLinks a:is(:hover, [aria-current="page"]),
+.header .languageMenu li :is(a, button):is(:hover, [aria-current], [aria-pressed="true"]) {
+  background: transparent; box-shadow: none; color: var(--shah-brand-gold); padding-left: 8px;
+}
+
+.header .headerActions { gap: 6px; }
+.header .headerActions > :is(a, button):not(.reserve, [data-header-cart]), .header .languageMenu summary {
+  background: transparent; border-color: color-mix(in srgb, var(--shah-ink) 16%, transparent);
+  color: color-mix(in srgb, var(--shah-ink) 86%, transparent); font-size: .74rem; letter-spacing: .14em;
+}
+.header .headerActions > :is(a, button):not(.reserve, [data-header-cart]):hover, .header .languageMenu summary:hover,
+.header .languageMenu[open] summary { background: transparent; border-color: var(--shah-brand-gold); color: var(--shah-brand-gold); }
+.header .headerActions .reserve {
+  margin-left: 8px; border-radius: 3px; padding-inline: 1.35rem; gap: .65rem;
+  font-size: .74rem; font-weight: 600; letter-spacing: .17em; text-transform: uppercase;
+  box-shadow: inset 0 0 0 1px #ffffff3d, 0 10px 24px -14px #000;
+}
+@media (max-width: 767px) {
+  .header[data-site-header] { border-bottom-color: transparent; }
+}
+.header[data-site-header] nav .eventLinks a[aria-current="page"] { box-shadow: none; }
+@media (min-width: 1280px) and (max-width: 1479px) {
+  .desktopNav { gap: 0; }
+  .header .desktopNav > a, .header .desktopNav .dropdown > summary { padding-inline: 8px; font-size: .7rem; letter-spacing: .12em; }
+  .header .desktopNav > a::after, .header .desktopNav .dropdown > summary::after { inset-inline: 8px; }
+  .header .headerActions .reserve { margin-left: 4px; padding-inline: .9rem; letter-spacing: .12em; }
+  .header:lang(ru) .desktopNav > a, .header:lang(ru) .desktopNav .dropdown > summary { padding-inline: 6px; font-size: .66rem; letter-spacing: .08em; }
+  .header:lang(ru) .headerActions .reserve { font-size: .68rem; letter-spacing: .08em; }
+}
