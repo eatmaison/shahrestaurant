@@ -56,6 +56,8 @@ export function MenuSchema({ products }: { products: Product[] }) {
           image: publicDishPhoto(product.image),
           offers: {
             "@type": "Offer", price: product.price.toFixed(2), priceCurrency: "EUR",
+            // Only dishes that are on the current menu reach this list.
+            availability: "https://schema.org/InStock", url,
             seller: { "@id": `${origin}/#restaurant` },
           },
         };
