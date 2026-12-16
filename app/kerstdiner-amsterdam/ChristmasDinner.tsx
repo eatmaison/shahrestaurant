@@ -12,6 +12,7 @@ const directions = "https://www.google.com/maps/dir/?api=1&destination=" + encod
 const visit = {
   nl: {
     guests: "Samen aan één tafel",
+    decorated: "Voor kerst is Shah binnen én buiten helemaal versierd: een verlichte kerstboom in de eetzaal, lichtjes aan het plafond en een feestelijke entree. Zo vindt u in Amsterdam-Noord een sfeervol Indiaas kerstrestaurant, met gratis parkeren aan de overkant.",
     room: "In onze ruime eetzaal met 100 zitplaatsen is er plek voor een diner met z’n tweeën en voor een avond met de hele familie.",
     call: "Bel Shah", visit: "Zo komt u bij Shah", route: "Plan uw route", copy: "Kopieer adres",
     transit: "Met het openbaar vervoer", bus: "Bus 38 stopt bij Klaprozenweg. Controleer voor vertrek de dienstregeling voor de feestdagen.",
@@ -19,7 +20,8 @@ const visit = {
     other: "Liever een andere dag?", reserve: "Reserveer een tafel", menu: "Bekijk de menukaart", top: "Terug naar boven",
   },
   en: {
-    guests: "Room for everyone",
+    guests: "Christmas dining in Amsterdam-Noord",
+    decorated: "For Christmas, Shah is fully decorated inside and out: a lit Christmas tree in the dining room, lights overhead and a festive entrance. For Christmas dining in Amsterdam, it is a warm Indian Christmas restaurant in Amsterdam-Noord, with free parking across the road.",
     room: "Our spacious dining room seats 100, with tables for two and room to bring the whole family together.",
     call: "Call Shah", visit: "Getting to Shah", route: "Get directions", copy: "Copy address",
     transit: "By public transport", bus: "Take bus 38 to Klaprozenweg. Check the holiday timetable before setting out.",
@@ -28,6 +30,7 @@ const visit = {
   },
   ru: {
     guests: "За одним столом",
+    decorated: "К Рождеству Shah полностью украшен внутри и снаружи: нарядная ёлка в зале, гирлянды под потолком и праздничный вход. Уютный индийский рождественский ресторан в Амстердам-Норд с бесплатной парковкой напротив.",
     room: "В нашем просторном зале на 100 мест можно поужинать вдвоём или собрать за столом всю семью.",
     call: "Позвонить в Shah", visit: "Как добраться", route: "Проложить маршрут", copy: "Скопировать адрес",
     transit: "На общественном транспорте", bus: "Доезжайте на автобусе 38 до остановки Klaprozenweg. Перед поездкой проверьте праздничное расписание.",
@@ -48,6 +51,7 @@ export function ChristmasDinner({ lang }: { lang: SiteLocale }) {
             <ChristmasGallery lang={lang} />
             <h2>{copy.guests}</h2>
             <p>{copy.room}</p>
+            <p>{copy.decorated}</p>
             <Link className={styles.link} href={localizedPath(PUBLIC_PATHS.home, lang) + "#table"} prefetch={false}>
               {pick3(lang, "Bekijk een voorbeeldtafel in 3D", "Explore a sample table in 3D", "Посмотреть пример столика в 3D")} <ShahArrow direction="right" />
             </Link>

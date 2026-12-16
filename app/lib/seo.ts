@@ -17,8 +17,8 @@ const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; descripti
     ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Карри, бирьяни и блюда из тандура в индийском ресторане Shah в Амстердам-Норд, Klaprozenweg 36a. Посмотрите меню или забронируйте столик онлайн.", label: "Главная" },
   },
   christmas: {
-    nl: { title: "Kerstdiner in Amsterdam-Noord | Shah Restaurant", description: "Bekijk de kerstfoto’s van onze ruime eetzaal in Amsterdam-Noord en neem contact op voor een Indiaas diner met familie of vrienden.", label: "Kerstdiner" },
-    en: { title: "Christmas dinner in Amsterdam-Noord | Shah Restaurant", description: "See Shah’s spacious dining room at Christmas and plan an Indian dinner with friends or family in Amsterdam-Noord.", label: "Christmas dinner" },
+    nl: { title: "Kerstdiner Amsterdam | Indiaas kerstrestaurant | Shah", description: "Kerstdiner in Amsterdam bij Shah Restaurant: bekijk de kerstfoto’s van onze versierde eetzaal in Amsterdam-Noord en plan een Indiaas diner met familie of vrienden.", label: "Kerstdiner" },
+    en: { title: "Christmas Restaurant Amsterdam | Indian Christmas Dinner | Shah", description: "Christmas dining in Amsterdam at Shah Restaurant: see our decorated dining room in Amsterdam-Noord and plan an Indian Christmas dinner with friends or family.", label: "Christmas dinner" },
     ru: { title: "Рождественский ужин в Амстердам-Норд | Shah Restaurant", description: "Посмотрите, как выглядит зал Shah на Рождество, и запланируйте семейный ужин в индийском ресторане в Амстердам-Норд.", label: "Рождественский ужин" },
   },
   menu: {
@@ -74,13 +74,13 @@ export function publicMetadata(key: PublicPageKey, locale: SiteLocale): Metadata
   const both = remaining === 2;
   const price = CHRISTMAS_PRICE_CENTS / 100;
   const title = season ? {
-    nl: `Kerstdiner Amsterdam-Noord 2026 | ${both ? "24 & 25" : "25"} december bij Shah`,
-    en: `Christmas dinner in Amsterdam-Noord | ${both ? "24 & 25" : "25"} December 2026`,
+    nl: `Kerstdiner Amsterdam ${both ? "24 & 25" : "25"} dec | Indiaas kerstrestaurant Shah`,
+    en: `Christmas Restaurant Amsterdam | ${both ? "24 & 25" : "25"} Dec 2026 | Shah`,
     ru: `Рождественский ужин в Амстердам-Норд | ${both ? "24 и 25" : "25"} декабря 2026`,
   }[locale] : page.title;
   const description = season ? {
-    nl: `Vier ${both ? "kerstavond of " : ""}eerste kerstdag in de ruime zaal van Shah Restaurant in Amsterdam-Noord. Indiase thali met bijna 20 gerechten voor €${price} p.p. Reserveer online.`,
-    en: `Spend ${both ? "Christmas Eve or " : ""}Christmas Day at Shah Restaurant in Amsterdam-Noord. Enjoy an Indian thali with nearly 20 dishes for €${price} per person. Book a table online.`,
+    nl: `Kerstdiner in Amsterdam op ${both ? "24 en " : ""}25 december: Shah is binnen en buiten in kerstsfeer versierd. Indiase kerstthali, bijna 20 gerechten, €${price} p.p. Reserveer online.`,
+    en: `Christmas dining in Amsterdam on ${both ? "24 & " : ""}25 Dec: Shah is fully decorated inside and out. Indian Christmas thali, nearly 20 dishes, €${price} per person. Book online.`,
     ru: `${both ? "24 и " : ""}25 декабря в Shah Restaurant в Амстердам-Норд подаём праздничный индийский тали. Почти 20 блюд за ${price} € с человека. Забронируйте столик онлайн.`,
   }[locale] : page.description;
   const image = previewImage(key, locale);
@@ -118,6 +118,34 @@ export function toGoLocations(locale: SiteLocale) {
   ];
 }
 
+/** Christmas evenings as schema.org Events, only while they can still be booked. */
+function christmasEvents(locale: SiteLocale, restaurant: { "@id": string }) {
+  const page = `${SITE_URL}${localizedPath(PUBLIC_PATHS.christmas, locale)}`;
+  const booking = `${SITE_URL}${localizedPath(PUBLIC_PATHS.reservations, locale)}`;
+  const images = DINNER_PHOTOS.map(id => `${SITE_URL}${photoJpeg(id)}`);
+  const name = { nl: "Kerstdiner bij Shah: Thali Christmas Experience", en: "Christmas dinner at Shah: Thali Christmas Experience", ru: "Рождественский ужин в Shah: Thali Christmas Experience" }[locale];
+  const description = {
+    nl: "Indiaas kerstdiner in Amsterdam-Noord: een thali met bijna 20 gerechten in ons binnen en buiten versierde restaurant.",
+    en: "Indian Christmas dinner in Amsterdam-Noord: a thali with nearly 20 dishes in our restaurant, decorated for Christmas inside and out.",
+    ru: "Индийский рождественский ужин в Амстердам-Норд: тали почти из 20 блюд в ресторане, украшенном к Рождеству внутри и снаружи.",
+  }[locale];
+  return upcomingChristmasDates(amsterdamDateTime()).map(day => ({
+    "@type": "Event", "@id": `${page}#event-${day}`, name, description, url: page, image: images, inLanguage: HREFLANG[locale],
+    startDate: `${day}T15:00+01:00`, endDate: `${day}T22:00+01:00`,
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: {
+      "@type": "Restaurant", ...restaurant, name: "Shah Restaurant",
+      address: { "@type": "PostalAddress", streetAddress: "Klaprozenweg 36a", postalCode: "1032 KL", addressLocality: "Amsterdam", addressCountry: "NL" },
+    },
+    organizer: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "Shah Restaurant", url: `${SITE_URL}/` },
+    offers: {
+      "@type": "Offer", url: `${booking}?kerst=${day}`, price: (CHRISTMAS_PRICE_CENTS / 100).toFixed(2), priceCurrency: "EUR",
+      availability: "https://schema.org/InStock", validThrough: `${day}T21:30+01:00`,
+    },
+  }));
+}
+
 export function siteSchema(locale: SiteLocale, page?: PublicPageKey) {
   const homePath = localizedPath(PUBLIC_PATHS.home, locale);
   const menuPath = localizedPath(PUBLIC_PATHS.menu, locale);
@@ -139,6 +167,11 @@ export function siteSchema(locale: SiteLocale, page?: PublicPageKey) {
     "@graph": [
       {
         "@type": "Restaurant", ...restaurant, name: "Shah Restaurant", alternateName: "The Tandoor Company",
+        description: {
+          nl: "Indiaas restaurant in Amsterdam-Noord met curry’s, biryani en gerechten uit de tandoor. Ruime eetzaal met 100 zitplaatsen, gratis parkeren tegenover het restaurant.",
+          en: "Indian restaurant in Amsterdam-Noord serving curries, biryani and tandoor dishes. Spacious dining room for 100 guests with free parking across the road.",
+          ru: "Индийский ресторан в Амстердам-Норд: карри, бирьяни и блюда из тандура. Просторный зал на 100 мест, бесплатная парковка напротив.",
+        }[locale],
         url: `${SITE_URL}/`, image: photos, brand,
         maximumAttendeeCapacity: 100,
         potentialAction: {
@@ -160,6 +193,7 @@ export function siteSchema(locale: SiteLocale, page?: PublicPageKey) {
         },
       },
       { "@type": "Brand", ...brand, name: "Shah", url: SITE_URL + "/" },
+      ...(page === "christmas" ? christmasEvents(locale, restaurant) : []),
       ...(page === "home" ? [{
         "@type": "WebPage", "@id": home + "#page", url: home, inLanguage: HREFLANG[locale],
         name: pages.home[locale].title, description: pages.home[locale].description,

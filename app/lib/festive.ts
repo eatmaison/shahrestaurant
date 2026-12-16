@@ -102,7 +102,7 @@ export const FESTIVE_COPY = {
     dates: ["Kerstavond", "Eerste kerstdag"], month: "december",
   },
   en: {
-    eyebrow: "Christmas at Shah", title: "Christmas dinner in Amsterdam-Noord",
+    eyebrow: "Christmas at Shah", title: "Christmas restaurant in Amsterdam-Noord",
     text: "Twinkling lights, the scent of warm spices and plenty of room to gather around the table.",
     offer: (both: boolean) => `On ${both ? "24 and " : ""}25 December 2026, our Thali Christmas Experience brings nearly 20 Indian dishes to your table for €${price} per person.`,
     details: "What’s included?", short: "Christmas dinner", choose: "Book your Christmas table",
