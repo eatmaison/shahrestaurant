@@ -22,6 +22,8 @@ import { INTRO_RETURN_CSS, introSessionBootstrap } from "./lib/introSession";
 import { getIntroMedia } from "./lib/introMedia";
 import { isFestiveSeason } from "./lib/festive";
 import { Snowfall } from "./components/Snowfall";
+import { GoogleTagConsent } from "./components/GoogleTagConsent";
+import { googleTagBootstrap } from "./lib/googleTag";
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
@@ -68,6 +70,8 @@ export default async function RootLayout({
   return (
     <html lang={initialLang} suppressHydrationWarning data-cookie-notice-ack={initialAcknowledged ? "true" : undefined} data-scroll-behavior="smooth" className="dark h-full antialiased">
       <head>
+        {/* Google tag (GTM-PPDFMM8V), first in the head; it sets consent defaults, then loads gtm.js. */}
+        <script dangerouslySetInnerHTML={{ __html: googleTagBootstrap() }} />
         {route?.key !== "home" && <>
           <link rel="preload" href="/fonts/jost-latin-235d8f8964bf-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
           <link rel="preload" href="/fonts/cormorant-garamond-latin-5d618c462b7a-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
@@ -94,6 +98,7 @@ export default async function RootLayout({
           <Header />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <CookieConsent initialAcknowledged={initialAcknowledged} />
+          <GoogleTagConsent />
           <Footer />
           {snow && <Snowfall />}
         </Providers>
