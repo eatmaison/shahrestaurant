@@ -38,6 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       ...(festive ? [photoJpeg("festive-entrance")] : []),
       ...(upcomingChristmasDates(now).length ? [photoJpeg("thali")] : []),
     ],
+    indian: interiorPhotography.slice(0, 4).map(photo => photo.src),
     christmas: [facadeJpeg(), ...DINNER_PHOTOS.map(id => photoJpeg(id))],
     eventsGallery: [
       ...interiorPhotography.map(photo => photo.src),
@@ -54,10 +55,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     };
     return locales.map(locale => ({
       url: `${SITE_URL}${paths[locale]!}`,
-      lastModified: key === "home" || key === "christmas" ? "2026-12-16" : key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
+      lastModified: key === "home" || key === "indian" ? "2026-12-18" : key === "christmas" ? "2026-12-16" : key === "privacy" || key === "terms" ? legalRevision : diningAndEventsRevision,
       ...(photos.length ? { images: photos } : {}),
       changeFrequency: key === "privacy" || key === "terms" ? "yearly" as const : key.startsWith("events") ? "monthly" as const : "weekly" as const,
-      priority: key === "home" ? 1 : key === "menu" || key === "reservations" || key === "christmas" ? 0.9 : key === "events" ? 0.8 : key.startsWith("events") ? 0.7 : 0.3,
+      priority: key === "home" ? 1 : key === "menu" || key === "reservations" || key === "christmas" || key === "indian" ? 0.9 : key === "events" ? 0.8 : key.startsWith("events") ? 0.7 : 0.3,
       alternates: { languages },
     }));
   });

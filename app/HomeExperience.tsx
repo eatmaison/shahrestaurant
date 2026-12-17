@@ -139,7 +139,7 @@ export default function HomeExperience({ copy, festive, initialTime, takeawayFea
             </div>
           </div>
           <p className={styles.eyebrow} data-reveal="visible" data-reveal-kind="quiet">{copy.introduction}</p>
-          <h1 id="home-title"><span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title"><span>{pick3(lang, "Indiaas restaurant", "Indian restaurant", "Индийский ресторан")}</span></span>{" "}<span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title" data-reveal-delay="110"><span>{pick3(lang, "in Amsterdam-Noord", "in Amsterdam-Noord", "в Амстердам-Норд")}</span></span></h1>
+          <h1 id="home-title"><span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title"><span>{pick3(lang, "Indiaas restaurant", "Indian restaurant", "Индийский ресторан")}</span></span>{" "}<span className={styles.titleMask} data-reveal="visible" data-reveal-kind="title" data-reveal-delay="110"><span>{pick3(lang, "in Amsterdam", "in Amsterdam", "в Амстердаме")}</span></span></h1>
         </div>
         <div className={styles.openingContent}>
           <div data-reveal="visible" data-reveal-kind="left" data-reveal-delay="100"><p className={styles.eyebrow}>{t.home.aboutOverline}</p><h2>{copy.welcome}</h2><div className={styles.facts}><span><FaFireBurner aria-hidden="true" />{copy.food}</span><span><FaUsers aria-hidden="true" />{copy.family}</span></div></div>
