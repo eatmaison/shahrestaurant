@@ -5,12 +5,14 @@ import { useLang } from "../../providers";
 import { fetchJSON } from "../../lib/clientFetch";
 import type { CampaignSummary, EmailContact } from "../../lib/campaignContacts";
 import { campaignBranded } from "../../lib/campaignFormat";
-import { CHRISTMAS_INVITATION } from "../../lib/christmas";
+import { CHRISTMAS_FORK_INVITATION, CHRISTMAS_INVITATION, FORK_CLIENTS_TAG } from "../../lib/christmas";
+import { parseContactList } from "../../lib/campaignImportCsv";
 import admin from "../admin.module.css";
 import css from "./email.module.css";
 
 type Directory = {
   items: EmailContact[]; total: number; eligible: string[]; campaigns: CampaignSummary[]; sendingEnabled: boolean;
+  tags: { tag: string; count: number }[];
 };
 type Draft = { id: string; subject: string; body: string; recipients: string[]; action: "create" };
 
@@ -40,6 +42,12 @@ const messages = {
     testTo: "Send a test to", testSend: "Send test email", testSent: "Test email sent. Check the inbox (and spam folder).", testPreview: "Preview",
     templateHint: "Write [Button text](https://link) on its own line to show a button in the email.",
     chooseFirst: "Select recipients in the table above first.",
+    tagFilter: "Tag", allTags: "All contacts", importTitle: "Import list",
+    importHint: "Choose a CSV file (or paste rows copied from Excel). The first row must name the columns; an Email column is required, Name / First Name / Last Name and Phone number are optional.",
+    importTag: "Tag for these contacts", importFile: "CSV file", importPaste: "…or paste the rows here",
+    importRead: "contacts read", importSkipped: "rows skipped (no valid email or duplicate)", importButton: "Import contacts",
+    importDone: "Import finished: {added} added, {same} were already in this tag.",
+    forkTemplate: "Use template: Christmas for former Tandoor Company / The Maison guests",
   },
   nl: {
     directory: "Klantcontacten", search: "Zoek op naam, e-mail, telefoon of adres", searchButton: "Zoeken",
@@ -66,6 +74,12 @@ const messages = {
     testTo: "Test versturen naar", testSend: "Testmail versturen", testSent: "Testmail verstuurd. Kijk in de inbox (en de spammap).", testPreview: "Voorbeeld",
     templateHint: "Zet [Knoptekst](https://link) op een eigen regel om een knop in de e-mail te tonen.",
     chooseFirst: "Selecteer eerst ontvangers in de tabel hierboven.",
+    tagFilter: "Label", allTags: "Alle contacten", importTitle: "Lijst importeren",
+    importHint: "Kies een CSV-bestand (of plak rijen uit Excel). De eerste rij noemt de kolommen; een kolom Email is verplicht, Name / First Name / Last Name en Phone number zijn optioneel.",
+    importTag: "Label voor deze contacten", importFile: "CSV-bestand", importPaste: "…of plak de rijen hier",
+    importRead: "contacten gelezen", importSkipped: "rijen overgeslagen (geen geldig e-mailadres of dubbel)", importButton: "Contacten importeren",
+    importDone: "Import klaar: {added} toegevoegd, {same} hadden dit label al.",
+    forkTemplate: "Sjabloon gebruiken: kerst voor oud-gasten van The Tandoor Company / The Maison",
   },
 };
 
@@ -93,12 +107,16 @@ export default function AdminEmail() {
   const [active, setActive] = useState<CampaignSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [testTo, setTestTo] = useState("");
+  const [tag, setTag] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importTag, setImportTag] = useState(FORK_CLIENTS_TAG);
+  const [importText, setImportText] = useState("");
   const run = useRef(false);
   const pause = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: query, page: String(page), subscribed: only ? "1" : "0", withEmail: withEmail ? "1" : "0" });
+    const params = new URLSearchParams({ q: query, page: String(page), subscribed: only ? "1" : "0", withEmail: withEmail ? "1" : "0", tag });
     fetchJSON<Directory & { error?: string }>("/api/admin/email?" + params, { signal: controller.signal, cache: "no-store" }).then(({ response, data }) => {
       if (controller.signal.aborted) return;
       if (!response.ok) { setDirectoryReady(false); setProblem(data.error === "migration_required" ? t.setup : t.failed); return; }
@@ -107,7 +125,7 @@ export default function AdminEmail() {
     }).catch(() => { if (!controller.signal.aborted) { setDirectoryReady(false); setProblem(t.failed); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, page, only, withEmail, refresh, t.failed, t.setup]);
+  }, [query, page, only, withEmail, tag, refresh, t.failed, t.setup]);
 
   useEffect(() => () => { pause.current = true; }, []);
 
@@ -150,6 +168,30 @@ export default function AdminEmail() {
     const input = { action: "addContact", name: contact.name.trim(), email: contact.email.trim(), phone: contact.phone.trim(), note: contact.note.trim() };
     if (!input.email && !input.phone) { setProblem(t.addHint); return; }
     if (await simpleAction(input, t.added)) setContact({ name: "", email: "", phone: "", note: "" });
+  }
+  const parsedImport = importText.trim() ? parseContactList(importText) : null;
+  async function importList() {
+    if (!parsedImport?.contacts.length || !importTag.trim() || run.current) return;
+    run.current = true;
+    setBusy(true);
+    setProblem("");
+    try {
+      let added = 0, received = 0;
+      for (let i = 0; i < parsedImport.contacts.length; i += 1000) {
+        const { response, data } = await fetchJSON<{ added?: number; received?: number }>("/api/admin/email", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "import", tag: importTag.trim(), contacts: parsedImport.contacts.slice(i, i + 1000) }),
+        }, 60_000);
+        if (!response.ok) throw new Error();
+        added += data.added ?? 0; received += data.received ?? 0;
+      }
+      setProblem(t.importDone.replace("{added}", String(added)).replace("{same}", String(received - added)));
+      setImportText("");
+      setImporting(false);
+      setTag(importTag.trim());
+      filterChanged();
+    } catch { setProblem(t.failed); }
+    finally { run.current = false; setBusy(false); reload(); }
   }
   async function sendCampaign(campaign: Draft | CampaignSummary) {
     if (run.current) return;
@@ -206,6 +248,12 @@ export default function AdminEmail() {
         <label><input type="checkbox" checked={withEmail} disabled={busy || !!draft} onChange={event => { setWithEmail(event.target.checked); filterChanged(); }} /> {t.withEmail}</label>
         <label><input type="checkbox" checked={only} disabled={busy || !!draft} onChange={event => { setOnly(event.target.checked); filterChanged(); }} /> {t.only}</label>
         <button type="button" className={button} onClick={reload} disabled={busy}>{t.reload}</button>
+        {!!data?.tags.length && <label>{t.tagFilter}
+          <select value={tag} disabled={busy || !!draft} onChange={event => { setTag(event.target.value); filterChanged(); }}>
+            <option value="">{t.allTags}</option>
+            {data.tags.map(item => <option key={item.tag} value={item.tag}>{item.tag} ({item.count})</option>)}
+          </select></label>}
+        <button type="button" className={button} aria-expanded={importing} onClick={() => setImporting(value => !value)} disabled={busy}>{t.importTitle}</button>
         <button type="button" className={button} aria-expanded={adding} aria-controls={adding ? "email-add-contact" : undefined} onClick={() => setAdding(value => !value)} disabled={busy}>{t.addTitle}</button>
       </form>
       {adding && <form id="email-add-contact" className={css.addForm} onSubmit={event => { event.preventDefault(); void addContact(); }}>
@@ -217,6 +265,20 @@ export default function AdminEmail() {
         <div className={css.actions}>
           <button className={button + " " + admin.primary} disabled={busy || (!contact.email.trim() && !contact.phone.trim())}>{t.add}</button>
           <button type="button" className={button} disabled={busy} onClick={() => setAdding(false)}>{t.close}</button>
+        </div>
+      </form>}
+      {importing && <form className={css.addForm} onSubmit={event => { event.preventDefault(); void importList(); }}>
+        <p>{t.importHint}</p>
+        <label>{t.importTag}<input maxLength={60} value={importTag} onChange={event => setImportTag(event.target.value)} autoComplete="off" /></label>
+        <label>{t.importFile}<input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) void file.text().then(setImportText);
+        }} /></label>
+        <label className={css.wide}>{t.importPaste}<textarea rows={4} value={importText} onChange={event => setImportText(event.target.value)} /></label>
+        {parsedImport && <p><strong>{parsedImport.contacts.length}</strong> {t.importRead}{parsedImport.skipped ? ` · ${parsedImport.skipped} ${t.importSkipped}` : ""}</p>}
+        <div className={css.actions}>
+          <button className={button + " " + admin.primary} disabled={busy || !parsedImport?.contacts.length || !importTag.trim()}>{t.importButton}</button>
+          <button type="button" className={button} disabled={busy} onClick={() => setImporting(false)}>{t.close}</button>
         </div>
       </form>}
       <div className={css.actions}>
@@ -235,6 +297,7 @@ export default function AdminEmail() {
               checked={!!contact.email && selected.has(contact.email)} onChange={() => contact.email && select(contact.email)} /></td>
             <td>{contact.name}</td><td>{contact.email}</td><td>{contact.phone}</td><td>{contact.address}</td>
             <td>{contact.sources.map(source => t[source]).join(", ")}
+              {contact.tags?.map(item => <span key={item} className={css.tag}>{item}</span>)}
               {contact.manualId && <button type="button" className={button} disabled={busy}
                 onClick={() => { if (window.confirm(t.removeConfirm)) void simpleAction({ action: "deleteContact", id: contact.manualId }); }}>{t.remove}</button>}</td>
             <td>{contact.optedOut ? <span className={css.permission} data-permission="blocked">{t.blocked}</span> : contact.permissionId ? <span className={css.permission} data-permission="allowed">{t.allowed}</span> : contact.email ? <span className={css.permission} data-permission="unknown">{t.existing}</span> : "—"}</td>
@@ -265,6 +328,7 @@ export default function AdminEmail() {
       }}>
         <div className={css.actions}>
           <button type="button" className={button} disabled={busy} onClick={() => { setSubject(CHRISTMAS_INVITATION.subject); setBody(CHRISTMAS_INVITATION.body); }}>{t.template}</button>
+          <button type="button" className={button} disabled={busy} onClick={() => { setSubject(CHRISTMAS_FORK_INVITATION.subject); setBody(CHRISTMAS_FORK_INVITATION.body); }}>{t.forkTemplate}</button>
         </div>
         <label><span className={css.fieldTitle}>{t.subject}<small aria-hidden="true">{subject.length} / 160</small></span><input required maxLength={160} value={subject} disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
         <label><span className={css.fieldTitle}>{t.text}<small aria-hidden="true">{body.length} / 12000</small></span><textarea required maxLength={12000} rows={14} value={body} disabled={busy} onChange={event => setBody(event.target.value)} /></label>

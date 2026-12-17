@@ -106,3 +106,77 @@ Tables are still available, but places are limited.
 Happy holidays and see you soon!
 Team Shah Restaurant`,
 };
+
+/** Tag of the guests imported from the old Fork booking lists of The Tandoor Company and The Maison. */
+export const FORK_CLIENTS_TAG = "Fork clients #1";
+
+/**
+ * Christmas invitation for former guests of The Tandoor Company and The Maison (tag "Fork clients #1"):
+ * same offer as CHRISTMAS_INVITATION, plus the news that both restaurants are now one Shah Restaurant.
+ */
+export const CHRISTMAS_FORK_INVITATION = {
+  subject: "🎄 The Tandoor Company & The Maison zijn nu Shah Restaurant · Vier kerst bij ons",
+  body: `[kerst]
+![Shah Restaurant in kerstsfeer](https://shahrestaurant.nl${CHRISTMAS_EMAIL_PHOTO})
+
+# Kerst in het nieuwe Shah Restaurant
+Beste gast,
+
+Je was eerder bij ons te gast in The Tandoor Company of The Maison. Dank je wel daarvoor! We hebben nieuws: onze restaurants gaan nu samen verder als één groot Shah Restaurant. Een nieuwe naam, een nieuwe sfeer en dezelfde liefde voor de Indiase keuken.
+
+En we zijn helemaal klaar voor kerst. Het restaurant is binnen en buiten feestelijk versierd, en we zouden het heel fijn vinden om jou dit jaar terug te zien. Vier kerst niet in het oude The Tandoor Company, maar in het nieuwe Shah Restaurant.
+
+Op donderdag 24 en vrijdag 25 december serveren we de Thali Christmas Experience: een indrukwekkende culinaire beleving met bijna 20 gerechten. Kaarsjes op tafel, warme kruiden in de lucht en de mensen van wie je houdt om je heen: zo voelt kerst bij Shah.
+
+${CHRISTMAS_PHOTO ? `![Thali Christmas Experience](https://shahrestaurant.nl${CHRISTMAS_PHOTO})\n\n` : ""}## ✨ Wat kun je verwachten?
+
+• Een feestelijke Thali met bijna 20 verschillende gerechten.
+• Een bijzondere selectie authentieke Indiase specialiteiten.
+• Een feestelijke Christmas Cocktail.
+• Een warme, sfeervolle kerstambiance in ons vernieuwde restaurant.
+• Een onvergetelijke culinaire ervaring met familie en vrienden.
+
+## 🎁 Twee manieren om te reserveren
+
+• Direct online betalen: € 45 per persoon voor de Thali Christmas Experience + een Christmas Cocktail. Je tafel is meteen bevestigd.
+• Nu reserveren, later betalen: € 45 per persoon voor de Thali Christmas Experience, te betalen in het restaurant. Drankjes zijn dan niet inbegrepen.
+
+Er zijn nog plaatsen vrij, maar op = op.
+
+[Reserveer je kersttafel](${CHRISTMAS_RESERVE_URL})
+
+Fijne feestdagen en graag tot snel in het nieuwe Shah Restaurant!
+Team Shah Restaurant
+Klaprozenweg 36a, Amsterdam · +31 20 341 2995
+
+────────────
+
+# Christmas at the new Shah Restaurant
+Dear guest,
+
+You have dined with us before at The Tandoor Company or The Maison. Thank you! We have news: our restaurants now continue together as one big Shah Restaurant. A new name, a new atmosphere and the same love for Indian cuisine.
+
+And we are all set for Christmas. The restaurant is festively decorated inside and out, and we would love to welcome you back this year. Spend Christmas not at the old The Tandoor Company, but at the new Shah Restaurant.
+
+On Thursday 24 and Friday 25 December we serve the Thali Christmas Experience: an impressive culinary journey with almost 20 dishes. Candlelight on the table, warm spices in the air and your loved ones around you: that is Christmas at Shah.
+
+## ✨ What can you expect?
+
+• A festive Thali with almost 20 different dishes.
+• A special selection of authentic Indian specialities.
+• A festive Christmas Cocktail.
+• A warm, cosy Christmas atmosphere in our renewed restaurant.
+• An unforgettable culinary experience with family and friends.
+
+## 🎁 Two ways to book
+
+• Pay online now: € 45 per person for the Thali Christmas Experience + a Christmas Cocktail. Your table is confirmed straight away.
+• Book now, pay later: € 45 per person for the Thali Christmas Experience, paid in the restaurant. Drinks are not included.
+
+Tables are still available, but places are limited.
+
+[Book your Christmas table](${CHRISTMAS_RESERVE_URL_EN})
+
+Happy holidays and see you soon at the new Shah Restaurant!
+Team Shah Restaurant`,
+};

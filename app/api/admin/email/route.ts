@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { eventAdminId } from "../../../lib/eventAccess";
 import { stockJson as json, readStockPayload, sameOriginJson, stockDatabaseCode } from "../../../lib/stockRequest";
 import { campaignAction } from "../../../lib/campaignContacts";
-import { addExtraContact, campaignSummaries, claimCampaignRecipient, createCampaign, deleteExtraContact, loadCampaignDirectory, permissionStillActive, recordPermission, setDelivery } from "../../../lib/campaignStore";
+import { addExtraContact, campaignSummaries, contactTags, importExtraContacts, claimCampaignRecipient, createCampaign, deleteExtraContact, loadCampaignDirectory, permissionStillActive, recordPermission, setDelivery } from "../../../lib/campaignStore";
 import { campaignSender, deliverCampaign, deliverCampaignTest } from "../../../lib/campaignDelivery";
 
 export const runtime = "nodejs";
@@ -20,11 +20,13 @@ export async function GET(request: NextRequest) {
     const search = (params.get("q") || "").trim().slice(0, 160);
     const page = z.coerce.number().int().min(0).max(100_000).safeParse(params.get("page") ?? 0);
     if (!page.success) return json({ error: "invalid_input" }, 400);
-    const [directory, campaigns] = await Promise.all([
-      loadCampaignDirectory(search, page.data, params.get("subscribed") === "1", params.get("withEmail") !== "0"),
+    const tag = (params.get("tag") || "").trim().slice(0, 60);
+    const [directory, campaigns, tags] = await Promise.all([
+      loadCampaignDirectory(search, page.data, params.get("subscribed") === "1", params.get("withEmail") !== "0", tag),
       campaignSummaries(),
+      contactTags(),
     ]);
-    return json({ ...directory, campaigns, sendingEnabled: !!campaignSender() });
+    return json({ ...directory, campaigns, tags, sendingEnabled: !!campaignSender() });
   } catch (error) { return unavailable(error); }
 }
 
@@ -39,6 +41,7 @@ export async function POST(request: NextRequest) {
       return await recordPermission(action.email, action.evidence, admin) ? json({ ok: true }) : json({ error: "permission_not_added" }, 409);
     }
     if (action.action === "addContact") { await addExtraContact(action, admin); return json({ ok: true }); }
+    if (action.action === "import") return json({ ok: true, ...await importExtraContacts(action, admin) });
     if (action.action === "deleteContact") { await deleteExtraContact(action.id); return json({ ok: true }); }
     const sender = campaignSender();
     if (!sender) return json({ error: "sender_not_configured" }, 503);

@@ -1,7 +1,7 @@
 import { sql } from "./db";
 import { amsterdamOrderSQL } from "./amsterdamOrders.server";
 import { SITE_ID } from "./data";
-import { type CampaignSummary, type EmailContact, campaignAddContact, campaignDraft } from "./campaignContacts";
+import { type CampaignSummary, type EmailContact, campaignAddContact, campaignDraft, campaignImport } from "./campaignContacts";
 import type { z } from "zod";
 
 // Contacts the admin adds by hand (email, phone or both). Created on first use so the
@@ -16,9 +16,12 @@ const EXTRA_CONTACTS_DDL = `CREATE TABLE IF NOT EXISTS shah_email_extra_contacts
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (email IS NOT NULL OR phone IS NOT NULL)
 )`;
+// A tag (for example "Fork clients #1") marks a group of imported contacts so the admin can filter them.
+const EXTRA_CONTACTS_TAG_DDL = `ALTER TABLE shah_email_extra_contacts
+  ADD COLUMN IF NOT EXISTS tag text CHECK (tag IS NULL OR length(tag) BETWEEN 1 AND 60)`;
 let extraReady: Promise<void> | null = null;
 export function ensureExtraContacts() {
-  extraReady ??= sql.query(EXTRA_CONTACTS_DDL).then(() => undefined, error => { extraReady = null; throw error; });
+  extraReady ??= sql.query(EXTRA_CONTACTS_DDL).then(() => sql.query(EXTRA_CONTACTS_TAG_DDL)).then(() => undefined, error => { extraReady = null; throw error; });
   return extraReady;
 }
 
@@ -37,18 +40,18 @@ WITH shah_orders AS (
   )
 ), source_rows AS (
   SELECT 'account' AS source, id, id AS user_id, email, name,
-    phone, concat_ws(' ', nullif(btrim(address),''), nullif(btrim(postcode),'')) AS address, created_at AS observed
+    phone, concat_ws(' ', nullif(btrim(address),''), nullif(btrim(postcode),'')) AS address, created_at AS observed, NULL::text AS tag
   FROM site_accounts
   UNION ALL
   SELECT 'order', o.id, o.user_id, coalesce(nullif(btrim(o.customer_email),''),u.email),
     o.customer_name,o.phone,CASE WHEN o.fulfillment='delivery'
-      THEN concat_ws(' ',nullif(btrim(o.address),''),nullif(btrim(o.postcode),'')) END,o.created_at
+      THEN concat_ws(' ',nullif(btrim(o.address),''),nullif(btrim(o.postcode),'')) END,o.created_at,NULL
   FROM shah_orders o LEFT JOIN site_accounts u ON u.id=o.user_id
   UNION ALL
-  SELECT 'reservation', r.id,r.user_id,coalesce(nullif(btrim(r.email),''),u.email),r.guest_name,r.phone,NULL,r.created_at
+  SELECT 'reservation', r.id,r.user_id,coalesce(nullif(btrim(r.email),''),u.email),r.guest_name,r.phone,NULL,r.created_at,NULL
   FROM shah_reservations r LEFT JOIN site_accounts u ON u.id=r.user_id
   UNION ALL
-  SELECT 'manual', x.id, NULL, x.email, x.name, x.phone, NULL, x.created_at
+  SELECT 'manual', x.id, NULL, x.email, x.name, x.phone, NULL, x.created_at, x.tag
   FROM shah_email_extra_contacts x
 ), normalized AS (
   SELECT *, nullif(lower(btrim(email)),'') AS email_key FROM source_rows
@@ -61,6 +64,7 @@ WITH shah_orders AS (
     (array_agg(nullif(btrim(phone),'') ORDER BY observed DESC,id) FILTER (WHERE nullif(btrim(phone),'') IS NOT NULL))[1] AS phone,
     (array_agg(nullif(btrim(address),'') ORDER BY observed DESC,id) FILTER (WHERE nullif(btrim(address),'') IS NOT NULL))[1] AS address,
     array_agg(DISTINCT source ORDER BY source) AS sources,
+    coalesce(array_agg(DISTINCT tag ORDER BY tag) FILTER (WHERE tag IS NOT NULL),'{}') AS tags,
     (array_agg(id::text ORDER BY observed DESC) FILTER (WHERE source='manual'))[1] AS "manualId"
   FROM keyed GROUP BY key
 ), directory AS (
@@ -70,19 +74,20 @@ WITH shah_orders AS (
 )`;
 
 export const CONTACT_PAGE_SIZE = 40;
-export async function loadCampaignDirectory(search: string, page: number, subscribed: boolean, emailOnly: boolean) {
+export async function loadCampaignDirectory(search: string, page: number, subscribed: boolean, emailOnly: boolean, tag = "") {
   await ensureExtraContacts();
   const rows = await sql.query(contacts + `, filtered AS (
     SELECT * FROM directory WHERE (NOT $4::boolean OR "permissionId" IS NOT NULL)
     AND (NOT $5::boolean OR email IS NOT NULL)
-    AND ($2 = '' OR strpos(lower(concat_ws(' ',name,email,phone,address)),lower($2)) > 0)
+    AND ($6 = '' OR $6 = ANY(tags))
+    AND ($2 = '' OR strpos(lower(concat_ws(' ',name,email,phone,address,array_to_string(tags,' '))),lower($2)) > 0)
   ), paged AS (
     SELECT * FROM filtered ORDER BY lower(coalesce(name,email,'')),key LIMIT 40 OFFSET $3
   )
   SELECT (SELECT count(*)::int FROM filtered) AS total,
     coalesce((SELECT json_agg(paged ORDER BY lower(coalesce(name,email,'')),key) FROM paged),'[]') AS items,
     coalesce((SELECT json_agg(email ORDER BY email) FROM filtered WHERE email IS NOT NULL AND NOT "optedOut"),'[]') AS eligible
-  `, [SITE_ID, search, page * CONTACT_PAGE_SIZE, subscribed, emailOnly]);
+  `, [SITE_ID, search, page * CONTACT_PAGE_SIZE, subscribed, emailOnly, tag]);
   return rows[0] as { items: EmailContact[]; total: number; eligible: string[] };
 }
 
@@ -90,6 +95,30 @@ export async function addExtraContact(input: z.infer<typeof campaignAddContact>,
   await ensureExtraContacts();
   await sql.query("INSERT INTO shah_email_extra_contacts(name,email,phone,note,created_by) VALUES ($1,$2,$3,$4,$5)",
     [input.name, input.email, input.phone, input.note, admin]);
+}
+/** Tags in use, with how many imported contacts carry each one (for the filter). */
+export async function contactTags() {
+  await ensureExtraContacts();
+  return await sql.query(`SELECT tag, count(DISTINCT coalesce(email, phone))::int AS count FROM shah_email_extra_contacts
+    WHERE tag IS NOT NULL GROUP BY tag ORDER BY min(created_at), tag`) as { tag: string; count: number }[];
+}
+/**
+ * Adds a list of contacts under one tag. An address that already carries this tag is skipped,
+ * so importing the same file twice adds nothing new.
+ */
+export async function importExtraContacts(input: z.infer<typeof campaignImport>, admin: string) {
+  await ensureExtraContacts();
+  const rows = await sql.query(`WITH incoming AS (
+      SELECT DISTINCT ON (c.email) c.name, c.email, c.phone, c.note
+      FROM jsonb_to_recordset($1::jsonb) AS c(name text, email text, phone text, note text) ORDER BY c.email
+    ), added AS (
+      INSERT INTO shah_email_extra_contacts(name,email,phone,note,tag,created_by)
+      SELECT i.name, i.email, i.phone, i.note, $2, $3 FROM incoming i
+      WHERE NOT EXISTS (SELECT 1 FROM shah_email_extra_contacts x WHERE x.email=i.email AND x.tag=$2)
+      RETURNING 1
+    ) SELECT (SELECT count(*)::int FROM added) AS added, (SELECT count(*)::int FROM incoming) AS received`,
+  [JSON.stringify(input.contacts), input.tag, admin]);
+  return rows[0] as { added: number; received: number };
 }
 export async function deleteExtraContact(id: string) {
   await ensureExtraContacts();

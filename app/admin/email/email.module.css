@@ -46,3 +46,7 @@
 .permission[data-permission=allowed] { color:var(--shah-gold); border-color:var(--shah-gold); }
 .permission[data-permission=blocked] { color:var(--shah-muted); }
 .historyFilter { display:inline-flex; align-items:center; gap:8px; width:fit-content; min-height:44px; }
+.tag { display:inline-block; margin:.25rem .3rem 0 0; padding:.12rem .45rem; border:1px solid var(--shah-gold); color:var(--shah-gold); border-radius:999px; font-size:.78rem; white-space:nowrap; }
+.wide { grid-column:1 / -1; }
+.addForm textarea { min-height:5rem; padding:.5rem .7rem; border:1px solid var(--line, #84755a88); border-radius:.5rem; background:transparent; color:inherit; font:inherit; }
+.actions select { min-height:2.5rem; padding:.3rem .5rem; border:1px solid var(--shah-line); border-radius:.5rem; background:var(--shah-surface); color:inherit; }

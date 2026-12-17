@@ -20,6 +20,17 @@ export const campaignAddContact = z.strictObject({
   phone: z.string().trim().max(30).regex(/^[+0-9 ()./-]*$/).optional().transform(value => value || null),
   note: optionalText(300),
 }).refine(contact => contact.email || (contact.phone && contact.phone.replace(/\D/g, "").length >= 6), { message: "Email or phone required" });
+/** Many contacts at once (for example a guest list exported from another booking system), all under one tag. */
+export const campaignImport = z.strictObject({
+  action: z.literal("import"),
+  tag: z.string().trim().min(1).max(60).refine(s => !/[\r\n\u0000]/.test(s)),
+  contacts: z.array(z.strictObject({
+    name: optionalText(100),
+    email: campaignEmail,
+    phone: z.string().trim().max(30).regex(/^[+0-9 ()./-]*$/).optional().transform(value => value || null),
+    note: optionalText(300),
+  })).min(1).max(5000),
+});
 export const campaignDeleteContact = z.strictObject({ action: z.literal("deleteContact"), id: z.uuid() });
 /** A single test email to one address, so the admin can review the real email before sending a campaign. */
 export const campaignTest = z.strictObject({
@@ -27,11 +38,13 @@ export const campaignTest = z.strictObject({
   subject: z.string().trim().min(1).max(160).refine(s => !/[\r\n\u0000]/.test(s)),
   body: z.string().trim().min(1).max(12000).refine(s => !s.includes("\u0000")),
 });
-export const campaignAction = z.union([campaignConsent, campaignDraft, campaignDispatch, campaignAddContact, campaignDeleteContact, campaignTest]);
+export const campaignAction = z.union([campaignConsent, campaignDraft, campaignDispatch, campaignAddContact, campaignDeleteContact, campaignTest, campaignImport]);
 
 export type EmailContact = {
   key: string; name: string | null; email: string | null; phone: string | null; address: string | null;
   sources: ("account" | "order" | "reservation" | "manual")[];
+  /** Tags of imported contacts, for example "Fork clients #1". */
+  tags: string[];
   /** Id of the admin-added row, when this contact was added by hand (lets the admin remove it). */
   manualId: string | null;
   permissionId: string | null; optedOut: boolean;
