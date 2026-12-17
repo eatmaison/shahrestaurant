@@ -6,13 +6,14 @@ export const HREFLANG: Record<SiteLocale, string> = { nl: "nl-NL", en: "en", ru:
 
 /** Content that exists only in Dutch and English (admin, events, legal) uses English for Russian readers. */
 export function contentLang(lang: SiteLocale): "nl" | "en" { return lang === "nl" ? "nl" : "en"; }
-export type PublicPageKey = "home" | "menu" | "christmas" | "reservations" | "privacy" | "terms";
+export type PublicPageKey = "home" | "menu" | "christmas" | "indian" | "reservations" | "privacy" | "terms";
 export type EventPageKey = "events" | "eventsAbout" | "eventsGallery" | "eventsBirthdays" | "eventsCelebrations" | "eventsCompanyCatering" | "eventsCompanyLunches";
 
 export const PUBLIC_PATHS: Record<PublicPageKey, LocalePaths> = {
   home: { nl: "/", en: "/en", ru: "/ru" },
   menu: { nl: "/menukaart", en: "/en/menu", ru: "/ru/menu" },
   christmas: { nl: "/kerstdiner-amsterdam", en: "/en/christmas-dinner-amsterdam", ru: "/ru/christmas-dinner-amsterdam" },
+  indian: { nl: "/indiaas-restaurant-amsterdam", en: "/en/indian-restaurant-amsterdam", ru: "/ru/indian-restaurant-amsterdam" },
   reservations: { nl: "/reserveren", en: "/en/reservations", ru: "/ru/reservations" },
   privacy: { nl: "/privacy", en: "/en/privacy" },
   terms: { nl: "/voorwaarden", en: "/en/terms" },

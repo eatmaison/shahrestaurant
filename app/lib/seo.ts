@@ -12,14 +12,19 @@ export const SOCIAL_IMAGE = "/brand/shah-social-v1.png";
 
 const pages: Record<PublicPageKey, Record<SiteLocale, { title: string; description: string; label: string }>> = {
   home: {
-    nl: { title: "Indiaas restaurant in Amsterdam-Noord | Shah Restaurant", description: "Ontdek curry’s, biryani en gerechten uit de tandoor bij Shah Restaurant aan de Klaprozenweg 36a in Amsterdam-Noord. Bekijk de menukaart of reserveer een tafel.", label: "Home" },
-    en: { title: "Indian restaurant in Amsterdam-Noord | Shah Restaurant", description: "Explore curries, biryani and tandoor dishes at Shah Restaurant on Klaprozenweg 36a in Amsterdam-Noord. View the Indian menu or reserve a table online.", label: "Home" },
-    ru: { title: "Индийский ресторан в Амстердам-Норд | Shah Restaurant", description: "Карри, бирьяни и блюда из тандура в индийском ресторане Shah в Амстердам-Норд, Klaprozenweg 36a. Посмотрите меню или забронируйте столик онлайн.", label: "Главная" },
+    nl: { title: "Indiaas restaurant in Amsterdam | Shah Restaurant", description: "Shah is een Indiaas restaurant in Amsterdam met curry’s, biryani en gerechten uit de tandoor. Klaprozenweg 36a in Amsterdam-Noord, gratis parkeren. Bekijk de menukaart of reserveer.", label: "Home" },
+    en: { title: "Indian restaurant in Amsterdam | Shah Restaurant", description: "Shah is an Indian restaurant in Amsterdam serving curries, biryani and tandoor dishes. Klaprozenweg 36a in Amsterdam-Noord, free parking. View the menu or reserve a table.", label: "Home" },
+    ru: { title: "Индийский ресторан в Амстердаме | Shah Restaurant", description: "Карри, бирьяни и блюда из тандура в индийском ресторане Shah в Амстердам-Норд, Klaprozenweg 36a. Посмотрите меню или забронируйте столик онлайн.", label: "Главная" },
   },
   christmas: {
     nl: { title: "Kerstdiner Amsterdam | Indiaas kerstrestaurant | Shah", description: "Kerstdiner in Amsterdam bij Shah Restaurant: bekijk de kerstfoto’s van onze versierde eetzaal in Amsterdam-Noord en plan een Indiaas diner met familie of vrienden.", label: "Kerstdiner" },
     en: { title: "Christmas Restaurant Amsterdam | Indian Christmas Dinner | Shah", description: "Christmas dining in Amsterdam at Shah Restaurant: see our decorated dining room in Amsterdam-Noord and plan an Indian Christmas dinner with friends or family.", label: "Christmas dinner" },
     ru: { title: "Рождественский ужин в Амстердам-Норд | Shah Restaurant", description: "Посмотрите, как выглядит зал Shah на Рождество, и запланируйте семейный ужин в индийском ресторане в Амстердам-Норд.", label: "Рождественский ужин" },
+  },
+  indian: {
+    nl: { title: "Indiaas restaurant Amsterdam | Curry, tandoor & biryani | Shah", description: "Indiaas restaurant in Amsterdam: curry’s, biryani en tandoor in een ruime eetzaal met 100 zitplaatsen. Bus 38, gratis parkeren, open di t/m zo 15:00–22:00. Reserveer online.", label: "Indiaas restaurant Amsterdam" },
+    en: { title: "Indian Restaurant Amsterdam | Curry, Tandoor & Biryani | Shah", description: "Indian restaurant in Amsterdam: curries, biryani and tandoor dishes in a spacious dining room with 100 seats. Bus 38, free parking, open Tue to Sun 15:00–22:00. Book online.", label: "Indian restaurant Amsterdam" },
+    ru: { title: "Индийский ресторан в Амстердаме | Карри, тандур, бирьяни | Shah", description: "Индийский ресторан в Амстердаме: карри, бирьяни и блюда из тандура в просторном зале на 100 мест. Автобус 38, бесплатная парковка, вт–вс 15:00–22:00.", label: "Индийский ресторан в Амстердаме" },
   },
   menu: {
     nl: { title: "Indiase menukaart | Shah Restaurant | Amsterdam-Noord", description: "Bekijk de Indiase menukaart van Shah Restaurant in Amsterdam-Noord: curry, tandoori en naan met actuele prijzen. Kies uw gerechten en bestel online.", label: "Menukaart" },
@@ -49,8 +54,8 @@ function previewImage(key: PublicPageKey, locale: SiteLocale) {
     const id = DINNER_PHOTOS[0];
     return { url: photoJpeg(id), width: 1200, height: 400, type: "image/jpeg", alt: PHOTO_ALT[id][locale] };
   }
-  if (key === "home" || key === "reservations") {
-    const room = key === "home" ? homepageInterior.gallery[0] : homepageInterior.dining;
+  if (key === "home" || key === "indian" || key === "reservations") {
+    const room = key !== "reservations" ? homepageInterior.gallery[0] : homepageInterior.dining;
     return { url: room.src, width: 1440, height: 960, type: "image/jpeg", alt: room[locale].alt };
   }
   if (key === "menu") {
