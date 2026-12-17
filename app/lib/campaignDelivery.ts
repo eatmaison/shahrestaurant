@@ -8,7 +8,8 @@ export function campaignSender() {
   return process.env.SHAH_CAMPAIGN_EMAIL_ENABLED === "true" && process.env.RESEND_API_KEY &&
     sender && campaignEmail.safeParse(sender).success && sender.toLowerCase().endsWith("@shahrestaurant.nl") ? sender : null;
 }
-export async function deliverCampaign(input: { campaign: string; id: string; email: string; token: string; subject: string; body: string }, from: string) {
+export type ProviderHold = { status: number; name: string; message: string };
+export async function deliverCampaign(input: { campaign: string; id: string; email: string; token: string; subject: string; body: string }, from: string, onHold?: (hold: ProviderHold) => void) {
   const url = origin + "/email/unsubscribe?token=" + encodeURIComponent(input.token);
   const oneClick = origin + "/api/email/unsubscribe?token=" + encodeURIComponent(input.token);
   const footer = "Shah Restaurant\nKlaprozenweg 36a, Amsterdam\nAfmelden / Unsubscribe: " + url;
@@ -23,7 +24,16 @@ export async function deliverCampaign(input: { campaign: string; id: string; ema
       headers: { "List-Unsubscribe": "<" + oneClick + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
     }),
   });
-  if ([401, 402, 403, 429].includes(response.status)) return "deferred" as const;
+  if ([401, 402, 403, 429].includes(response.status)) {
+    // Keep the email pending and tell the admin exactly what the provider said (quota, rate limit, key, domain).
+    const detail = await response.json().catch(() => null) as { name?: unknown; message?: unknown } | null;
+    onHold?.({
+      status: response.status,
+      name: typeof detail?.name === "string" ? detail.name.slice(0, 60) : "",
+      message: typeof detail?.message === "string" ? detail.message.slice(0, 300) : "",
+    });
+    return "deferred" as const;
+  }
   if (!response.ok) return response.status >= 500 || response.status === 409 || response.status === 408 ? "uncertain" : "not_sent";
   const result = await response.json() as { id?: unknown };
   return typeof result.id === "string" && result.id ? "accepted" : "uncertain";

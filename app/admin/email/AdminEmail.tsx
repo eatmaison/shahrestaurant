@@ -146,7 +146,7 @@ export default function AdminEmail() {
     });
   }
   async function post(input: object) {
-    return await fetchJSON<{ campaign?: CampaignSummary; error?: string }>("/api/admin/email", {
+    return await fetchJSON<{ campaign?: CampaignSummary; error?: string; provider?: { status: number; name: string; message: string } | null }>("/api/admin/email", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
     }, 30_000);
   }
@@ -212,9 +212,17 @@ export default function AdminEmail() {
         setBody("");
       } else current = campaign;
       setActive(current);
+      let waits = 0;
       while (current.pending > 0 && !pause.current) {
         const { response, data } = await post({ action: "dispatch", id: current.id });
+        if (response.status === 503 && data.provider) {
+          // Too many emails per second: wait and try again. Any other hold (quota, key, domain) stops with the reason.
+          if (data.provider.name === "rate_limit_exceeded" && waits++ < 10) { await new Promise(resolve => setTimeout(resolve, 2500)); continue; }
+          setProblem(providerHold(data.provider));
+          return;
+        }
         if (!response.ok || !data.campaign) throw new Error();
+        waits = 0;
         current = data.campaign;
         setActive(current);
         if (current.pending > 0) await new Promise(resolve => setTimeout(resolve, 650));
@@ -222,6 +230,19 @@ export default function AdminEmail() {
       setProblem(current.pending > 0 ? t.paused : t.done);
     } catch { setProblem(t.failed); }
     finally { setBusy(false); run.current = false; reload(); }
+  }
+  function providerHold(hold: { status: number; name: string; message: string }) {
+    const known: Record<string, string> = nl ? {
+      daily_quota_exceeded: "Resend heeft de daglimiet bereikt (gratis abonnement: 100 e-mails per dag, telt opnieuw vanaf 01:00 Amsterdamse tijd). De overige e-mails blijven openstaand: hervat ze morgen of verhoog het Resend-abonnement.",
+      monthly_quota_exceeded: "Resend heeft de maandlimiet bereikt. De overige e-mails blijven openstaand: verhoog het Resend-abonnement of hervat volgende maand.",
+      rate_limit_exceeded: "Resend krijgt te veel verzoeken per seconde. Wacht een minuut en hervat.",
+    } : {
+      daily_quota_exceeded: "Resend reached its daily limit (free plan: 100 emails per day, resets at 01:00 Amsterdam time). The rest stay pending: resume tomorrow or upgrade the Resend plan.",
+      monthly_quota_exceeded: "Resend reached its monthly limit. The rest stay pending: upgrade the Resend plan or resume next month.",
+      rate_limit_exceeded: "Resend is receiving too many requests per second. Wait a minute and resume.",
+    };
+    return (known[hold.name] ?? (nl ? "Resend heeft het verzenden geweigerd." : "Resend refused to send.")) +
+      ` (Resend ${hold.status}${hold.name ? " " + hold.name : ""}${hold.message ? ": " + hold.message : ""})`;
   }
   const choosing = !busy && !draft && !loading && directoryReady;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / 40));

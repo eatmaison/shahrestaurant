@@ -4,7 +4,7 @@ import { eventAdminId } from "../../../lib/eventAccess";
 import { stockJson as json, readStockPayload, sameOriginJson, stockDatabaseCode } from "../../../lib/stockRequest";
 import { campaignAction } from "../../../lib/campaignContacts";
 import { addExtraContact, campaignSummaries, contactTags, importExtraContacts, claimCampaignRecipient, createCampaign, deleteExtraContact, loadCampaignDirectory, permissionStillActive, recordPermission, setDelivery } from "../../../lib/campaignStore";
-import { campaignSender, deliverCampaign, deliverCampaignTest } from "../../../lib/campaignDelivery";
+import { type ProviderHold, campaignSender, deliverCampaign, deliverCampaignTest } from "../../../lib/campaignDelivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,12 +54,13 @@ export async function POST(request: NextRequest) {
       const row = await claimCampaignRecipient(action.id);
       if (row) {
         let status: "not_sent" | "accepted" | "uncertain" | "deferred" = "not_sent";
+        let hold: ProviderHold | null = null;
         if (row.allowed && await permissionStillActive(row.id)) {
-          try { status = await deliverCampaign({ ...row, campaign: action.id }, sender); }
+          try { status = await deliverCampaign({ ...row, campaign: action.id }, sender, reason => { hold = reason; }); }
           catch { status = "uncertain"; } // Never automatically resend after an ambiguous provider response.
         }
         await setDelivery(action.id, row.id, status === "deferred" ? "pending" : status);
-        if (status === "deferred") return json({ error: "provider_unavailable" }, 503);
+        if (status === "deferred") return json({ error: "provider_unavailable", provider: hold }, 503);
       }
     }
     const [campaign] = await campaignSummaries(action.id);
