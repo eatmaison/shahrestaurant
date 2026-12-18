@@ -144,9 +144,12 @@ function christmasEvents(locale: SiteLocale, restaurant: { "@id": string }) {
       address: { "@type": "PostalAddress", streetAddress: "Klaprozenweg 36a", postalCode: "1032 KL", addressLocality: "Amsterdam", addressCountry: "NL" },
     },
     organizer: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "Shah Restaurant", url: `${SITE_URL}/` },
+    // Google asks for a performer on every Event; for a dinner it is the restaurant's own kitchen team.
+    performer: { "@type": "PerformingGroup", name: "Shah Restaurant", url: `${SITE_URL}/` },
     offers: {
       "@type": "Offer", url: `${booking}?kerst=${day}`, price: (CHRISTMAS_PRICE_CENTS / 100).toFixed(2), priceCurrency: "EUR",
-      availability: "https://schema.org/InStock", validThrough: `${day}T21:30+01:00`,
+      // Christmas bookings opened on 1 December of the same year.
+      availability: "https://schema.org/InStock", validFrom: `${day.slice(0, 4)}-12-01T00:00+01:00`, validThrough: `${day}T21:30+01:00`,
     },
   }));
 }

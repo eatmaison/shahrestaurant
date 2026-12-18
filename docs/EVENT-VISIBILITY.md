@@ -5,9 +5,7 @@ Original isolated visibility-worker record, 11 November 2026. Its no-commit stat
 ## Route behavior
 
 - Public to guests, registered accounts and admins: `/events`, `/events/about`, `/events/gallery`, `/events/birthdays`, `/events/celebrations`, `/events/company-catering`, `/events/company-lunches`.
-- `/parties` and every nested page remain admin-only. Guests and ordinary accounts receive 404. The proxy and server layout independently check access.
-- `/api/parties` and nested listing, admin, booking and checkout endpoints remain admin-only. The proxy returns 403 for unauthorised callers; each handler independently checks the current admin role before touching data.
-- The existing exact `/api/parties/webhook` exception remains for payment reconciliation. It returns no booking information and verifies payment details through Mollie. No webhook or payment transaction was triggered during this task.
+- 2026-12-18: the ticketed `/parties` area, its APIs, webhook and admin panel were removed at the owner's request. `/parties` and nested paths now redirect permanently (308) to `/events`.
 - Public desktop and mobile navigation now include the events dropdown. The homepage gallery/story links, events card, occasion links and celebrations FAQ are public. The evening grid consistently has three cards. The footer gallery link is public.
 - All seven event pages are indexable and present in the sitemap. Parties remain excluded from the sitemap and robots, with private/no-store and noindex headers.
 

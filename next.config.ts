@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   // Proxy combines known public aliases/case/slashes/host into a single redirect.
   skipTrailingSlashRedirect: true,
   experimental: { optimizePackageImports: ["react-icons"], cssChunking: false },
+  // The old ticketed /parties area is removed; send any saved links to the public events page.
+  async redirects() {
+    return [{ source: "/parties", destination: "/events", permanent: true }, { source: "/parties/:path*", destination: "/events", permanent: true }];
+  },
   async headers() {
     return [{ source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }, ...["coca-cola", "heineken", "de-kuyper", "chaudfontaine"].map(brand => ({
       source: `/partners/${brand}-v1.webp`,

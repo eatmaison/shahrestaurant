@@ -34,17 +34,11 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-shah-locale", route?.locale ?? (prefix === "en" || prefix === "ru" ? prefix : "nl"));
   requestHeaders.set("x-shah-path", pathname);
 
-  // Public /events pages describe catering and dining; only ticketed /parties stay private.
-  const partyPage = pathname === "/parties" || pathname.startsWith("/parties/");
-  const partyApi = pathname === "/api/parties" || pathname.startsWith("/api/parties/");
   const adminPage = pathname === "/admin" || pathname.startsWith("/admin/");
-  // Mollie must still reconcile payments that were started before the section became private.
-  if ((partyPage || partyApi || adminPage) && pathname !== "/api/parties/webhook") {
+  if (adminPage) {
     const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
     if (!await hasEventAdminAccess(request.cookies.get("etg_session")?.value)) {
-      return partyApi
-        ? NextResponse.json({ error: "Administrator access required" }, { status: 403, headers })
-        : new NextResponse("Not Found", { status: 404, headers });
+      return new NextResponse("Not Found", { status: 404, headers });
     }
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));

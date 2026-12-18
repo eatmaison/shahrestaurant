@@ -209,7 +209,6 @@ export function Header() {
   ];
   const privateLinks = [
     { href: "/account", label: t.nav.account },
-    // The Party / Events link is hidden for now at the owner's request. /parties itself still works for admins.
     ...(admin ? [{ href: "/admin", label: t.nav.admin }] : []),
   ];
   const destination = ({ href, label }: { href: string; label: string }, prefetch = true) => (
